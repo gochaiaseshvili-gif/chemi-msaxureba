@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a5f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ჩემი მსახურება">
+  <title>ჩემი მსახურება</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-top">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <h1>ჩემი მსახურება</h1>
+        </div>
+        <div class="header-actions">
+          <button id="adminOpenBtn" class="icon-pill hidden" type="button" title="ადმინის პანელი">
+            <span>🛡️ ადმინი</span>
+          </button>
+          <button id="installBtn" class="icon-pill hidden" type="button" title="დაყენება ტელეფონში">
+            <span>📲 დაყენება</span>
+          </button>
+          <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="ღამის რეჟიმი">
+            🌙
+          </button>
+        </div>
+      </div>
+
+      <!-- Month Selector -->
+      <div class="month-bar">
+        <button id="prevMonthBtn" class="month-nav-btn" type="button" aria-label="წინა თვე">‹</button>
+        <div class="month-label-wrap">
+          <span id="currentMonthLabel" class="month-label">დეკემბერი 2026</span>
+          <span id="userRoleBadge" class="role-badge">მაუწყებელი</span>
+        </div>
+        <button id="nextMonthBtn" class="month-nav-btn" type="button" aria-label="შემდეგი თვე">›</button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main">
+      <!-- TAB 1: HOME / DASHBOARD -->
+      <section id="tab-home" class="tab-panel active">
+        <!-- Summary / Progress Card -->
+        <div class="card hero-card">
+          <div class="hero-top">
+            <div>
+              <p class="muted-label" id="greetingName">გამარჯობა!</p>
+              <div class="big-hours" id="totalHoursDisplay">0 სთ 00 წთ</div>
+              <p class="sub-status" id="goalStatusText">ამ თვეში ჩაწერილი დრო</p>
+            </div>
+            <div class="ring-wrap" id="progressRingWrap">
+              <svg class="progress-ring" width="84" height="84" viewBox="0 0 84 84">
+                <circle class="ring-bg" cx="42" cy="42" r="35"></circle>
+                <circle class="ring-fg" id="progressRingCircle" cx="42" cy="42" r="35"></circle>
+              </svg>
+              <span class="ring-pct" id="progressPctText">0%</span>
+            </div>
+          </div>
+
+          <!-- Prominent 3-column stats: Hours, Credit, Remaining -->
+          <div class="hero-stats-grid">
+            <div class="hero-stat-box">
+              <span class="hero-stat-lbl">⏱️ საათი</span>
+              <span class="hero-stat-val" id="heroFieldHours">0 სთ 00 წთ</span>
+            </div>
+            <div class="hero-stat-box">
+              <span class="hero-stat-lbl">🏅 კრედიტი</span>
+              <span class="hero-stat-val" id="heroCreditHours">0 სთ 00 წთ</span>
+            </div>
+            <div class="hero-stat-box hero-stat-goal" id="heroRemainingBox">
+              <span class="hero-stat-lbl" id="heroRemainingLabel">🎯 დარჩა (50 სთ)</span>
+              <span class="hero-stat-val" id="heroRemainingHours">50 სთ 00 წთ</span>
+            </div>
+          </div>
+
+          <!-- Daily Pace Feedback Banner -->
+          <div id="paceBanner" class="pace-banner hidden">
+            <div id="paceMessage" class="pace-message"></div>
+            <div id="paceDailyInfo" class="pace-daily"></div>
+          </div>
+
+          <!-- Publisher participation toggle (for standard publishers) -->
+          <label id="participatedBox" class="participated-toggle hidden">
+            <input type="checkbox" id="participatedCheckbox">
+            <span class="toggle-ui"></span>
+            <span class="toggle-text">ამ თვეში მივიღე მონაწილეობა ქადაგებაში</span>
+          </label>
+        </div>
+
+        <!-- Timer Card -->
+        <div class="card timer-card">
+          <div class="card-header-row">
+            <h2>⏱️ ქადაგების ტაიმერი</h2>
+            <span id="timerStateBadge" class="state-badge">მზადაა</span>
+          </div>
+          <div class="timer-display" id="timerDisplay">00:00:00</div>
+          <div class="timer-controls">
+            <button id="timerStartPauseBtn" class="btn btn-primary" type="button">▶ დაწყება</button>
+            <button id="timerSaveBtn" class="btn btn-success hidden" type="button">✓ შენახვა</button>
+            <button id="timerResetBtn" class="btn btn-ghost hidden" type="button">✕ გაუქმება</button>
+          </div>
+        </div>
+
+        <!-- Quick Actions 2x2 Grid -->
+        <div class="quick-grid">
+          <div class="card studies-card">
+            <span class="muted-label">⏱️ საათები (1 სთ)</span>
+            <div class="counter-row">
+              <button id="hoursMinusBtn" class="counter-btn" type="button">−</button>
+              <span id="quickHoursDisplay" class="counter-val">0</span>
+              <button id="hoursPlusBtn" class="counter-btn" type="button">+</button>
+            </div>
+            <button id="openAddModalBtn" class="mini-link-btn" type="button">დეტალურად ჩაწერა</button>
+          </div>
+
+          <div class="card studies-card">
+            <span class="muted-label">📖 ბიბლიის შესწავლები</span>
+            <div class="counter-row">
+              <button id="studiesMinusBtn" class="counter-btn" type="button">−</button>
+              <span id="studiesCountDisplay" class="counter-val">0</span>
+              <button id="studiesPlusBtn" class="counter-btn" type="button">+</button>
+            </div>
+            <span class="action-sub">თვის ჯამი</span>
+          </div>
+
+          <div class="card studies-card card-credit-border">
+            <span class="muted-label">🏅 კრედიტი (1 სთ)</span>
+            <div class="counter-row">
+              <button id="creditMinusBtn" class="counter-btn" type="button">−</button>
+              <span id="quickCreditDisplay" class="counter-val">0</span>
+              <button id="creditPlusBtn" class="counter-btn" type="button">+</button>
+            </div>
+            <button id="openCreditModalBtn" class="mini-link-btn" type="button">დეტალურად ჩაწერა</button>
+          </div>
+
+          <button id="goToReportBtn" class="card action-card action-card-share" type="button">
+            <span class="action-icon">📤</span>
+            <span class="action-title">თვის ბოლოს ჩაბარება</span>
+            <span class="action-sub">გაზიარება უხუცესთან</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONGREGATION (კრება) -->
+      <section id="tab-congregation" class="tab-panel">
+        <!-- Admin Announcement Banner -->
+        <div id="announcementBanner" class="card announcement-card hidden">
+          <div class="announcement-title">📢 კრების განცხადება</div>
+          <div id="announcementText" class="announcement-text"></div>
+          <img id="announcementImage" class="announcement-img hidden" alt="კრების განცხადების ფოტო">
+        </div>
+
+        <!-- Field Service Meetings (Published by Admin) -->
+        <div id="serviceMeetingsCard" class="card hidden">
+          <div class="card-header-row">
+            <h2>📍 მსახურების შეხვედრები</h2>
+          </div>
+          <div id="serviceMeetingsList" class="schedule-summary"></div>
+        </div>
+
+        <!-- Weekly Schedule (Congregation Meetings & Ministry) -->
+        <div class="card schedule-card">
+          <div class="card-header-row">
+            <h2>📅 კვირის გეგმა</h2>
+            <button id="editScheduleBtn" class="btn btn-sm btn-secondary" type="button">✏️ შეცვლა</button>
+          </div>
+          <div id="scheduleSummary" class="schedule-summary"></div>
+        </div>
+
+        <!-- Congregation Meeting Program -->
+        <div class="card program-card">
+          <div class="card-header-row">
+            <h2>📖 კრების პროგრამა</h2>
+            <div style="display:flex; gap:6px;">
+              <button id="editProgramBtn" class="btn btn-sm btn-secondary" type="button">✏️ შევსება</button>
+            </div>
+          </div>
+          <div class="program-tabs">
+            <button id="progTabMidweek" class="prog-tab active" type="button">შუა კვირა</button>
+            <button id="progTabWeekend" class="prog-tab" type="button">შაბათ-კვირა</button>
+          </div>
+          <div id="programView" class="program-view"></div>
+          <div class="program-footer-actions">
+            <a id="programLinkBtn" class="btn btn-sm btn-primary" href="https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407" target="_blank" rel="noopener">🌐 JW.org / JW Library</a>
+            <button id="shareProgramBtn" class="btn btn-sm btn-ghost" type="button">📤 გაზიარება</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: NOTEBOOK / NOTES & RETURN VISITS -->
+      <section id="tab-logs" class="tab-panel">
+        <div class="territory-mode-bar" style="margin-bottom: 10px;">
+          <button id="showNotesTabBtn" class="terr-mode-btn active" type="button">
+            📝 ჩანაწერები
+          </button>
+          <button id="showRvTabBtn" class="terr-mode-btn" type="button">
+            🔄 განმეორებითი <span id="rvCountBadge" class="count-pill">0</span>
+          </button>
+        </div>
+
+        <div id="notesPanel">
+          <div class="section-header">
+            <h2>📝 ჩანაწერების რვეული</h2>
+            <button id="addNoteBtn" class="btn btn-sm btn-primary" type="button">+ ახალი</button>
+          </div>
+          <div id="notesList" class="logs-list"></div>
+        </div>
+
+        <div id="returnVisitsPanel" class="hidden">
+          <div class="section-header">
+            <h2>🔄 განმეორებითი მონახულებები</h2>
+            <button id="addRvBtn" class="btn btn-sm btn-primary" type="button">+ დამატება</button>
+          </div>
+          <div id="returnVisitsList" class="logs-list"></div>
+          <div id="territoryRvWrap" class="hidden" style="margin-top: 14px;">
+            <div class="admin-sub-heading">🗺️ უბნებიდან (⭐ განმეორებითი)</div>
+            <div id="territoryRvList" class="logs-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: TERRITORIES (უბანი) -->
+      <section id="tab-maps" class="tab-panel">
+        <div class="territory-mode-bar">
+          <button id="showAvailableTerrBtn" class="terr-mode-btn" type="button">
+            📋 უბნები <span id="availCountBadge" class="count-pill">0</span>
+          </button>
+          <button id="showMyTerrBtn" class="terr-mode-btn active" type="button">
+            📩 ჩემი უბნები <span id="myTerrCountBadge" class="count-pill">0</span>
+          </button>
+        </div>
+
+        <!-- View 1: Available Territories to Pick -->
+        <div id="availableMapsContainer" class="hidden">
+          <div class="section-header" style="margin-bottom: 8px;">
+            <h2>📋 გასაცემი უბნები</h2>
+          </div>
+          <div id="availableMapsList" class="maps-list"></div>
+        </div>
+
+        <!-- View 2: My Taken + Personal Territories -->
+        <div id="myTerritoriesContainer">
+          <div id="assignedMapsContainer" class="hidden" style="margin-bottom: 12px;">
+            <div class="section-header" style="margin-bottom: 8px;">
+              <h2>📩 აღებული უბნები</h2>
+            </div>
+            <div id="assignedMapsList" class="maps-list"></div>
+          </div>
+
+          <div class="section-header" style="margin-bottom: 8px;">
+            <h2>🗺️ პირადი რუკები</h2>
+            <button id="addMapBtn" class="btn btn-sm btn-primary" type="button">+ რუკის ჩასმა</button>
+          </div>
+          <div id="mapsList" class="maps-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: SETTINGS, REPORT & BACKUP -->
+      <section id="tab-settings" class="tab-panel">
+        <div class="card">
+          <div class="card-header-row">
+            <h2>📤 თვის ანგარიში</h2>
+            <span id="reportMonthBadge" class="state-badge">დეკემბერი</span>
+          </div>
+
+          <div class="form-group">
+            <label for="reportCommentInput">დამატებითი კომენტარი (სურვილისამებრ)</label>
+            <input id="reportCommentInput" type="text" placeholder="მაგ: დამხმარე პიონერი 15 სთ, ან შენიშვნა">
+          </div>
+
+          <div class="report-preview-wrap">
+            <label class="muted-label">გასაგზავნი ტექსტი:</label>
+            <pre id="reportPreviewText" class="report-preview"></pre>
+          </div>
+
+          <div class="share-actions">
+            <button id="submitToAdminBtn" class="btn btn-success btn-full hidden" type="button">
+              🛡️ ანგარიშის გაგზავნა ადმინთან (აპლიკაციაში)
+            </button>
+            <button id="nativeShareBtn" class="btn btn-primary btn-full" type="button">
+              📲 გაზიარება (WhatsApp, Viber, SMS...)
+            </button>
+            <div class="share-row-2">
+              <button id="whatsappShareBtn" class="btn btn-whatsapp" type="button">WhatsApp-ით</button>
+              <button id="copyReportBtn" class="btn btn-secondary" type="button">📋 კოპირება</button>
+            </div>
+          </div>
+
+          <div class="sent-mark-wrap">
+            <label class="participated-toggle">
+              <input type="checkbox" id="reportSentCheckbox">
+              <span class="toggle-ui"></span>
+              <span class="toggle-text">ამ თვის ანგარიში უკვე ჩავაბარე</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Service Year Summary -->
+        <div class="card">
+          <h2>📊 სამსახურებრივი წელი</h2>
+          <p class="muted-small" id="serviceYearLabel">სექტემბერი – აგვისტო</p>
+          <div class="stats-row">
+            <div class="stat-box">
+              <span class="stat-num" id="syTotalHours">0 სთ</span>
+              <span class="stat-lbl">სულ საათი</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="syActiveMonths">0</span>
+              <span class="stat-lbl">აქტიური თვე</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="syMaxStudies">0</span>
+              <span class="stat-lbl">მაქს. შესწავლა</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>☁️ ანგარიში და სინქრონიზაცია</h2>
+          <p id="cloudStatusText" class="muted-small" style="margin-bottom:10px;">
+            ლოკალური რეჟიმი — მონაცემები ინახება მხოლოდ ამ ტელეფონში.
+          </p>
+          <div id="cloudSignedOutBox">
+            <button id="googleSignInBtn" class="btn btn-primary btn-full" type="button">
+              🔐 Google-ით შესვლა (სინქრონიზაცია)
+            </button>
+          </div>
+          <div id="cloudSignedInBox" class="hidden">
+            <div class="cloud-user-row">
+              <span id="cloudUserEmail" class="muted-label"></span>
+              <button id="googleSignOutBtn" class="btn btn-sm btn-ghost" type="button">გასვლა</button>
+            </div>
+            <button id="syncNowBtn" class="btn btn-secondary btn-full" style="margin-top:8px;" type="button">
+              🔄 სინქრონიზაცია ახლავე
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>👤 ჩემი პროფილი</h2>
+          <div class="form-group">
+            <label for="settingName">სახელი და გვარი</label>
+            <input id="settingName" type="text" placeholder="მაგ: გიორგი ბერიძე">
+          </div>
+
+          <div class="form-group">
+            <label for="settingRole">მსახურების სტატუსი</label>
+            <select id="settingRole">
+              <option value="publisher">მაუწყებელი</option>
+              <option value="aux15">დამხმარე პიონერი (15 სთ)</option>
+              <option value="aux30">დამხმარე პიონერი (30 სთ)</option>
+              <option value="pioneer">სრული დროით პიონერი (50 სთ)</option>
+              <option value="custom">საკუთარი მიზანი</option>
+            </select>
+          </div>
+
+          <div class="form-group hidden" id="customGoalGroup">
+            <label for="settingCustomGoal">თვიური მიზანი (საათი)</label>
+            <input id="settingCustomGoal" type="number" min="1" max="200" placeholder="მაგ: 20">
+          </div>
+
+          <div class="form-group" id="countHoursForPublisherGroup">
+            <label class="participated-toggle">
+              <input type="checkbox" id="settingCountHours">
+              <span class="toggle-ui"></span>
+              <span class="toggle-text">ანგარიშში საათების ჩვენებაც მინდა</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="settingElderName">უხუცესის / ჯგუფის ზედამხედველის სახელი (სურვილისამებრ)</label>
+            <input id="settingElderName" type="text" placeholder="მაგ: დავით ძმაო">
+          </div>
+
+          <button id="saveProfileBtn" class="btn btn-primary btn-full" type="button">პარამეტრების შენახვა</button>
+        </div>
+
+        <div class="card">
+          <h2>💾 მონაცემთა დაცვა (Backup)</h2>
+          <p class="muted-small">თქვენი მონაცემები ინახება მხოლოდ ამ ტელეფონში. შეგიძლიათ შეინახოთ ასლი ან აღადგინოთ ახალ ტელეფონში.</p>
+          <div class="share-row-2" style="margin-top: 12px;">
+            <button id="exportBackupBtn" class="btn btn-secondary" type="button">⬇️ ასლის შენახვა</button>
+            <label class="btn btn-secondary file-btn">
+              ⬆️ აღდგენა
+              <input id="importBackupInput" type="file" accept=".json,application/json" hidden>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>📲 როგორ დავაყენო ტელეფონში?</h2>
+          <ul class="help-list">
+            <li><strong>Android (Chrome):</strong> მენიუ (⋮) → „Add to Home screen“ / „აპლიკაციის დაყენება“.</li>
+            <li><strong>iPhone (Safari):</strong> ქვედა გაზიარების ღილაკი (□↑) → „Add to Home Screen“.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="tab-home" type="button">
+        <span class="nav-icon">🏠</span>
+        <span class="nav-label">მთავარი</span>
+      </button>
+      <button class="nav-item" data-tab="tab-congregation" type="button">
+        <span class="nav-icon">🏛️</span>
+        <span class="nav-label">კრება</span>
+      </button>
+      <button class="nav-item" data-tab="tab-maps" type="button">
+        <span class="nav-icon">🗺️</span>
+        <span class="nav-label">უბანი</span>
+      </button>
+      <button class="nav-item" data-tab="tab-logs" type="button">
+        <span class="nav-icon">📝</span>
+        <span class="nav-label">ჩანაწერები</span>
+      </button>
+      <button class="nav-item" data-tab="tab-settings" type="button">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">პარამეტრები</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal: Add / Edit Entry -->
+  <div id="entryModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="entryModalTitle">საათების ჩაწერა</h3>
+        <button id="closeEntryModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="entryForm">
+        <input type="hidden" id="entryIdInput">
+        <input type="hidden" id="entryTypeInput" value="field">
+        <div class="form-group">
+          <label for="entryDateInput">თარიღი</label>
+          <input id="entryDateInput" type="date" required>
+        </div>
+        <div class="time-inputs-row">
+          <div class="form-group">
+            <label for="entryHoursInput">საათი</label>
+            <input id="entryHoursInput" type="number" min="0" max="24" value="1" required>
+          </div>
+          <div class="form-group">
+            <label for="entryMinutesInput">წუთი</label>
+            <input id="entryMinutesInput" type="number" min="0" max="59" value="0" required>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="entryNoteInput">შენიშვნა (სურვილისამებრ)</label>
+          <input id="entryNoteInput" type="text" placeholder="მაგ: კარდაკარ, სტენდი, განმეორებითი">
+        </div>
+        <div class="modal-actions">
+          <button id="deleteEntryBtn" class="btn btn-danger hidden" type="button">წაშლა</button>
+          <button class="btn btn-primary" style="flex:1" type="submit">შენახვა</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: First-Time Welcome Setup -->
+  <div id="welcomeModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>👋 კეთილი იყოს მობრძანება</h3>
+      </div>
+      <p class="muted-small" style="margin-bottom: 14px;">
+        შედით Google-ით (მონაცემების სინქრონიზაციისთვის) ან შეიყვანეთ თქვენი სახელი ლოკალურად დასაწყებად.
+      </p>
+      <button id="welcomeGoogleSignInBtn" class="btn btn-primary btn-full" type="button">
+        🔐 Google-ით შესვლა (Gmail)
+      </button>
+      <div class="muted-small" style="text-align: center; margin: 12px 0;">— ან —</div>
+      <form id="welcomeForm">
+        <div class="form-group">
+          <label for="welcomeNameInput">თქვენი სახელი და გვარი</label>
+          <input id="welcomeNameInput" type="text" placeholder="მაგ: გიორგი ბერიძე" required>
+        </div>
+        <div class="form-group">
+          <label for="welcomeRoleSelect">მსახურების სტატუსი</label>
+          <select id="welcomeRoleSelect">
+            <option value="publisher">მაუწყებელი</option>
+            <option value="aux15">დამხმარე პიონერი (15 სთ)</option>
+            <option value="aux30">დამხმარე პიონერი (30 სთ)</option>
+            <option value="pioneer">სრული დროით პიონერი (50 სთ)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">დაწყება</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Notebook Note -->
+  <div id="noteModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="noteModalTitle">ახალი ჩანაწერი</h3>
+        <button id="closeNoteModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="noteForm">
+        <input type="hidden" id="noteIdInput">
+        <div class="form-group">
+          <label for="noteTitleInput">სათაური</label>
+          <input id="noteTitleInput" type="text" placeholder="მაგ: დაინტერესებული, კრების აზრი..." required>
+        </div>
+        <div class="form-group">
+          <label for="noteContentInput">ჩანაწერი</label>
+          <textarea id="noteContentInput" rows="4" placeholder="ჩაწერეთ მნიშვნელოვანი ინფორმაცია..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>🖼️ ფოტო / სქრინი (არასავალდებულო)</label>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <label class="btn btn-sm btn-secondary file-btn" style="flex:1;">
+              📎 ფოტოს დამატება
+              <input id="noteImgInput" type="file" accept="image/*" hidden>
+            </label>
+            <button id="noteImgClearBtn" class="btn btn-sm btn-danger hidden" type="button">✕ წაშლა</button>
+          </div>
+          <img id="noteImgPreview" class="announcement-img hidden" style="max-height:160px;" alt="ჩანაწერის ფოტო">
+        </div>
+        <div class="form-group">
+          <label>მონიშვნის ფერი</label>
+          <div id="noteColorPicker" class="color-picker">
+            <button type="button" class="color-dot active" data-color="default" title="სტანდარტული"></button>
+            <button type="button" class="color-dot" data-color="blue" title="ლურჯი"></button>
+            <button type="button" class="color-dot" data-color="green" title="მწვანე"></button>
+            <button type="button" class="color-dot" data-color="amber" title="ყვითელი"></button>
+            <button type="button" class="color-dot" data-color="rose" title="წითელი"></button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="participated-toggle" style="margin-top:0; padding-top:0; border-top:none;">
+            <input type="checkbox" id="notePinnedCheckbox">
+            <span class="toggle-ui"></span>
+            <span class="toggle-text">📌 სულ ზევით ჩამაგრება</span>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="deleteNoteBtn" class="btn btn-danger hidden" type="button">წაშლა</button>
+          <button class="btn btn-primary" style="flex:1" type="submit">შენახვა</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Return Visit -->
+  <div id="returnVisitModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="rvModalTitle">ახალი განმეორებითი</h3>
+        <button id="closeRvModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="returnVisitForm">
+        <input type="hidden" id="rvIdInput">
+        <div class="form-group">
+          <label for="rvNameInput">სახელი</label>
+          <input id="rvNameInput" type="text" placeholder="მაგ: ნინო" required>
+        </div>
+        <div class="form-group">
+          <label for="rvAddressInput">მისამართი / სახლი</label>
+          <input id="rvAddressInput" type="text" placeholder="მაგ: ვარკეთილი, კორპ. 16, ბ. 4">
+        </div>
+        <div class="form-group">
+          <label for="rvTopicInput">რაზე ისაუბრეთ / თემა</label>
+          <input id="rvTopicInput" type="text" placeholder="მაგ: ბროშურა, მუხლი ფსალმ. 37:29...">
+        </div>
+        <div class="form-group">
+          <label for="rvNextDateInput">შემდეგი მონახულება</label>
+          <input id="rvNextDateInput" type="date">
+        </div>
+        <div class="form-group">
+          <label for="rvNoteInput">დამატებითი შენიშვნა</label>
+          <textarea id="rvNoteInput" rows="2" placeholder="დრო, ინტერესი, ტელეფონი..."></textarea>
+        </div>
+        <div class="modal-actions">
+          <button id="deleteRvBtn" class="btn btn-danger hidden" type="button">წაშლა</button>
+          <button class="btn btn-primary" style="flex:1" type="submit">შენახვა</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Congregation Meeting Program -->
+  <div id="programModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>📖 კრების პროგრამა</h3>
+        <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="programForm">
+        <div class="form-group">
+          <label for="progWeekTitle">კვირის თარიღი და ბიბლიის კითხვა</label>
+          <input id="progWeekTitle" type="text" placeholder="მაგ: 14–20 დეკემბერი • ფსალმუნი 119">
+        </div>
+
+        <div class="prog-section-label">💎 საგანძური ღვთის სიტყვიდან</div>
+        <div class="form-group">
+          <input id="progTreasures" type="text" placeholder="მოხსენება / სულიერი განძი / ბიბლიის კითხვა">
+        </div>
+
+        <div class="prog-section-label">🗣️ გაუმჯობესდი ქადაგებასა და სწავლებაში</div>
+        <div class="form-group">
+          <textarea id="progMinistry" rows="2" placeholder="დავალებები და მონაწილეები..."></textarea>
+        </div>
+
+        <div class="prog-section-label">❤️ ქრისტიანული ცხოვრება</div>
+        <div class="form-group">
+          <textarea id="progLiving" rows="2" placeholder="თემები და კრების ბიბლიის შესწავლა..."></textarea>
+        </div>
+
+        <div class="prog-section-label">🎙️ შაბათ-კვირის შეხვედრა</div>
+        <div class="form-group">
+          <label for="progPublicTalk">საჯარო მოხსენება</label>
+          <input id="progPublicTalk" type="text" placeholder="თემა და მომხსენებელი">
+        </div>
+        <div class="form-group">
+          <label for="progWatchtower">„საგუშაგო კოშკის“ შესწავლა</label>
+          <input id="progWatchtower" type="text" placeholder="სტატიის თემა და წამყვანი">
+        </div>
+
+        <div class="form-group">
+          <label for="progMyAssignment">⭐ ჩემი დავალება ამ კვირაში (სურვილისამებრ)</label>
+          <input id="progMyAssignment" type="text" placeholder="მაგ: ბიბლიის კითხვა / დამხმარე">
+        </div>
+
+        <div class="form-group">
+          <label for="progLinkInput">🔗 JW.org / JW Library ბმული</label>
+          <input id="progLinkInput" type="text" placeholder="https://www.jw.org/finder?srcid=jwlshare...">
+        </div>
+
+        <button class="btn btn-primary btn-full" type="submit">პროგრამის შენახვა</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Weekly Schedule -->
+  <div id="scheduleModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>📅 კვირის გეგმა</h3>
+        <button id="closeScheduleModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="scheduleForm">
+        <div class="time-inputs-row">
+          <div class="form-group">
+            <label for="midweekDaySelect">შუა კვირის შეხვედრა</label>
+            <select id="midweekDaySelect">
+              <option value="ორშაბათი">ორშაბათი</option>
+              <option value="სამშაბათი">სამშაბათი</option>
+              <option value="ოთხშაბათი">ოთხშაბათი</option>
+              <option value="ხუთშაბათი">ხუთშაბათი</option>
+              <option value="პარასკევი">პარასკევი</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="midweekTimeInput">დრო</label>
+            <input id="midweekTimeInput" type="time" value="19:00">
+          </div>
+        </div>
+
+        <div class="time-inputs-row">
+          <div class="form-group">
+            <label for="weekendDaySelect">შაბათ-კვირის შეხვედრა</label>
+            <select id="weekendDaySelect">
+              <option value="შაბათი">შაბათი</option>
+              <option value="კვირა">კვირა</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="weekendTimeInput">დრო</label>
+            <input id="weekendTimeInput" type="time" value="10:00">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>ქადაგების დაგეგმილი დღეები</label>
+          <div id="preachDaysPicker" class="days-picker">
+            <button type="button" class="day-chip" data-day="ორშ">ორშ</button>
+            <button type="button" class="day-chip" data-day="სამ">სამ</button>
+            <button type="button" class="day-chip" data-day="ოთხ">ოთხ</button>
+            <button type="button" class="day-chip" data-day="ხუთ">ხუთ</button>
+            <button type="button" class="day-chip" data-day="პარ">პარ</button>
+            <button type="button" class="day-chip" data-day="შაბ">შაბ</button>
+            <button type="button" class="day-chip" data-day="კვი">კვი</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="scheduleNoteInput">მსახურების დრო / შენიშვნა (სურვილისამებრ)</label>
+          <input id="scheduleNoteInput" type="text" placeholder="მაგ: სამქადაგებლო შეხვედრა 10:30, სტენდი...">
+        </div>
+
+        <button class="btn btn-primary btn-full" type="submit">გეგმის შენახვა</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Territory Map -->
+  <div id="mapModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="mapModalTitle">რუკის ჩასმა</h3>
+        <button id="closeMapModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="mapForm">
+        <input type="hidden" id="mapIdInput">
+        <div class="form-group">
+          <label for="mapTitleInput">უბნის ნომერი / დასახელება</label>
+          <input id="mapTitleInput" type="text" placeholder="მაგ: უბანი №14 — ვარკეთილი" required>
+        </div>
+        <div class="map-upload-grid">
+          <div class="form-group">
+            <label>წინა მხარე (რუკა)</label>
+            <label class="btn btn-secondary file-btn" style="width:100%">
+              🖼️ წინა სურათი
+              <input id="mapFrontImageInput" type="file" accept="image/*" hidden>
+            </label>
+            <div id="mapFrontPreviewWrap" class="map-preview-wrap hidden">
+              <img id="mapFrontPreview" alt="წინა მხარე">
+              <button id="removeFrontImageBtn" class="btn btn-sm btn-ghost" type="button">წაშლა</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>უკანა მხარე (სია/ყდა)</label>
+            <label class="btn btn-secondary file-btn" style="width:100%">
+              🖼️ უკანა სურათი
+              <input id="mapBackImageInput" type="file" accept="image/*" hidden>
+            </label>
+            <div id="mapBackPreviewWrap" class="map-preview-wrap hidden">
+              <img id="mapBackPreview" alt="უკანა მხარე">
+              <button id="removeBackImageBtn" class="btn btn-sm btn-ghost" type="button">წაშლა</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="mapLinkInput">Google Maps ბმული (სურვილისამებრ)</label>
+          <input id="mapLinkInput" type="text" placeholder="https://maps.google.com/...">
+        </div>
+        <div class="form-group">
+          <label for="mapNoteInput">შენიშვნა (სურვილისამებრ)</label>
+          <input id="mapNoteInput" type="text" placeholder="მაგ: კორპუსი 3, მე-2 სადარბაზოდან">
+        </div>
+        <div class="modal-actions">
+          <button id="deleteMapBtn" class="btn btn-danger hidden" type="button">წაშლა</button>
+          <button class="btn btn-primary" style="flex:1" type="submit">შენახვა</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Batch / Single House Number Add -->
+  <div id="addHousesModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>🏠 ნომრების მართვა</h3>
+        <button id="closeAddHousesModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="addHousesForm">
+        <input type="hidden" id="addHousesMapId">
+        <div class="form-group">
+          <label for="singleHouseInput">ერთი ნომერი (მაგ: 14 ან 14ა, ბინა 5)</label>
+          <input id="singleHouseInput" type="text" placeholder="მაგ: 12">
+        </div>
+        <div class="muted-label" style="text-align:center; margin: 6px 0;">— ან დაამატეთ დიაპაზონი ერთად —</div>
+        <div class="time-inputs-row">
+          <div class="form-group">
+            <label for="rangeFromInput">საიდან</label>
+            <input id="rangeFromInput" type="number" min="1" placeholder="მაგ: 1">
+          </div>
+          <div class="form-group">
+            <label for="rangeToInput">სადამდე</label>
+            <input id="rangeToInput" type="number" min="1" placeholder="მაგ: 15">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="rangeFilterSelect">ნომრების ტიპი</label>
+          <select id="rangeFilterSelect">
+            <option value="all">ყველა ნომერი (1, 2, 3...)</option>
+            <option value="odd">მხოლოდ კენტი (1, 3, 5...)</option>
+            <option value="even">მხოლოდ ლუწი (2, 4, 6...)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">დამატება</button>
+      </form>
+      <div id="modalExistingHousesWrap" class="houses-section hidden">
+        <div class="muted-label" style="margin-bottom:6px;">არსებული ნომრები (დააჭირეთ შესაცვლელად):</div>
+        <div id="modalExistingHousesList" class="houses-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: House Number Action Menu -->
+  <div id="houseActionModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="houseActionTitle">🏠 № 1</h3>
+        <button id="closeHouseActionBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="houseCurrentMeta" class="house-meta-box hidden"></div>
+
+      <div class="action-menu-list">
+        <div class="action-menu-section">მონახულების დამატება</div>
+        <button class="action-menu-item" type="button" data-house-action="visited">✅ უკვე ვიყავი</button>
+        <button class="action-menu-item" type="button" data-house-action="not_home">🚪 სახლში არ იყო</button>
+        <button class="action-menu-item" type="button" data-house-action="interested">⭐ დაინტერესებული / განმეორებითი</button>
+        <button class="action-menu-item" type="button" data-house-action="not_interested">😐 არ აინტერესებს</button>
+        <button class="action-menu-item" type="button" data-house-action="dnc">🚫 არ შემაწუხოთ</button>
+
+        <div class="action-menu-section">შემოწმება და რედაქტირება</div>
+        <button class="action-menu-item" type="button" data-house-action="add_after">➕ ნომრის დამატება (მაგ: ბ, გ, დ)</button>
+        <button class="action-menu-item" type="button" data-house-action="note">📝 შენიშვნის დამატება</button>
+
+        <div class="action-menu-section">📍 ლოკაცია და რუკა</div>
+        <div class="geo-input-row">
+          <input id="houseGeoInput" type="text" placeholder="ჩასვით Google Maps ბმული ან მისამართი...">
+          <button id="saveHouseGeoBtn" class="btn btn-sm btn-primary" type="button">შენახვა</button>
+        </div>
+        <button class="action-menu-item" type="button" data-house-action="geo">📡 ჩემი GPS-ით ავტომატური მონიშვნა</button>
+        <div id="houseGeoActionsRow" class="share-row-2 hidden" style="margin-top:4px;">
+          <a id="houseOpenGeoLink" class="btn btn-sm btn-secondary" href="#" target="_blank" rel="noopener">🗺️ რუკაზე გახსნა</a>
+          <button id="shareHouseGeoBtn" class="btn btn-sm btn-primary" type="button">📤 გაზიარება</button>
+        </div>
+
+        <div class="action-menu-section">სხვა</div>
+        <button class="action-menu-item danger" type="button" data-house-action="delete">🗑️ წაშლა</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Sub-Number with Letter Picker -->
+  <div id="addLetterModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="addLetterTitle">➕ ნომრის დამატება</h3>
+        <button id="closeAddLetterBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <p class="muted-small" style="margin-bottom: 10px;">აირჩიეთ ასო ან ჩაწერეთ სხვა:</p>
+      <div id="letterPickerGrid" class="letter-picker-grid">
+        <button type="button" class="letter-btn" data-letter="ა">ა</button>
+        <button type="button" class="letter-btn" data-letter="ბ">ბ</button>
+        <button type="button" class="letter-btn" data-letter="გ">გ</button>
+        <button type="button" class="letter-btn" data-letter="დ">დ</button>
+        <button type="button" class="letter-btn" data-letter="ე">ე</button>
+        <button type="button" class="letter-btn" data-letter="ვ">ვ</button>
+      </div>
+      <form id="addLetterForm" style="margin-top: 12px;">
+        <div class="form-group">
+          <label for="customLetterInput">ან ჩაწერეთ ხელით</label>
+          <input id="customLetterInput" type="text" placeholder="მაგ: 14/1 ან ბინა 2">
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">დამატება</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Fullscreen Map Image Viewer -->
+  <div id="mapViewerModal" class="viewer-backdrop hidden">
+    <div class="viewer-topbar">
+      <span id="mapViewerTitle" class="viewer-title">უბნის რუკა</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <button id="viewerPrevBtn" class="icon-btn hidden" type="button" title="წინა">◀</button>
+        <span id="viewerPageCounter" class="muted-small hidden" style="color:#fff; font-weight:700; min-width:34px; text-align:center;">1/1</span>
+        <button id="viewerNextBtn" class="icon-btn hidden" type="button" title="შემდეგი">▶</button>
+        <button id="viewerZoomOutBtn" class="icon-btn" type="button" title="დაპატარავება">−</button>
+        <button id="viewerZoomInBtn" class="icon-btn" type="button" title="გადიდება">+</button>
+        <button id="viewerDownloadBtn" class="icon-btn" type="button" title="გადმოწერა">⬇️</button>
+        <button id="closeMapViewerBtn" class="icon-btn" type="button">✕</button>
+      </div>
+    </div>
+    <div class="viewer-body">
+      <img id="mapViewerImg" alt="სამქადაგებლო რუკა">
+    </div>
+  </div>
+
+  <!-- Modal: Admin Panel -->
+  <div id="adminModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>🛡️ ადმინის პანელი</h3>
+        <button id="closeAdminModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+
+      <div class="admin-tabs admin-tabs-4">
+        <button class="admin-tab active" data-admin-tab="admin-tab-shared" type="button">📢 კრება</button>
+        <button class="admin-tab" data-admin-tab="admin-tab-territories" type="button">🗺️ უბნები</button>
+        <button class="admin-tab" data-admin-tab="admin-tab-reports" type="button">📊 ანგარიშები</button>
+        <button class="admin-tab" data-admin-tab="admin-tab-users" type="button">👥 წევრები</button>
+      </div>
+
+      <!-- Admin Tab 1: Shared Announcement & Program -->
+      <div id="admin-tab-shared" class="admin-panel active">
+        <form id="adminSharedForm">
+          <div class="form-group">
+            <label for="adminAnnouncementInput">📢 კრების განცხადება (ყველასთვის)</label>
+            <textarea id="adminAnnouncementInput" rows="2" placeholder="მაგ: შაბათს 10:30-ზე სამქადაგებლო შეხვედრა..."></textarea>
+          </div>
+          <div class="form-group">
+            <label>🖼️ ფოტო / სქრინი განცხადებაზე (არასავალდებულო)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <label class="btn btn-sm btn-secondary file-btn" style="flex:1;">
+                📎 ფოტოს არჩევა
+                <input id="adminAnnouncementImgInput" type="file" accept="image/*" hidden>
+              </label>
+              <button id="adminAnnouncementImgClearBtn" class="btn btn-sm btn-danger hidden" type="button">✕ წაშლა</button>
+            </div>
+            <img id="adminAnnouncementImgPreview" class="announcement-img hidden" alt="პრევიუ">
+          </div>
+          <div class="form-group">
+            <label for="adminProgLinkInput">🔗 კვირის პროგრამის ბმული (JW.org)</label>
+            <input id="adminProgLinkInput" type="text" placeholder="https://www.jw.org/finder?srcid=jwlshare...">
+          </div>
+          <div class="form-group">
+            <label for="adminWeekTitleInput">კვირის სათაური</label>
+            <input id="adminWeekTitleInput" type="text" placeholder="მაგ: 14–20 დეკემბერი">
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">📤 ყველასთან გამოქვეყნება</button>
+        </form>
+
+        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <div class="admin-sub-heading">📍 მსახურების შეხვედრები (ყველასთვის)</div>
+          <form id="adminMeetingForm" style="margin-bottom: 10px;">
+            <div class="time-inputs-row">
+              <div class="form-group">
+                <label for="adminMeetingDay">დღე</label>
+                <select id="adminMeetingDay">
+                  <option value="ორშაბათი">ორშაბათი</option>
+                  <option value="სამშაბათი">სამშაბათი</option>
+                  <option value="ოთხშაბათი">ოთხშაბათი</option>
+                  <option value="ხუთშაბათი">ხუთშაბათი</option>
+                  <option value="პარასკევი">პარასკევი</option>
+                  <option value="შაბათი" selected>შაბათი</option>
+                  <option value="კვირა">კვირა</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="adminMeetingTime">დრო</label>
+                <input id="adminMeetingTime" type="time" value="10:30" required>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="adminMeetingPlace">ადგილი / მისამართი</label>
+              <input id="adminMeetingPlace" type="text" placeholder="მაგ: სამეფო დარბაზი ან პარკი..." required>
+            </div>
+            <div class="form-group">
+              <label for="adminMeetingMapLink">Google Maps ბმული (არასავალდებულო)</label>
+              <input id="adminMeetingMapLink" type="text" placeholder="https://maps.google.com/...">
+            </div>
+            <button class="btn btn-secondary btn-full" type="submit">+ შეხვედრის დამატება</button>
+          </form>
+          <div id="adminMeetingsList" class="admin-list"></div>
+        </div>
+      </div>
+
+      <!-- Admin Tab 2: Territories Assign & Return -->
+      <div id="admin-tab-territories" class="admin-panel">
+        <form id="adminTerritoryForm" class="admin-create-card">
+          <div class="admin-create-header">
+            <span id="adminTerrFormHeading">➕ უბნის შექმნა, შენახვა, გაგზავნა</span>
+            <input id="adminTerrNumberInput" class="admin-terr-num-inline" type="text" placeholder="№">
+          </div>
+          <input type="hidden" id="adminTerrEditId">
+          <div class="form-group">
+            <label for="adminTerrAreaInput">🏘️ მხარე / უბანი</label>
+            <input id="adminTerrAreaInput" type="text" list="areaSuggestions" placeholder="მაგ: სვანეთის უბანი, კუკია, ელია">
+            <datalist id="areaSuggestions">
+              <option value="სვანეთის უბანი"></option>
+              <option value="კუკია"></option>
+              <option value="ელია"></option>
+            </datalist>
+          </div>
+          <div class="form-group">
+            <label for="adminTerrTitleInput">დასახელება / ქუჩის №</label>
+            <input id="adminTerrTitleInput" type="text" placeholder="მაგ: ვარკეთილი, ქუჩის №" required>
+          </div>
+          <div class="form-group">
+            <label>🏠 ქუჩის ნომრების შექმნა (არასავალდებულო)</label>
+            <div style="display:grid; grid-template-columns: 1fr 1fr 1.4fr; gap:6px;">
+              <input id="adminTerrHousesFrom" type="number" min="1" placeholder="საიდან">
+              <input id="adminTerrHousesTo" type="number" min="1" placeholder="სადამდე">
+              <select id="adminTerrHousesFilter">
+                <option value="all">მიყოლებით</option>
+                <option value="odd">კენტები</option>
+                <option value="even">ლუწები</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>🖼️ რუკის სურათები (შეგიძლია აირჩიო რამდენიმე)</label>
+            <label class="btn btn-sm btn-secondary file-btn" style="width:100%">
+              📎 სურათების დამატება
+              <input id="adminTerrImagesInput" type="file" accept="image/*" multiple hidden>
+            </label>
+            <span id="adminTerrImagesStatus" class="muted-small" style="color:var(--accent); font-weight:700;"></span>
+            <div id="adminTerrImagesPreview" class="admin-img-strip hidden"></div>
+          </div>
+          <div class="form-group">
+            <label for="adminTerrLinkInput">📍 ლოკაცია (Google Maps ბმული ან მისამართი)</label>
+            <div class="geo-input-row" style="margin-bottom:0;">
+              <input id="adminTerrLinkInput" type="text" placeholder="ჩასვით Google Maps ბმული ან მისამართი...">
+              <button id="adminTerrGpsBtn" class="btn btn-sm btn-secondary" type="button" title="ჩემი GPS">📡 GPS</button>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button id="adminTerrCancelEditBtn" class="btn btn-ghost hidden" type="button">გაუქმება</button>
+            <button id="adminTerrSubmitBtn" class="btn btn-primary" style="flex:1" type="submit">📤 უბნის შექმნა, შენახვა, გაგზავნა</button>
+          </div>
+        </form>
+
+        <div class="form-group" style="margin-bottom: 10px;">
+          <label for="adminTerrAssignSelect">📤 ვის გავუგზავნო? (აირჩიეთ გაცემამდე)</label>
+          <select id="adminTerrAssignSelect">
+            <option value="">— ჯერ თავისუფალი იყოს —</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom: 12px;">
+          <label class="participated-toggle" style="margin-top:0; padding-top:0; border-top:none;">
+            <input type="checkbox" id="adminTerrVisibleCheckbox" checked>
+            <span class="toggle-ui"></span>
+            <span class="toggle-text">👁️ გამოჩნდეს მაუწყებლებისთვის ასარჩევად</span>
+          </label>
+        </div>
+
+        <div class="admin-reports-bar">
+          <span class="muted-label">უბნები სტატუსის მიხედვით</span>
+          <button id="adminRefreshTerrBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+        </div>
+        <div class="admin-tabs" style="margin-bottom: 10px;">
+          <button class="admin-subtab active" data-admin-terr-filter="available" type="button">🟢 ასაღები <span id="adminTerrAvailCnt" class="count-pill">0</span></button>
+          <button class="admin-subtab" data-admin-terr-filter="assigned" type="button">🔴 გაცემული <span id="adminTerrAssignCnt" class="count-pill">0</span></button>
+          <button class="admin-subtab" data-admin-terr-filter="completed" type="button">🔵 დასრულებული <span id="adminTerrDoneCnt" class="count-pill">0</span></button>
+        </div>
+        <div id="adminTerritoriesList" class="admin-list"></div>
+      </div>
+
+      <!-- Admin Tab 3: Submitted Reports -->
+      <div id="admin-tab-reports" class="admin-panel">
+        <div class="admin-reports-bar">
+          <span id="adminReportsMonthLbl" class="muted-label"></span>
+          <div style="display:flex; gap:6px;">
+            <button id="adminRefreshReportsBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+            <button id="adminExportCsvBtn" class="btn btn-sm btn-primary" type="button">⬇️ CSV</button>
+          </div>
+        </div>
+        <div id="adminReportsSummary" class="admin-summary-line"></div>
+        <div id="adminReportsList" class="admin-list"></div>
+        <div id="adminMissingReportsWrap" class="hidden" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);">
+          <div id="adminMissingReportsTitle" class="admin-sub-heading"></div>
+          <div id="adminMissingReportsList" class="admin-list"></div>
+        </div>
+      </div>
+
+      <!-- Admin Tab 3: Users -->
+      <div id="admin-tab-users" class="admin-panel">
+        <div class="admin-reports-bar">
+          <span class="muted-label">რეგისტრირებული წევრები</span>
+          <button id="adminRefreshUsersBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+        </div>
+        <div id="adminUsersList" class="admin-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Assign Territory (Pick Publisher or Type Name) -->
+  <div id="assignTerritoryModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="assignTerrModalTitle">📤 უბნის გაცემა</h3>
+        <button id="closeAssignTerrModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="assignTerritoryForm">
+        <input type="hidden" id="assignTerrIdInput">
+        <div class="form-group">
+          <label for="assignTerrManualNameInput">✍️ ჩაწერეთ სახელი ხელით</label>
+          <input id="assignTerrManualNameInput" type="text" placeholder="მაგ: გიორგი ბერიძე">
+        </div>
+        <button class="btn btn-primary btn-full" style="margin-bottom:12px;" type="submit">📤 გაცემა ჩაწერილი სახელით</button>
+      </form>
+      <div class="admin-sub-heading">👥 ან აირჩიეთ რეგისტრირებული მაუწყებელი:</div>
+      <div id="assignPublishersList" class="admin-list"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="./firebase-config.js"></script>
+  <script src="./firebase-sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

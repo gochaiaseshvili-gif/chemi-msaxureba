@@ -1,0 +1,3612 @@
+(() => {
+  const STORAGE_KEY = 'chemi_msaxureba_v1';
+  const TIMER_KEY = 'chemi_msaxureba_timer_v1';
+
+  const MONTHS_KA = [
+    'იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი',
+    'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'
+  ];
+
+  const ROLE_LABELS = {
+    publisher: 'მაუწყებელი',
+    aux15: 'დამხმარე პიონერი (15 სთ)',
+    aux30: 'დამხმარე პიონერი (30 სთ)',
+    pioneer: 'პიონერი (50 სთ)',
+    custom: 'საკუთარი მიზანი'
+  };
+
+  const ROLE_GOALS = {
+    publisher: 0,
+    aux15: 15,
+    aux30: 30,
+    pioneer: 50
+  };
+
+  // State
+  let state = loadState();
+  let currentYear = new Date().getFullYear();
+  let currentMonth = new Date().getMonth(); // 0-11
+  let timerState = loadTimer();
+  let timerInterval = null;
+  let deferredPrompt = null;
+
+  // Elements
+  const els = {
+    adminOpenBtn: document.getElementById('adminOpenBtn'),
+    installBtn: document.getElementById('installBtn'),
+    announcementBanner: document.getElementById('announcementBanner'),
+    announcementText: document.getElementById('announcementText'),
+    announcementImage: document.getElementById('announcementImage'),
+    themeToggleBtn: document.getElementById('themeToggleBtn'),
+    prevMonthBtn: document.getElementById('prevMonthBtn'),
+    nextMonthBtn: document.getElementById('nextMonthBtn'),
+    currentMonthLabel: document.getElementById('currentMonthLabel'),
+    userRoleBadge: document.getElementById('userRoleBadge'),
+
+    greetingName: document.getElementById('greetingName'),
+    totalHoursDisplay: document.getElementById('totalHoursDisplay'),
+    goalStatusText: document.getElementById('goalStatusText'),
+    progressRingWrap: document.getElementById('progressRingWrap'),
+    progressRingCircle: document.getElementById('progressRingCircle'),
+    progressPctText: document.getElementById('progressPctText'),
+    participatedBox: document.getElementById('participatedBox'),
+    participatedCheckbox: document.getElementById('participatedCheckbox'),
+    heroFieldHours: document.getElementById('heroFieldHours'),
+    heroCreditHours: document.getElementById('heroCreditHours'),
+    heroRemainingBox: document.getElementById('heroRemainingBox'),
+    heroRemainingLabel: document.getElementById('heroRemainingLabel'),
+    heroRemainingHours: document.getElementById('heroRemainingHours'),
+    paceBanner: document.getElementById('paceBanner'),
+    paceMessage: document.getElementById('paceMessage'),
+    paceDailyInfo: document.getElementById('paceDailyInfo'),
+
+    timerStateBadge: document.getElementById('timerStateBadge'),
+    timerDisplay: document.getElementById('timerDisplay'),
+    timerStartPauseBtn: document.getElementById('timerStartPauseBtn'),
+    timerSaveBtn: document.getElementById('timerSaveBtn'),
+    timerResetBtn: document.getElementById('timerResetBtn'),
+
+    openAddModalBtn: document.getElementById('openAddModalBtn'),
+    openCreditModalBtn: document.getElementById('openCreditModalBtn'),
+    hoursMinusBtn: document.getElementById('hoursMinusBtn'),
+    hoursPlusBtn: document.getElementById('hoursPlusBtn'),
+    quickHoursDisplay: document.getElementById('quickHoursDisplay'),
+    creditMinusBtn: document.getElementById('creditMinusBtn'),
+    creditPlusBtn: document.getElementById('creditPlusBtn'),
+    quickCreditDisplay: document.getElementById('quickCreditDisplay'),
+    studiesMinusBtn: document.getElementById('studiesMinusBtn'),
+    studiesPlusBtn: document.getElementById('studiesPlusBtn'),
+    studiesCountDisplay: document.getElementById('studiesCountDisplay'),
+    goToReportBtn: document.getElementById('goToReportBtn'),
+
+    addNoteBtn: document.getElementById('addNoteBtn'),
+    notesList: document.getElementById('notesList'),
+    noteModal: document.getElementById('noteModal'),
+    noteModalTitle: document.getElementById('noteModalTitle'),
+    closeNoteModalBtn: document.getElementById('closeNoteModalBtn'),
+    noteForm: document.getElementById('noteForm'),
+    noteIdInput: document.getElementById('noteIdInput'),
+    noteTitleInput: document.getElementById('noteTitleInput'),
+    noteContentInput: document.getElementById('noteContentInput'),
+    noteImgInput: document.getElementById('noteImgInput'),
+    noteImgClearBtn: document.getElementById('noteImgClearBtn'),
+    noteImgPreview: document.getElementById('noteImgPreview'),
+    noteColorPicker: document.getElementById('noteColorPicker'),
+    notePinnedCheckbox: document.getElementById('notePinnedCheckbox'),
+    deleteNoteBtn: document.getElementById('deleteNoteBtn'),
+    editScheduleBtn: document.getElementById('editScheduleBtn'),
+    scheduleSummary: document.getElementById('scheduleSummary'),
+    scheduleModal: document.getElementById('scheduleModal'),
+    closeScheduleModalBtn: document.getElementById('closeScheduleModalBtn'),
+    scheduleForm: document.getElementById('scheduleForm'),
+    midweekDaySelect: document.getElementById('midweekDaySelect'),
+    midweekTimeInput: document.getElementById('midweekTimeInput'),
+    weekendDaySelect: document.getElementById('weekendDaySelect'),
+    weekendTimeInput: document.getElementById('weekendTimeInput'),
+    preachDaysPicker: document.getElementById('preachDaysPicker'),
+    scheduleNoteInput: document.getElementById('scheduleNoteInput'),
+
+    editProgramBtn: document.getElementById('editProgramBtn'),
+    progTabMidweek: document.getElementById('progTabMidweek'),
+    progTabWeekend: document.getElementById('progTabWeekend'),
+    programView: document.getElementById('programView'),
+    shareProgramBtn: document.getElementById('shareProgramBtn'),
+    programModal: document.getElementById('programModal'),
+    closeProgramModalBtn: document.getElementById('closeProgramModalBtn'),
+    programForm: document.getElementById('programForm'),
+    progWeekTitle: document.getElementById('progWeekTitle'),
+    progTreasures: document.getElementById('progTreasures'),
+    progMinistry: document.getElementById('progMinistry'),
+    progLiving: document.getElementById('progLiving'),
+    progPublicTalk: document.getElementById('progPublicTalk'),
+    progWatchtower: document.getElementById('progWatchtower'),
+    progMyAssignment: document.getElementById('progMyAssignment'),
+    progLinkInput: document.getElementById('progLinkInput'),
+    programLinkBtn: document.getElementById('programLinkBtn'),
+
+    addMapBtn: document.getElementById('addMapBtn'),
+    showAvailableTerrBtn: document.getElementById('showAvailableTerrBtn'),
+    showMyTerrBtn: document.getElementById('showMyTerrBtn'),
+    availCountBadge: document.getElementById('availCountBadge'),
+    myTerrCountBadge: document.getElementById('myTerrCountBadge'),
+    myTerritoriesContainer: document.getElementById('myTerritoriesContainer'),
+    availableMapsContainer: document.getElementById('availableMapsContainer'),
+    availableMapsList: document.getElementById('availableMapsList'),
+    assignedMapsContainer: document.getElementById('assignedMapsContainer'),
+    assignedMapsList: document.getElementById('assignedMapsList'),
+    mapsList: document.getElementById('mapsList'),
+    mapModal: document.getElementById('mapModal'),
+    mapModalTitle: document.getElementById('mapModalTitle'),
+    closeMapModalBtn: document.getElementById('closeMapModalBtn'),
+    mapForm: document.getElementById('mapForm'),
+    mapIdInput: document.getElementById('mapIdInput'),
+    mapTitleInput: document.getElementById('mapTitleInput'),
+    mapFrontImageInput: document.getElementById('mapFrontImageInput'),
+    mapFrontPreviewWrap: document.getElementById('mapFrontPreviewWrap'),
+    mapFrontPreview: document.getElementById('mapFrontPreview'),
+    removeFrontImageBtn: document.getElementById('removeFrontImageBtn'),
+    mapBackImageInput: document.getElementById('mapBackImageInput'),
+    mapBackPreviewWrap: document.getElementById('mapBackPreviewWrap'),
+    mapBackPreview: document.getElementById('mapBackPreview'),
+    removeBackImageBtn: document.getElementById('removeBackImageBtn'),
+    mapLinkInput: document.getElementById('mapLinkInput'),
+    mapNoteInput: document.getElementById('mapNoteInput'),
+    deleteMapBtn: document.getElementById('deleteMapBtn'),
+    mapViewerModal: document.getElementById('mapViewerModal'),
+    mapViewerTitle: document.getElementById('mapViewerTitle'),
+    mapViewerImg: document.getElementById('mapViewerImg'),
+    viewerPrevBtn: document.getElementById('viewerPrevBtn'),
+    viewerPageCounter: document.getElementById('viewerPageCounter'),
+    viewerNextBtn: document.getElementById('viewerNextBtn'),
+    viewerZoomOutBtn: document.getElementById('viewerZoomOutBtn'),
+    viewerZoomInBtn: document.getElementById('viewerZoomInBtn'),
+    viewerDownloadBtn: document.getElementById('viewerDownloadBtn'),
+    closeMapViewerBtn: document.getElementById('closeMapViewerBtn'),
+
+    addHousesModal: document.getElementById('addHousesModal'),
+    closeAddHousesModalBtn: document.getElementById('closeAddHousesModalBtn'),
+    addHousesForm: document.getElementById('addHousesForm'),
+    addHousesMapId: document.getElementById('addHousesMapId'),
+    singleHouseInput: document.getElementById('singleHouseInput'),
+    rangeFromInput: document.getElementById('rangeFromInput'),
+    rangeToInput: document.getElementById('rangeToInput'),
+    rangeFilterSelect: document.getElementById('rangeFilterSelect'),
+    modalExistingHousesWrap: document.getElementById('modalExistingHousesWrap'),
+    modalExistingHousesList: document.getElementById('modalExistingHousesList'),
+
+    houseActionModal: document.getElementById('houseActionModal'),
+    houseActionTitle: document.getElementById('houseActionTitle'),
+    closeHouseActionBtn: document.getElementById('closeHouseActionBtn'),
+    houseCurrentMeta: document.getElementById('houseCurrentMeta'),
+    houseGeoInput: document.getElementById('houseGeoInput'),
+    saveHouseGeoBtn: document.getElementById('saveHouseGeoBtn'),
+    houseGeoActionsRow: document.getElementById('houseGeoActionsRow'),
+    houseOpenGeoLink: document.getElementById('houseOpenGeoLink'),
+    shareHouseGeoBtn: document.getElementById('shareHouseGeoBtn'),
+
+    addLetterModal: document.getElementById('addLetterModal'),
+    addLetterTitle: document.getElementById('addLetterTitle'),
+    closeAddLetterBtn: document.getElementById('closeAddLetterBtn'),
+    letterPickerGrid: document.getElementById('letterPickerGrid'),
+    addLetterForm: document.getElementById('addLetterForm'),
+    customLetterInput: document.getElementById('customLetterInput'),
+
+    reportMonthBadge: document.getElementById('reportMonthBadge'),
+    reportCommentInput: document.getElementById('reportCommentInput'),
+    reportPreviewText: document.getElementById('reportPreviewText'),
+    nativeShareBtn: document.getElementById('nativeShareBtn'),
+    whatsappShareBtn: document.getElementById('whatsappShareBtn'),
+    copyReportBtn: document.getElementById('copyReportBtn'),
+    reportSentCheckbox: document.getElementById('reportSentCheckbox'),
+    submitToAdminBtn: document.getElementById('submitToAdminBtn'),
+
+    cloudStatusText: document.getElementById('cloudStatusText'),
+    cloudSignedOutBox: document.getElementById('cloudSignedOutBox'),
+    cloudSignedInBox: document.getElementById('cloudSignedInBox'),
+    cloudUserEmail: document.getElementById('cloudUserEmail'),
+    googleSignInBtn: document.getElementById('googleSignInBtn'),
+    googleSignOutBtn: document.getElementById('googleSignOutBtn'),
+    syncNowBtn: document.getElementById('syncNowBtn'),
+
+    adminModal: document.getElementById('adminModal'),
+    closeAdminModalBtn: document.getElementById('closeAdminModalBtn'),
+    adminSharedForm: document.getElementById('adminSharedForm'),
+    adminAnnouncementInput: document.getElementById('adminAnnouncementInput'),
+    adminAnnouncementImgInput: document.getElementById('adminAnnouncementImgInput'),
+    adminAnnouncementImgClearBtn: document.getElementById('adminAnnouncementImgClearBtn'),
+    adminAnnouncementImgPreview: document.getElementById('adminAnnouncementImgPreview'),
+    adminProgLinkInput: document.getElementById('adminProgLinkInput'),
+    adminWeekTitleInput: document.getElementById('adminWeekTitleInput'),
+    adminReportsMonthLbl: document.getElementById('adminReportsMonthLbl'),
+    adminRefreshReportsBtn: document.getElementById('adminRefreshReportsBtn'),
+    adminExportCsvBtn: document.getElementById('adminExportCsvBtn'),
+    adminReportsSummary: document.getElementById('adminReportsSummary'),
+    adminReportsList: document.getElementById('adminReportsList'),
+    adminMissingReportsWrap: document.getElementById('adminMissingReportsWrap'),
+    adminMissingReportsTitle: document.getElementById('adminMissingReportsTitle'),
+    adminMissingReportsList: document.getElementById('adminMissingReportsList'),
+    adminMeetingForm: document.getElementById('adminMeetingForm'),
+    adminMeetingDay: document.getElementById('adminMeetingDay'),
+    adminMeetingTime: document.getElementById('adminMeetingTime'),
+    adminMeetingPlace: document.getElementById('adminMeetingPlace'),
+    adminMeetingMapLink: document.getElementById('adminMeetingMapLink'),
+    adminMeetingsList: document.getElementById('adminMeetingsList'),
+    serviceMeetingsCard: document.getElementById('serviceMeetingsCard'),
+    serviceMeetingsList: document.getElementById('serviceMeetingsList'),
+    showNotesTabBtn: document.getElementById('showNotesTabBtn'),
+    showRvTabBtn: document.getElementById('showRvTabBtn'),
+    rvCountBadge: document.getElementById('rvCountBadge'),
+    notesPanel: document.getElementById('notesPanel'),
+    returnVisitsPanel: document.getElementById('returnVisitsPanel'),
+    addRvBtn: document.getElementById('addRvBtn'),
+    returnVisitsList: document.getElementById('returnVisitsList'),
+    territoryRvWrap: document.getElementById('territoryRvWrap'),
+    territoryRvList: document.getElementById('territoryRvList'),
+    returnVisitModal: document.getElementById('returnVisitModal'),
+    rvModalTitle: document.getElementById('rvModalTitle'),
+    closeRvModalBtn: document.getElementById('closeRvModalBtn'),
+    returnVisitForm: document.getElementById('returnVisitForm'),
+    rvIdInput: document.getElementById('rvIdInput'),
+    rvNameInput: document.getElementById('rvNameInput'),
+    rvAddressInput: document.getElementById('rvAddressInput'),
+    rvTopicInput: document.getElementById('rvTopicInput'),
+    rvNextDateInput: document.getElementById('rvNextDateInput'),
+    rvNoteInput: document.getElementById('rvNoteInput'),
+    deleteRvBtn: document.getElementById('deleteRvBtn'),
+    adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
+    adminUsersList: document.getElementById('adminUsersList'),
+    adminTerritoryForm: document.getElementById('adminTerritoryForm'),
+    adminTerrEditId: document.getElementById('adminTerrEditId'),
+    adminTerrFormHeading: document.getElementById('adminTerrFormHeading'),
+    adminTerrNumberInput: document.getElementById('adminTerrNumberInput'),
+    adminTerrAreaInput: document.getElementById('adminTerrAreaInput'),
+    adminTerrTitleInput: document.getElementById('adminTerrTitleInput'),
+    adminTerrHousesFrom: document.getElementById('adminTerrHousesFrom'),
+    adminTerrHousesTo: document.getElementById('adminTerrHousesTo'),
+    adminTerrHousesFilter: document.getElementById('adminTerrHousesFilter'),
+    adminTerrCancelEditBtn: document.getElementById('adminTerrCancelEditBtn'),
+    adminTerrSubmitBtn: document.getElementById('adminTerrSubmitBtn'),
+    adminTerrImagesInput: document.getElementById('adminTerrImagesInput'),
+    adminTerrImagesStatus: document.getElementById('adminTerrImagesStatus'),
+    adminTerrImagesPreview: document.getElementById('adminTerrImagesPreview'),
+    adminTerrLinkInput: document.getElementById('adminTerrLinkInput'),
+    adminTerrGpsBtn: document.getElementById('adminTerrGpsBtn'),
+    adminTerrAssignSelect: document.getElementById('adminTerrAssignSelect'),
+    adminTerrVisibleCheckbox: document.getElementById('adminTerrVisibleCheckbox'),
+    adminRefreshTerrBtn: document.getElementById('adminRefreshTerrBtn'),
+    adminTerrAvailCnt: document.getElementById('adminTerrAvailCnt'),
+    adminTerrAssignCnt: document.getElementById('adminTerrAssignCnt'),
+    adminTerrDoneCnt: document.getElementById('adminTerrDoneCnt'),
+    adminTerritoriesList: document.getElementById('adminTerritoriesList'),
+    assignTerritoryModal: document.getElementById('assignTerritoryModal'),
+    assignTerrModalTitle: document.getElementById('assignTerrModalTitle'),
+    closeAssignTerrModalBtn: document.getElementById('closeAssignTerrModalBtn'),
+    assignTerritoryForm: document.getElementById('assignTerritoryForm'),
+    assignTerrIdInput: document.getElementById('assignTerrIdInput'),
+    assignTerrManualNameInput: document.getElementById('assignTerrManualNameInput'),
+    assignPublishersList: document.getElementById('assignPublishersList'),
+
+    serviceYearLabel: document.getElementById('serviceYearLabel'),
+    syTotalHours: document.getElementById('syTotalHours'),
+    syActiveMonths: document.getElementById('syActiveMonths'),
+    syMaxStudies: document.getElementById('syMaxStudies'),
+
+    settingName: document.getElementById('settingName'),
+    settingRole: document.getElementById('settingRole'),
+    customGoalGroup: document.getElementById('customGoalGroup'),
+    settingCustomGoal: document.getElementById('settingCustomGoal'),
+    countHoursForPublisherGroup: document.getElementById('countHoursForPublisherGroup'),
+    settingCountHours: document.getElementById('settingCountHours'),
+    settingElderName: document.getElementById('settingElderName'),
+    saveProfileBtn: document.getElementById('saveProfileBtn'),
+    exportBackupBtn: document.getElementById('exportBackupBtn'),
+    importBackupInput: document.getElementById('importBackupInput'),
+
+    entryModal: document.getElementById('entryModal'),
+    entryModalTitle: document.getElementById('entryModalTitle'),
+    closeEntryModalBtn: document.getElementById('closeEntryModalBtn'),
+    entryForm: document.getElementById('entryForm'),
+    entryIdInput: document.getElementById('entryIdInput'),
+    entryTypeInput: document.getElementById('entryTypeInput'),
+    entryDateInput: document.getElementById('entryDateInput'),
+    entryHoursInput: document.getElementById('entryHoursInput'),
+    entryMinutesInput: document.getElementById('entryMinutesInput'),
+    entryNoteInput: document.getElementById('entryNoteInput'),
+    deleteEntryBtn: document.getElementById('deleteEntryBtn'),
+
+    welcomeModal: document.getElementById('welcomeModal'),
+    welcomeForm: document.getElementById('welcomeForm'),
+    welcomeNameInput: document.getElementById('welcomeNameInput'),
+    welcomeRoleSelect: document.getElementById('welcomeRoleSelect'),
+    welcomeGoogleSignInBtn: document.getElementById('welcomeGoogleSignInBtn'),
+
+    toast: document.getElementById('toast')
+  };
+
+  function defaultState() {
+    return {
+      profile: {
+        name: '',
+        role: 'publisher',
+        customGoal: 20,
+        countHoursForPublisher: true,
+        elderName: '',
+        darkMode: false
+      },
+      months: {}, // "YYYY-MM": { entries: [{id, type, date, minutes, note}], studies: 0, participated: false, comment: '', sent: false }
+      maps: [], // [{id, title, frontImage, backImage, link, note, done}]
+      notes: [], // [{id, title, content, updatedAt}]
+      returnVisits: [], // [{id, name, address, topic, nextDate, note, updatedAt}]
+      serviceMeetings: [], // [{id, day, time, place, mapLink}]
+      schedule: {
+        midweekDay: 'ხუთშაბათი',
+        midweekTime: '19:00',
+        weekendDay: 'კვირა',
+        weekendTime: '10:00',
+        preachDays: ['შაბ'],
+        note: ''
+      },
+      program: {
+        weekTitle: '',
+        treasures: '',
+        ministry: '',
+        living: '',
+        publicTalk: '',
+        watchtower: '',
+        myAssignment: '',
+        link: 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
+      }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return {
+        ...defaultState(),
+        ...parsed,
+        profile: { ...defaultState().profile, ...(parsed.profile || {}) },
+        months: parsed.months || {},
+        maps: Array.isArray(parsed.maps) ? parsed.maps.filter(m => !m.linkedTerrId) : [],
+        notes: Array.isArray(parsed.notes) ? parsed.notes : [],
+        returnVisits: Array.isArray(parsed.returnVisits) ? parsed.returnVisits : [],
+        serviceMeetings: Array.isArray(parsed.serviceMeetings) ? parsed.serviceMeetings : [],
+        schedule: { ...defaultState().schedule, ...(parsed.schedule || {}) },
+        program: { ...defaultState().program, ...(parsed.program || {}) }
+      };
+    } catch {
+      return defaultState();
+    }
+  }
+
+  let cloudSyncTimer = null;
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (window.CloudSync && window.CloudSync.getUser()) {
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        window.CloudSync.syncUserToCloud(state).catch(() => {});
+      }, 1200);
+    }
+  }
+
+  function loadTimer() {
+    try {
+      const raw = localStorage.getItem(TIMER_KEY);
+      if (!raw) return { running: false, startTime: null, accumulatedMs: 0 };
+      return JSON.parse(raw);
+    } catch {
+      return { running: false, startTime: null, accumulatedMs: 0 };
+    }
+  }
+
+  function saveTimer() {
+    localStorage.setItem(TIMER_KEY, JSON.stringify(timerState));
+  }
+
+  function monthKey(y = currentYear, m = currentMonth) {
+    return `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+
+  function getMonthData(key = monthKey()) {
+    if (!state.months[key]) {
+      state.months[key] = {
+        entries: [],
+        studies: 0,
+        participated: false,
+        comment: '',
+        sent: false
+      };
+    }
+    return state.months[key];
+  }
+
+  function getGoalHours() {
+    const { role, customGoal } = state.profile;
+    if (role === 'custom') return Math.max(1, Number(customGoal) || 20);
+    return ROLE_GOALS[role] || 0;
+  }
+
+  function formatMinutes(totalMin) {
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    return `${h} სთ ${String(m).padStart(2, '0')} წთ`;
+  }
+
+  function getMonthMinutesByType(key = monthKey()) {
+    const mData = getMonthData(key);
+    let fieldMins = 0;
+    let creditMins = 0;
+    for (const e of mData.entries) {
+      const mins = Number(e.minutes) || 0;
+      if (e.type === 'credit') creditMins += mins;
+      else fieldMins += mins;
+    }
+    return { fieldMins, creditMins, totalMins: fieldMins + creditMins };
+  }
+
+  function getMonthTotalMinutes(key = monthKey()) {
+    return getMonthMinutesByType(key).totalMins;
+  }
+
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => els.toast.classList.add('hidden'), 2600);
+  }
+
+  // Theme
+  function applyTheme() {
+    document.body.classList.toggle('dark', Boolean(state.profile.darkMode));
+    els.themeToggleBtn.textContent = state.profile.darkMode ? '☀️' : '🌙';
+  }
+
+  // Navigation
+  function switchTab(tabId) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    const btn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
+    if (btn) btn.classList.add('active');
+    if (tabId === 'tab-settings') renderReport();
+    if (tabId === 'tab-logs') renderNotes();
+    if (tabId === 'tab-maps') renderMaps();
+  }
+
+  // Render All
+  function render() {
+    applyTheme();
+    const key = monthKey();
+    const mData = getMonthData(key);
+    const { fieldMins, creditMins, totalMins } = getMonthMinutesByType(key);
+    const goalHours = getGoalHours();
+
+    els.currentMonthLabel.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
+    els.userRoleBadge.textContent = ROLE_LABELS[state.profile.role] || 'მაუწყებელი';
+    els.greetingName.textContent = state.profile.name
+      ? `გამარჯობა, ${state.profile.name}!`
+      : 'მიმდინარე თვე';
+
+    els.totalHoursDisplay.textContent = formatMinutes(totalMins);
+    els.heroFieldHours.textContent = formatMinutes(fieldMins);
+    els.heroCreditHours.textContent = formatMinutes(creditMins);
+    els.quickHoursDisplay.textContent = (fieldMins % 60 === 0)
+      ? `${fieldMins / 60}`
+      : `${(fieldMins / 60).toFixed(1)}`;
+    els.quickCreditDisplay.textContent = (creditMins % 60 === 0)
+      ? `${creditMins / 60}`
+      : `${(creditMins / 60).toFixed(1)}`;
+
+    if (goalHours > 0) {
+      els.progressRingWrap.classList.remove('hidden');
+      els.participatedBox.classList.add('hidden');
+      const goalMin = goalHours * 60;
+      const pct = Math.min(100, Math.round((totalMins / goalMin) * 100));
+      const circumference = 2 * Math.PI * 35; // 219.91
+      els.progressRingCircle.style.strokeDashoffset = circumference - (pct / 100) * circumference;
+      els.progressPctText.textContent = `${pct}%`;
+
+      const remaining = Math.max(0, goalMin - totalMins);
+      els.heroRemainingLabel.textContent = `🎯 დარჩა (${goalHours} სთ)`;
+      els.heroRemainingHours.textContent = remaining === 0 ? 'შესრულდა 🎉' : formatMinutes(remaining);
+      els.heroRemainingBox.classList.toggle('done', remaining === 0);
+
+      els.goalStatusText.textContent = remaining === 0
+        ? `მიზანი (${goalHours} სთ) შესრულებულია 🎉`
+        : `ჯამი: ${formatMinutes(totalMins)} / ${goalHours} სთ`;
+
+      // Daily Pace Calculation
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const dailyTargetMins = Math.round(goalMin / daysInMonth);
+      const today = new Date();
+      let elapsedDays = daysInMonth;
+      if (currentYear === today.getFullYear() && currentMonth === today.getMonth()) {
+        elapsedDays = today.getDate();
+      } else if (currentYear > today.getFullYear() || (currentYear === today.getFullYear() && currentMonth > today.getMonth())) {
+        elapsedDays = 0;
+      }
+
+      const expectedByNowMins = Math.round((goalMin / daysInMonth) * elapsedDays);
+      const diffMins = totalMins - expectedByNowMins;
+
+      els.paceBanner.classList.remove('hidden', 'pace-behind', 'pace-ontrack', 'pace-ahead');
+      if (elapsedDays === 0) {
+        els.paceBanner.classList.add('pace-ontrack');
+        els.paceMessage.textContent = `მომავალი თვის გეგმა: ${goalHours} სთ`;
+      } else if (diffMins < -15) {
+        els.paceBanner.classList.add('pace-behind');
+        els.paceMessage.textContent = `ჩამორჩენა: ${formatMinutes(Math.abs(diffMins))} — ნუ გეშინია! იეჰოვას დახმარებით აუცილებლად შეძლებ გეგმის შესრულებას, რადგან იეჰოვა ძალიან გიყვარს ❤️`;
+      } else if (diffMins > 15) {
+        els.paceBanner.classList.add('pace-ahead');
+        els.paceMessage.textContent = `საუკეთესო ხარ ძვირფასო ქადაგებაში! (+${formatMinutes(diffMins)}) 🌟`;
+      } else {
+        els.paceBanner.classList.add('pace-ontrack');
+        els.paceMessage.textContent = `ყოჩაღ! ზუსტად მიყვები გეგმას 👍`;
+      }
+
+      const remainingDays = Math.max(1, daysInMonth - elapsedDays + 1);
+      const neededPerDay = remaining === 0 ? 0 : Math.ceil(remaining / remainingDays);
+      els.paceDailyInfo.textContent = remaining === 0
+        ? `დღიური ნორმა იყო ${formatMinutes(dailyTargetMins)} • თვე შესრულებულია`
+        : `დღეში საშუალოდ: ${formatMinutes(dailyTargetMins)} • დარჩენილ დღეებში: ${formatMinutes(neededPerDay)}/დღე`;
+    } else {
+      els.progressRingWrap.classList.add('hidden');
+      els.paceBanner.classList.add('hidden');
+      els.participatedBox.classList.remove('hidden');
+      const autoParticipated = totalMins > 0 || mData.participated;
+      els.participatedCheckbox.checked = autoParticipated;
+      els.heroRemainingLabel.textContent = '📊 ჯამი';
+      els.heroRemainingHours.textContent = formatMinutes(totalMins);
+      els.heroRemainingBox.classList.toggle('done', autoParticipated);
+
+      els.goalStatusText.textContent = autoParticipated
+        ? 'მონაწილეობა მონიშნულია ✓'
+        : 'ჩაწერეთ საათები ან მონიშნეთ მონაწილეობა';
+    }
+
+    els.studiesCountDisplay.textContent = mData.studies || 0;
+
+    renderNotes();
+    renderReturnVisits();
+    renderServiceMeetings();
+    renderMaps();
+    renderSchedule();
+    renderProgram();
+    renderReport();
+    renderSettings();
+    renderTimerUI();
+  }
+
+  let selectedNoteColor = 'default';
+  let notePendingImg = '';
+
+  function setNoteImgUI(dataUrl) {
+    notePendingImg = dataUrl || '';
+    if (!els.noteImgPreview || !els.noteImgClearBtn) return;
+    if (notePendingImg) {
+      els.noteImgPreview.src = notePendingImg;
+      els.noteImgPreview.classList.remove('hidden');
+      els.noteImgClearBtn.classList.remove('hidden');
+    } else {
+      els.noteImgPreview.src = '';
+      els.noteImgPreview.classList.add('hidden');
+      els.noteImgClearBtn.classList.add('hidden');
+    }
+  }
+
+  if (els.noteImgInput) {
+    els.noteImgInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        setNoteImgUI(await compressMapImage(file));
+        showToast('ფოტო ჩაჯდა ✓');
+      } catch {
+        showToast('ფოტოს ჩატვირთვა ვერ მოხერხდა');
+      }
+      e.target.value = '';
+    });
+  }
+
+  if (els.noteImgClearBtn) {
+    els.noteImgClearBtn.addEventListener('click', () => setNoteImgUI(''));
+  }
+
+  function setNoteColorUI(color) {
+    selectedNoteColor = color || 'default';
+    els.noteColorPicker.querySelectorAll('.color-dot').forEach(dot => {
+      dot.classList.toggle('active', dot.dataset.color === selectedNoteColor);
+    });
+  }
+
+  els.noteColorPicker.querySelectorAll('.color-dot').forEach(dot => {
+    dot.addEventListener('click', () => setNoteColorUI(dot.dataset.color));
+  });
+
+  function renderNotes() {
+    const notes = [...(state.notes || [])].sort((a, b) => {
+      if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+      return (b.updatedAt || 0) - (a.updatedAt || 0);
+    });
+    if (notes.length === 0) {
+      els.notesList.innerHTML = `
+        <div class="empty-state">
+          <p>რვეული ჯერ ცარიელია.</p>
+          <p class="muted-small" style="margin-top:6px;">დააჭირეთ „+ ახალი“-ს და ჩაიწერეთ მნიშვნელოვანი ინფორმაცია.</p>
+        </div>`;
+      return;
+    }
+
+    els.notesList.innerHTML = notes.map(n => {
+      const d = new Date(n.updatedAt || Date.now());
+      const dateStr = `${d.getDate()} ${MONTHS_KA[d.getMonth()]}`;
+      const preview = n.content ? `<div class="note-card-preview">${escapeHtml(n.content)}</div>` : '';
+      const imgHtml = n.image
+        ? `<img class="announcement-img" style="max-height:150px;" src="${n.image}" data-note-img-id="${n.id}" alt="ჩანაწერის ფოტო">`
+        : '';
+      const colorClass = n.color && n.color !== 'default' ? `color-${n.color}` : '';
+      const pinClass = n.pinned ? 'pinned' : '';
+      return `
+        <div class="note-card ${colorClass}" data-note-id="${n.id}">
+          <div class="note-card-head">
+            <div class="note-card-title">${n.pinned ? '📌 ' : ''}${escapeHtml(n.title)}</div>
+            <div class="note-card-actions">
+              <span class="note-card-date">${dateStr}</span>
+              <button class="pin-btn ${pinClass}" type="button" data-pin-id="${n.id}" title="ჩამაგრება">📌</button>
+            </div>
+          </div>
+          ${preview}
+          ${imgHtml}
+        </div>`;
+    }).join('');
+
+    els.notesList.querySelectorAll('[data-note-img-id]').forEach(img => {
+      img.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const n = (state.notes || []).find(x => x.id === img.dataset.noteImgId);
+        if (n && n.image) openImageViewer(n.title, [n.image], 0);
+      });
+    });
+
+    els.notesList.querySelectorAll('.note-card').forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('[data-pin-id]') || e.target.closest('[data-note-img-id]')) return;
+        openNoteModal(card.dataset.noteId);
+      });
+    });
+
+    els.notesList.querySelectorAll('[data-pin-id]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const n = (state.notes || []).find(x => x.id === btn.dataset.pinId);
+        if (!n) return;
+        n.pinned = !n.pinned;
+        saveState();
+        renderNotes();
+      });
+    });
+  }
+
+  function openNoteModal(editId = null) {
+    if (editId) {
+      const n = (state.notes || []).find(x => x.id === editId);
+      if (!n) return;
+      els.noteModalTitle.textContent = 'ჩანაწერის რედაქტირება';
+      els.noteIdInput.value = n.id;
+      els.noteTitleInput.value = n.title;
+      els.noteContentInput.value = n.content || '';
+      setNoteColorUI(n.color || 'default');
+      setNoteImgUI(n.image || '');
+      els.notePinnedCheckbox.checked = Boolean(n.pinned);
+      els.deleteNoteBtn.classList.remove('hidden');
+    } else {
+      els.noteModalTitle.textContent = 'ახალი ჩანაწერი';
+      els.noteIdInput.value = '';
+      els.noteTitleInput.value = '';
+      els.noteContentInput.value = '';
+      setNoteColorUI('default');
+      setNoteImgUI('');
+      els.notePinnedCheckbox.checked = false;
+      els.deleteNoteBtn.classList.add('hidden');
+    }
+    els.noteModal.classList.remove('hidden');
+  }
+
+  function closeNoteModal() {
+    els.noteModal.classList.add('hidden');
+  }
+
+  els.addNoteBtn.addEventListener('click', () => openNoteModal());
+  els.closeNoteModalBtn.addEventListener('click', closeNoteModal);
+  els.noteModal.addEventListener('click', (e) => {
+    if (e.target === els.noteModal) closeNoteModal();
+  });
+
+  els.noteForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = els.noteIdInput.value;
+    const title = els.noteTitleInput.value.trim();
+    const content = els.noteContentInput.value.trim();
+    const pinned = els.notePinnedCheckbox.checked;
+    const color = selectedNoteColor;
+    if (!title) return;
+
+    if (!Array.isArray(state.notes)) state.notes = [];
+    if (id) {
+      const idx = state.notes.findIndex(x => x.id === id);
+      if (idx !== -1) {
+        state.notes[idx] = { id, title, content, image: notePendingImg, color, pinned, updatedAt: Date.now() };
+      }
+    } else {
+      state.notes.unshift({ id: String(Date.now()), title, content, image: notePendingImg, color, pinned, updatedAt: Date.now() });
+    }
+    saveState();
+    closeNoteModal();
+    renderNotes();
+    showToast('ჩანაწერი შენახულია 📝');
+  });
+
+  els.deleteNoteBtn.addEventListener('click', () => {
+    const id = els.noteIdInput.value;
+    if (!id) return;
+    state.notes = (state.notes || []).filter(x => x.id !== id);
+    saveState();
+    closeNoteModal();
+    renderNotes();
+    showToast('ჩანაწერი წაიშალა');
+  });
+
+  // Return Visits (განმეორებითი მონახულებები)
+  let logsViewMode = 'notes'; // 'notes' | 'rv'
+  function setLogsViewMode(mode) {
+    logsViewMode = mode;
+    if (els.showNotesTabBtn) els.showNotesTabBtn.classList.toggle('active', mode === 'notes');
+    if (els.showRvTabBtn) els.showRvTabBtn.classList.toggle('active', mode === 'rv');
+    if (els.notesPanel) els.notesPanel.classList.toggle('hidden', mode !== 'notes');
+    if (els.returnVisitsPanel) els.returnVisitsPanel.classList.toggle('hidden', mode !== 'rv');
+  }
+
+  if (els.showNotesTabBtn) els.showNotesTabBtn.addEventListener('click', () => setLogsViewMode('notes'));
+  if (els.showRvTabBtn) els.showRvTabBtn.addEventListener('click', () => setLogsViewMode('rv'));
+
+  function renderReturnVisits() {
+    if (!els.returnVisitsList) return;
+    const list = Array.isArray(state.returnVisits) ? state.returnVisits : [];
+
+    // Collect interested houses from both assigned territories and local maps
+    const terrRvs = [];
+    const allTerrs = [...(assignedTerritories || []), ...(state.maps || [])];
+    for (const t of allTerrs) {
+      for (const h of (t.houses || [])) {
+        if (h.status === 'interested') {
+          terrRvs.push({
+            terrTitle: formatTerritoryTitle(t),
+            num: h.num,
+            name: h.name || '',
+            note: h.note || ''
+          });
+        }
+      }
+    }
+
+    if (els.rvCountBadge) {
+      els.rvCountBadge.textContent = String(list.length + terrRvs.length);
+    }
+
+    if (list.length === 0) {
+      els.returnVisitsList.innerHTML = `
+        <div class="empty-state">
+          ჯერ განმეორებითი მონახულებები არ გაქვს.<br>დააჭირე <strong>„+ დამატება“</strong>-ს.
+        </div>`;
+    } else {
+      els.returnVisitsList.innerHTML = list.map(rv => `
+        <div class="rv-card" data-rv-id="${escapeHtml(rv.id)}">
+          <div class="rv-card-top">
+            <div class="rv-card-title">🔄 ${escapeHtml(rv.name)}</div>
+            ${rv.nextDate ? `<span class="rv-card-next">📅 ${escapeHtml(rv.nextDate)}</span>` : ''}
+          </div>
+          ${rv.address ? `<div class="rv-card-meta">📍 ${escapeHtml(rv.address)}</div>` : ''}
+          ${rv.topic ? `<div class="rv-card-meta">💬 ${escapeHtml(rv.topic)}</div>` : ''}
+          ${rv.note ? `<div class="rv-card-meta">📝 ${escapeHtml(rv.note)}</div>` : ''}
+        </div>
+      `).join('');
+
+      els.returnVisitsList.querySelectorAll('[data-rv-id]').forEach(card => {
+        card.addEventListener('click', () => openRvModal(card.dataset.rvId));
+      });
+    }
+
+    if (els.territoryRvWrap && els.territoryRvList) {
+      if (terrRvs.length === 0) {
+        els.territoryRvWrap.classList.add('hidden');
+      } else {
+        els.territoryRvWrap.classList.remove('hidden');
+        els.territoryRvList.innerHTML = terrRvs.map(item => `
+          <div class="rv-card" style="cursor:default;">
+            <div class="rv-card-top">
+              <div class="rv-card-title">🏠 № ${escapeHtml(item.num)}${item.name ? ` — ${escapeHtml(item.name)}` : ''}</div>
+              <span class="rv-card-next">⭐ უბნიდან</span>
+            </div>
+            <div class="rv-card-meta">🗺️ ${escapeHtml(item.terrTitle)}</div>
+            ${item.note ? `<div class="rv-card-meta">📝 ${escapeHtml(item.note)}</div>` : ''}
+          </div>
+        `).join('');
+      }
+    }
+  }
+
+  function openRvModal(id = null) {
+    if (!els.returnVisitModal) return;
+    if (id) {
+      const rv = (state.returnVisits || []).find(x => x.id === id);
+      if (!rv) return;
+      els.rvModalTitle.textContent = 'განმეორებითის რედაქტირება';
+      els.rvIdInput.value = rv.id;
+      els.rvNameInput.value = rv.name || '';
+      els.rvAddressInput.value = rv.address || '';
+      els.rvTopicInput.value = rv.topic || '';
+      els.rvNextDateInput.value = rv.nextDate || '';
+      els.rvNoteInput.value = rv.note || '';
+      els.deleteRvBtn.classList.remove('hidden');
+    } else {
+      els.rvModalTitle.textContent = 'ახალი განმეორებითი';
+      els.rvIdInput.value = '';
+      els.rvNameInput.value = '';
+      els.rvAddressInput.value = '';
+      els.rvTopicInput.value = '';
+      els.rvNextDateInput.value = '';
+      els.rvNoteInput.value = '';
+      els.deleteRvBtn.classList.add('hidden');
+    }
+    els.returnVisitModal.classList.remove('hidden');
+  }
+
+  function closeRvModal() {
+    if (els.returnVisitModal) els.returnVisitModal.classList.add('hidden');
+  }
+
+  if (els.addRvBtn) els.addRvBtn.addEventListener('click', () => openRvModal());
+  if (els.closeRvModalBtn) els.closeRvModalBtn.addEventListener('click', closeRvModal);
+  if (els.returnVisitModal) {
+    els.returnVisitModal.addEventListener('click', (e) => {
+      if (e.target === els.returnVisitModal) closeRvModal();
+    });
+  }
+
+  if (els.returnVisitForm) {
+    els.returnVisitForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = els.rvIdInput.value;
+      const item = {
+        id: id || ('rv_' + Date.now()),
+        name: els.rvNameInput.value.trim(),
+        address: els.rvAddressInput.value.trim(),
+        topic: els.rvTopicInput.value.trim(),
+        nextDate: els.rvNextDateInput.value,
+        note: els.rvNoteInput.value.trim(),
+        updatedAt: Date.now()
+      };
+      if (!item.name) return;
+      if (!Array.isArray(state.returnVisits)) state.returnVisits = [];
+      if (id) {
+        const idx = state.returnVisits.findIndex(x => x.id === id);
+        if (idx !== -1) state.returnVisits[idx] = item;
+      } else {
+        state.returnVisits.unshift(item);
+      }
+      saveState();
+      closeRvModal();
+      renderReturnVisits();
+      showToast('განმეორებითი შენახულია 🔄');
+    });
+  }
+
+  if (els.deleteRvBtn) {
+    els.deleteRvBtn.addEventListener('click', () => {
+      const id = els.rvIdInput.value;
+      if (!id) return;
+      state.returnVisits = (state.returnVisits || []).filter(x => x.id !== id);
+      saveState();
+      closeRvModal();
+      renderReturnVisits();
+      showToast('განმეორებითი წაიშალა');
+    });
+  }
+
+  function buildReportText() {
+    const mData = getMonthData();
+    const { fieldMins, creditMins, totalMins } = getMonthMinutesByType();
+    const wholeHours = Math.floor(fieldMins / 60);
+    const remMins = fieldMins % 60;
+
+    const elderGreeting = state.profile.elderName
+      ? `გამარჯობა, ${state.profile.elderName}!\n`
+      : '';
+
+    const nameLine = state.profile.name ? `👤 სახელი: ${state.profile.name}\n` : '';
+    const monthLine = `📅 თვე: ${MONTHS_KA[currentMonth]} ${currentYear}\n`;
+
+    const isPioneer = state.profile.role !== 'publisher';
+    const showHours = isPioneer || state.profile.countHoursForPublisher;
+    const participated = totalMins > 0 || mData.participated;
+
+    let body = '';
+    if (isPioneer) {
+      const roleShort = state.profile.role === 'pioneer' ? 'პიონერი' : 'დამხმარე პიონერი';
+      body += `📌 სტატუსი: ${roleShort}\n`;
+    } else {
+      body += `✅ მსახურებაში მონაწილეობა: ${participated ? 'დიახ' : 'არა'}\n`;
+    }
+
+    if (showHours) {
+      const timeStr = remMins > 0 ? `${wholeHours} სთ ${remMins} წთ` : `${wholeHours} სთ`;
+      body += `⏱️ საათები: ${timeStr}\n`;
+    }
+
+    if (creditMins > 0) {
+      const cH = Math.floor(creditMins / 60);
+      const cM = creditMins % 60;
+      const creditStr = cM > 0 ? `${cH} სთ ${cM} წთ` : `${cH} სთ`;
+      body += `🏅 კრედიტი: ${creditStr}\n`;
+    }
+
+    body += `📖 ბიბლიის შესწავლები: ${mData.studies || 0}`;
+
+    if (mData.comment && mData.comment.trim()) {
+      body += `\n💬 კომენტარი: ${mData.comment.trim()}`;
+    }
+
+    return `${elderGreeting}მსახურების ანგარიში\n${nameLine}${monthLine}${body}`;
+  }
+
+  function renderReport() {
+    const mData = getMonthData();
+    els.reportMonthBadge.textContent = MONTHS_KA[currentMonth];
+    els.reportCommentInput.value = mData.comment || '';
+    els.reportSentCheckbox.checked = Boolean(mData.sent);
+    els.reportPreviewText.textContent = buildReportText();
+
+    // Service Year (Sept -> Aug)
+    const syStartYear = currentMonth >= 8 ? currentYear : currentYear - 1;
+    els.serviceYearLabel.textContent = `${syStartYear}–${syStartYear + 1} სამსახურებრივი წელი (სექ–აგვ)`;
+
+    let syMins = 0;
+    let syActive = 0;
+    let syMaxStudies = 0;
+
+    for (let i = 0; i < 12; i++) {
+      const m = (8 + i) % 12;
+      const y = m >= 8 ? syStartYear : syStartYear + 1;
+      const k = monthKey(y, m);
+      const md = state.months[k];
+      if (!md) continue;
+      const mins = md.entries.reduce((s, e) => s + (Number(e.minutes) || 0), 0);
+      syMins += mins;
+      if (mins > 0 || md.participated) syActive++;
+      if ((md.studies || 0) > syMaxStudies) syMaxStudies = md.studies;
+    }
+
+    els.syTotalHours.textContent = `${Math.floor(syMins / 60)} სთ`;
+    els.syActiveMonths.textContent = String(syActive);
+    els.syMaxStudies.textContent = String(syMaxStudies);
+  }
+
+  function renderSettings() {
+    const p = state.profile;
+    els.settingName.value = p.name || '';
+    els.settingRole.value = p.role || 'publisher';
+    els.settingCustomGoal.value = p.customGoal || 20;
+    els.settingCountHours.checked = Boolean(p.countHoursForPublisher);
+    els.settingElderName.value = p.elderName || '';
+
+    els.customGoalGroup.classList.toggle('hidden', p.role !== 'custom');
+    els.countHoursForPublisherGroup.classList.toggle('hidden', p.role !== 'publisher');
+  }
+
+  // Timer Logic
+  function getElapsedMs() {
+    if (!timerState.running || !timerState.startTime) return timerState.accumulatedMs || 0;
+    return (timerState.accumulatedMs || 0) + (Date.now() - timerState.startTime);
+  }
+
+  function renderTimerUI() {
+    const ms = getElapsedMs();
+    const totalSec = Math.floor(ms / 1000);
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+
+    els.timerDisplay.textContent =
+      `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const hasTime = ms >= 1000;
+    els.timerStateBadge.classList.toggle('running', timerState.running);
+    if (timerState.running) {
+      els.timerStateBadge.textContent = 'მიმდინარეობს';
+      els.timerStartPauseBtn.textContent = '⏸ პაუზა';
+    } else if (hasTime) {
+      els.timerStateBadge.textContent = 'დაპაუზებულია';
+      els.timerStartPauseBtn.textContent = '▶ გაგრძელება';
+    } else {
+      els.timerStateBadge.textContent = 'მზადაა';
+      els.timerStartPauseBtn.textContent = '▶ დაწყება';
+    }
+
+    els.timerSaveBtn.classList.toggle('hidden', !hasTime);
+    els.timerResetBtn.classList.toggle('hidden', !hasTime);
+  }
+
+  function startTimerLoop() {
+    clearInterval(timerInterval);
+    if (timerState.running) {
+      timerInterval = setInterval(renderTimerUI, 500);
+    }
+  }
+
+  els.timerStartPauseBtn.addEventListener('click', () => {
+    if (timerState.running) {
+      timerState.accumulatedMs = getElapsedMs();
+      timerState.running = false;
+      timerState.startTime = null;
+    } else {
+      timerState.running = true;
+      timerState.startTime = Date.now();
+    }
+    saveTimer();
+    renderTimerUI();
+    startTimerLoop();
+  });
+
+  els.timerResetBtn.addEventListener('click', () => {
+    timerState = { running: false, startTime: null, accumulatedMs: 0 };
+    saveTimer();
+    clearInterval(timerInterval);
+    renderTimerUI();
+  });
+
+  els.timerSaveBtn.addEventListener('click', () => {
+    const ms = getElapsedMs();
+    const totalMins = Math.max(1, Math.round(ms / 60000));
+    const today = new Date();
+    const dateStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const k = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    const mData = getMonthData(k);
+
+    mData.entries.push({
+      id: String(Date.now()),
+      date: dateStr,
+      minutes: totalMins,
+      note: 'ტაიმერით ჩაწერილი'
+    });
+    mData.participated = true;
+    saveState();
+
+    timerState = { running: false, startTime: null, accumulatedMs: 0 };
+    saveTimer();
+    clearInterval(timerInterval);
+
+    currentYear = today.getFullYear();
+    currentMonth = today.getMonth();
+    render();
+    showToast(`შენახულია: ${formatMinutes(totalMins)}`);
+  });
+
+  // Entry Modal
+  function openEntryModal(editId = null, entryType = 'field') {
+    if (editId) {
+      const mData = getMonthData();
+      const entry = mData.entries.find(e => e.id === editId);
+      if (!entry) return;
+      const isCredit = entry.type === 'credit';
+      els.entryModalTitle.textContent = isCredit ? 'კრედიტის რედაქტირება' : 'ჩანაწერის რედაქტირება';
+      els.entryIdInput.value = entry.id;
+      els.entryTypeInput.value = isCredit ? 'credit' : 'field';
+      els.entryDateInput.value = entry.date;
+      els.entryHoursInput.value = Math.floor(entry.minutes / 60);
+      els.entryMinutesInput.value = entry.minutes % 60;
+      els.entryNoteInput.value = entry.note || '';
+      els.entryNoteInput.placeholder = isCredit
+        ? 'მაგ: სამშენებლო პროექტი, LDC...'
+        : 'მაგ: კარდაკარ, სტენდი, განმეორებითი';
+      els.deleteEntryBtn.classList.remove('hidden');
+    } else {
+      const isCredit = entryType === 'credit';
+      els.entryModalTitle.textContent = isCredit ? 'კრედიტის ჩაწერა' : 'საათების ჩაწერა';
+      els.entryIdInput.value = '';
+      els.entryTypeInput.value = isCredit ? 'credit' : 'field';
+      const today = new Date();
+      const useToday = today.getFullYear() === currentYear && today.getMonth() === currentMonth;
+      const d = useToday ? today.getDate() : 1;
+      els.entryDateInput.value = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      els.entryHoursInput.value = 1;
+      els.entryMinutesInput.value = 0;
+      els.entryNoteInput.value = '';
+      els.entryNoteInput.placeholder = isCredit
+        ? 'მაგ: სამშენებლო პროექტი, LDC...'
+        : 'მაგ: კარდაკარ, სტენდი, განმეორებითი';
+      els.deleteEntryBtn.classList.add('hidden');
+    }
+    els.entryModal.classList.remove('hidden');
+  }
+
+  function closeEntryModal() {
+    els.entryModal.classList.add('hidden');
+  }
+
+  els.openAddModalBtn.addEventListener('click', () => openEntryModal(null, 'field'));
+  els.openCreditModalBtn.addEventListener('click', () => openEntryModal(null, 'credit'));
+  els.closeEntryModalBtn.addEventListener('click', closeEntryModal);
+  els.entryModal.addEventListener('click', (e) => {
+    if (e.target === els.entryModal) closeEntryModal();
+  });
+
+  els.entryForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = els.entryIdInput.value;
+    const type = els.entryTypeInput.value === 'credit' ? 'credit' : 'field';
+    const date = els.entryDateInput.value;
+    const h = Math.max(0, parseInt(els.entryHoursInput.value, 10) || 0);
+    const m = Math.max(0, Math.min(59, parseInt(els.entryMinutesInput.value, 10) || 0));
+    const totalMins = h * 60 + m;
+    if (totalMins <= 0) {
+      showToast('შეიყვანეთ დრო (მინიმუმ 1 წუთი)');
+      return;
+    }
+
+    const note = els.entryNoteInput.value.trim();
+    const targetMonthKey = date.slice(0, 7);
+
+    if (id) {
+      // Remove from old month if date changed
+      const oldData = getMonthData();
+      oldData.entries = oldData.entries.filter(x => x.id !== id);
+    }
+
+    const targetData = getMonthData(targetMonthKey);
+    targetData.entries.push({
+      id: id || String(Date.now()),
+      type,
+      date,
+      minutes: totalMins,
+      note
+    });
+    targetData.participated = true;
+
+    const [y, mo] = targetMonthKey.split('-').map(Number);
+    currentYear = y;
+    currentMonth = mo - 1;
+
+    saveState();
+    closeEntryModal();
+    render();
+    showToast('ჩანაწერი შენახულია ✓');
+  });
+
+  els.deleteEntryBtn.addEventListener('click', () => {
+    const id = els.entryIdInput.value;
+    if (!id) return;
+    const mData = getMonthData();
+    mData.entries = mData.entries.filter(x => x.id !== id);
+    saveState();
+    closeEntryModal();
+    render();
+    showToast('ჩანაწერი წაიშალა');
+  });
+
+  // Quick +/- 1h adjustments for Hours and Credit
+  function quickAdjustHours(type, deltaMins) {
+    const mData = getMonthData();
+    if (deltaMins > 0) {
+      const today = new Date();
+      const useToday = today.getFullYear() === currentYear && today.getMonth() === currentMonth;
+      const d = useToday ? today.getDate() : 1;
+      const dateStr = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      mData.entries.push({
+        id: String(Date.now()),
+        type,
+        date: dateStr,
+        minutes: deltaMins,
+        note: type === 'credit' ? 'სწრაფი კრედიტი' : 'სწრაფი ჩაწერა'
+      });
+      mData.participated = true;
+    } else {
+      let toRemove = Math.abs(deltaMins);
+      for (let i = mData.entries.length - 1; i >= 0 && toRemove > 0; i--) {
+        const e = mData.entries[i];
+        const eType = e.type === 'credit' ? 'credit' : 'field';
+        if (eType !== type) continue;
+        if (e.minutes <= toRemove) {
+          toRemove -= e.minutes;
+          mData.entries.splice(i, 1);
+        } else {
+          e.minutes -= toRemove;
+          toRemove = 0;
+        }
+      }
+    }
+    saveState();
+    render();
+  }
+
+  els.hoursPlusBtn.addEventListener('click', () => quickAdjustHours('field', 60));
+  els.hoursMinusBtn.addEventListener('click', () => quickAdjustHours('field', -60));
+  els.creditPlusBtn.addEventListener('click', () => quickAdjustHours('credit', 60));
+  els.creditMinusBtn.addEventListener('click', () => quickAdjustHours('credit', -60));
+
+  // Studies & Participation
+  els.studiesMinusBtn.addEventListener('click', () => {
+    const mData = getMonthData();
+    mData.studies = Math.max(0, (mData.studies || 0) - 1);
+    saveState();
+    render();
+  });
+
+  els.studiesPlusBtn.addEventListener('click', () => {
+    const mData = getMonthData();
+    mData.studies = (mData.studies || 0) + 1;
+    saveState();
+    render();
+  });
+
+  els.participatedCheckbox.addEventListener('change', (e) => {
+    const mData = getMonthData();
+    mData.participated = e.target.checked;
+    saveState();
+    render();
+  });
+
+  // Month Navigation
+  els.prevMonthBtn.addEventListener('click', () => {
+    currentMonth--;
+    if (currentMonth < 0) {
+      currentMonth = 11;
+      currentYear--;
+    }
+    render();
+  });
+
+  els.nextMonthBtn.addEventListener('click', () => {
+    currentMonth++;
+    if (currentMonth > 11) {
+      currentMonth = 0;
+      currentYear++;
+    }
+    render();
+  });
+
+  // Bottom Nav & Shortcuts
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  els.goToReportBtn.addEventListener('click', () => switchTab('tab-settings'));
+
+  // Report & Share
+  els.reportCommentInput.addEventListener('input', (e) => {
+    const mData = getMonthData();
+    mData.comment = e.target.value;
+    saveState();
+    els.reportPreviewText.textContent = buildReportText();
+  });
+
+  els.reportSentCheckbox.addEventListener('change', (e) => {
+    const mData = getMonthData();
+    mData.sent = e.target.checked;
+    saveState();
+    if (e.target.checked) showToast('მონიშნულია ჩაბარებულად ✓');
+  });
+
+  els.nativeShareBtn.addEventListener('click', async () => {
+    const text = buildReportText();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'მსახურების ანგარიში', text });
+      } catch (err) {
+        if (err.name !== 'AbortError') copyToClipboard(text);
+      }
+    } else {
+      copyToClipboard(text);
+    }
+  });
+
+  els.whatsappShareBtn.addEventListener('click', () => {
+    const text = encodeURIComponent(buildReportText());
+    window.open(`https://wa.me/?text=${text}`, '_blank');
+  });
+
+  els.copyReportBtn.addEventListener('click', () => {
+    copyToClipboard(buildReportText());
+  });
+
+  async function copyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('ანგარიში დაკოპირდა 📋');
+    } catch {
+      showToast('კოპირება ვერ მოხერხდა');
+    }
+  }
+
+  // Settings
+  els.settingRole.addEventListener('change', () => {
+    els.customGoalGroup.classList.toggle('hidden', els.settingRole.value !== 'custom');
+    els.countHoursForPublisherGroup.classList.toggle('hidden', els.settingRole.value !== 'publisher');
+  });
+
+  els.saveProfileBtn.addEventListener('click', () => {
+    state.profile.name = els.settingName.value.trim();
+    state.profile.role = els.settingRole.value;
+    state.profile.customGoal = Math.max(1, parseInt(els.settingCustomGoal.value, 10) || 20);
+    state.profile.countHoursForPublisher = els.settingCountHours.checked;
+    state.profile.elderName = els.settingElderName.value.trim();
+    saveState();
+    render();
+    showToast('პარამეტრები შენახულია ✓');
+  });
+
+  els.themeToggleBtn.addEventListener('click', () => {
+    state.profile.darkMode = !state.profile.darkMode;
+    saveState();
+    applyTheme();
+  });
+
+  // Backup Export / Import
+  els.exportBackupBtn.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `chemi-msaxureba-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('ასლი ჩამოტვირთულია');
+  });
+
+  els.importBackupInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        if (!imported || typeof imported !== 'object' || !imported.months) {
+          throw new Error('Invalid format');
+        }
+        state = {
+          ...defaultState(),
+          ...imported,
+          profile: { ...defaultState().profile, ...(imported.profile || {}) }
+        };
+        saveState();
+        render();
+        showToast('მონაცემები აღდგენილია ✓');
+      } catch {
+        showToast('ფაილი დაზიანებულია ან არასწორია');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  });
+
+  // Welcome Modal for First-Time Users
+  if (!state.profile.name) {
+    els.welcomeModal.classList.remove('hidden');
+  }
+
+  els.welcomeForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.profile.name = els.welcomeNameInput.value.trim();
+    state.profile.role = els.welcomeRoleSelect.value;
+    saveState();
+    els.welcomeModal.classList.add('hidden');
+    render();
+    showToast('კეთილი იყოს მობრძანება!');
+  });
+
+  // PWA Install Prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    els.installBtn.classList.remove('hidden');
+  });
+
+  els.installBtn.addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    els.installBtn.classList.add('hidden');
+  });
+
+  // Register Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  // Territory Maps
+  let pendingFrontImage = '';
+  let pendingBackImage = '';
+
+  function getMapImages(m) {
+    return {
+      front: m.frontImage || m.imageData || '',
+      back: m.backImage || ''
+    };
+  }
+
+  function renderMaps() {
+    const maps = (state.maps || []).filter(m => !m.linkedTerrId);
+    if (maps.length === 0) {
+      els.mapsList.innerHTML = `
+        <div class="empty-state">
+          <p>სამქადაგებლო რუკები ჯერ არ არის დამატებული.</p>
+          <p class="muted-small" style="margin-top:6px;">დააჭირეთ „+ რუკის ჩასმა“-ს და ატვირთეთ უბნის წინა და უკანა მხარე.</p>
+        </div>`;
+      return;
+    }
+
+    els.mapsList.innerHTML = maps.map(m => {
+      const { front, back } = getMapImages(m);
+      let imgsHtml = '';
+      if (front || back) {
+        const isSingle = !(front && back);
+        const frontBox = front
+          ? `<div class="map-thumb-box">
+               <span class="map-thumb-label">წინა</span>
+               <img class="map-thumb" src="${front}" alt="${escapeHtml(m.title)} წინა" data-view-id="${m.id}" data-side="front">
+             </div>`
+          : '';
+        const backBox = back
+          ? `<div class="map-thumb-box">
+               <span class="map-thumb-label">უკანა</span>
+               <img class="map-thumb" src="${back}" alt="${escapeHtml(m.title)} უკანა" data-view-id="${m.id}" data-side="back">
+             </div>`
+          : '';
+        imgsHtml = `<div class="map-thumbs-grid ${isSingle ? 'single' : ''}">${frontBox}${backBox}</div>`;
+      }
+
+      const noteHtml = m.note ? `<div class="map-card-note">${escapeHtml(m.note)}</div>` : '';
+      const statusBadge = m.done
+        ? `<span class="state-badge running">დასრულებული ✓</span>`
+        : `<span class="state-badge">აქტიური</span>`;
+      const linkBtn = m.link
+        ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(m.link)}" target="_blank" rel="noopener">📍 რუკაზე ნახვა</a>`
+        : '';
+
+      return `
+        <div class="map-card terr-available">
+          ${imgsHtml}
+          <div class="map-card-body">
+            <div class="map-card-top">
+              <div class="map-card-title">${escapeHtml(m.title)}</div>
+              ${statusBadge}
+            </div>
+            ${noteHtml}
+            <div class="map-card-actions">
+              ${linkBtn}
+              <button class="btn btn-sm btn-secondary" type="button" data-toggle-id="${m.id}">
+                ${m.done ? '↩️ გააქტიურება' : '✓ დასრულება'}
+              </button>
+              <button class="btn btn-sm btn-ghost" type="button" data-edit-id="${m.id}">✏️ შეცვლა</button>
+            </div>
+            ${renderHousesSection(m)}
+          </div>
+        </div>`;
+    }).join('');
+
+    els.mapsList.querySelectorAll('[data-view-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        const m = state.maps.find(x => x.id === el.dataset.viewId);
+        if (!m) return;
+        const { front, back } = getMapImages(m);
+        const side = el.dataset.side === 'back' ? 'back' : 'front';
+        const src = side === 'back' ? back : front;
+        if (!src) return;
+        const imgs = [front, back].filter(Boolean);
+        const startIdx = side === 'back' && front && back ? 1 : 0;
+        openImageViewer(m.title, imgs, startIdx);
+      });
+    });
+
+    els.mapsList.querySelectorAll('[data-toggle-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        const m = state.maps.find(x => x.id === el.dataset.toggleId);
+        if (!m) return;
+        m.done = !m.done;
+        saveState();
+        renderMaps();
+      });
+    });
+
+    els.mapsList.querySelectorAll('[data-edit-id]').forEach(el => {
+      el.addEventListener('click', () => openMapModal(el.dataset.editId));
+    });
+
+    els.mapsList.querySelectorAll('[data-add-houses-id]').forEach(el => {
+      el.addEventListener('click', () => openAddHousesModal(el.dataset.addHousesId));
+    });
+
+    els.mapsList.querySelectorAll('[data-house-id]').forEach(el => {
+      el.addEventListener('click', () => openHouseActionModal(el.dataset.mapId, el.dataset.houseId));
+    });
+  }
+
+  function openMapModal(editId = null) {
+    if (editId) {
+      const m = state.maps.find(x => x.id === editId);
+      if (!m) return;
+      const { front, back } = getMapImages(m);
+      els.mapModalTitle.textContent = 'რუკის რედაქტირება';
+      els.mapIdInput.value = m.id;
+      els.mapTitleInput.value = m.title;
+      els.mapLinkInput.value = m.link || '';
+      els.mapNoteInput.value = m.note || '';
+      pendingFrontImage = front;
+      pendingBackImage = back;
+      els.deleteMapBtn.classList.remove('hidden');
+    } else {
+      els.mapModalTitle.textContent = 'რუკის ჩასმა';
+      els.mapIdInput.value = '';
+      els.mapTitleInput.value = '';
+      els.mapLinkInput.value = '';
+      els.mapNoteInput.value = '';
+      pendingFrontImage = '';
+      pendingBackImage = '';
+      els.deleteMapBtn.classList.add('hidden');
+    }
+    updateMapPreviewUI();
+    els.mapModal.classList.remove('hidden');
+  }
+
+  function updateMapPreviewUI() {
+    if (pendingFrontImage) {
+      els.mapFrontPreview.src = pendingFrontImage;
+      els.mapFrontPreviewWrap.classList.remove('hidden');
+    } else {
+      els.mapFrontPreview.src = '';
+      els.mapFrontPreviewWrap.classList.add('hidden');
+    }
+
+    if (pendingBackImage) {
+      els.mapBackPreview.src = pendingBackImage;
+      els.mapBackPreviewWrap.classList.remove('hidden');
+    } else {
+      els.mapBackPreview.src = '';
+      els.mapBackPreviewWrap.classList.add('hidden');
+    }
+  }
+
+  function closeMapModal() {
+    els.mapModal.classList.add('hidden');
+  }
+
+  function compressMapImage(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = reject;
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = reject;
+        img.onload = () => {
+          const maxW = 1400;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  els.addMapBtn.addEventListener('click', () => openMapModal());
+  els.closeMapModalBtn.addEventListener('click', closeMapModal);
+  els.mapModal.addEventListener('click', (e) => {
+    if (e.target === els.mapModal) closeMapModal();
+  });
+
+  els.mapFrontImageInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      pendingFrontImage = await compressMapImage(file);
+      updateMapPreviewUI();
+    } catch {
+      showToast('წინა ფოტოს ჩატვირთვა ვერ მოხერხდა');
+    }
+    e.target.value = '';
+  });
+
+  els.mapBackImageInput.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      pendingBackImage = await compressMapImage(file);
+      updateMapPreviewUI();
+    } catch {
+      showToast('უკანა ფოტოს ჩატვირთვა ვერ მოხერხდა');
+    }
+    e.target.value = '';
+  });
+
+  els.removeFrontImageBtn.addEventListener('click', () => {
+    pendingFrontImage = '';
+    updateMapPreviewUI();
+  });
+
+  els.removeBackImageBtn.addEventListener('click', () => {
+    pendingBackImage = '';
+    updateMapPreviewUI();
+  });
+
+  els.mapForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = els.mapIdInput.value;
+    const title = els.mapTitleInput.value.trim();
+    if (!title) return;
+
+    const item = {
+      id: id || String(Date.now()),
+      title,
+      frontImage: pendingFrontImage,
+      backImage: pendingBackImage,
+      link: els.mapLinkInput.value.trim(),
+      note: els.mapNoteInput.value.trim(),
+      done: false
+    };
+
+    if (id) {
+      const idx = state.maps.findIndex(x => x.id === id);
+      if (idx !== -1) {
+        item.done = state.maps[idx].done;
+        item.houses = state.maps[idx].houses || [];
+        state.maps[idx] = item;
+      }
+    } else {
+      item.houses = [];
+      state.maps.unshift(item);
+    }
+
+    try {
+      saveState();
+      closeMapModal();
+      renderMaps();
+      showToast('რუკა შენახულია 🗺️');
+    } catch {
+      showToast('მეხსიერება სავსეა — სცადეთ უფრო მცირე ფოტო');
+    }
+  });
+
+  els.deleteMapBtn.addEventListener('click', () => {
+    const id = els.mapIdInput.value;
+    if (!id) return;
+    state.maps = state.maps.filter(x => x.id !== id);
+    saveState();
+    closeMapModal();
+    renderMaps();
+    showToast('რუკა წაიშალა');
+  });
+
+  let viewerScale = 1;
+  let viewerImages = [];
+  let viewerIndex = 0;
+  let viewerBaseTitle = 'უბნის რუკა';
+
+  function setViewerScale(scale) {
+    viewerScale = Math.min(4, Math.max(0.5, scale));
+    if (!els.mapViewerImg) return;
+    if (viewerScale === 1) {
+      els.mapViewerImg.style.width = '';
+      els.mapViewerImg.style.maxWidth = '';
+      els.mapViewerImg.style.maxHeight = '';
+    } else {
+      els.mapViewerImg.style.width = `${Math.round(viewerScale * 100)}%`;
+      els.mapViewerImg.style.maxWidth = 'none';
+      els.mapViewerImg.style.maxHeight = 'none';
+    }
+  }
+
+  function renderViewerFrame() {
+    if (!viewerImages.length) return;
+    setViewerScale(1);
+    els.mapViewerImg.src = viewerImages[viewerIndex];
+    const multi = viewerImages.length > 1;
+    els.mapViewerTitle.textContent = multi
+      ? `${viewerBaseTitle} (${viewerIndex + 1}/${viewerImages.length})`
+      : viewerBaseTitle;
+    if (els.viewerPrevBtn) els.viewerPrevBtn.classList.toggle('hidden', !multi);
+    if (els.viewerNextBtn) els.viewerNextBtn.classList.toggle('hidden', !multi);
+    if (els.viewerPageCounter) {
+      els.viewerPageCounter.textContent = `${viewerIndex + 1}/${viewerImages.length}`;
+      els.viewerPageCounter.classList.toggle('hidden', !multi);
+    }
+  }
+
+  function openImageViewer(title, images, startIndex = 0) {
+    const list = (Array.isArray(images) ? images : [images]).filter(Boolean);
+    if (!list.length) return;
+    viewerBaseTitle = title || 'უბნის რუკა';
+    viewerImages = list;
+    viewerIndex = Math.max(0, Math.min(startIndex, list.length - 1));
+    renderViewerFrame();
+    els.mapViewerModal.classList.remove('hidden');
+  }
+
+  function stepViewer(delta) {
+    if (viewerImages.length <= 1) return;
+    viewerIndex = (viewerIndex + delta + viewerImages.length) % viewerImages.length;
+    renderViewerFrame();
+  }
+
+  if (els.viewerPrevBtn) els.viewerPrevBtn.addEventListener('click', () => stepViewer(-1));
+  if (els.viewerNextBtn) els.viewerNextBtn.addEventListener('click', () => stepViewer(1));
+
+  // Touch swipe left/right inside fullscreen viewer when not zoomed
+  let viewerTouchStartX = 0;
+  const viewerBodyEl = els.mapViewerModal ? els.mapViewerModal.querySelector('.viewer-body') : null;
+  if (viewerBodyEl) {
+    viewerBodyEl.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) viewerTouchStartX = e.touches[0].clientX;
+    }, { passive: true });
+    viewerBodyEl.addEventListener('touchend', (e) => {
+      if (viewerScale !== 1 || viewerImages.length <= 1 || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - viewerTouchStartX;
+      if (Math.abs(dx) > 45) stepViewer(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+
+  if (els.viewerZoomInBtn) {
+    els.viewerZoomInBtn.addEventListener('click', () => setViewerScale(viewerScale + 0.5));
+  }
+  if (els.viewerZoomOutBtn) {
+    els.viewerZoomOutBtn.addEventListener('click', () => setViewerScale(viewerScale - 0.5));
+  }
+  if (els.viewerDownloadBtn) {
+    els.viewerDownloadBtn.addEventListener('click', () => {
+      if (!els.mapViewerImg || !els.mapViewerImg.src) return;
+      const a = document.createElement('a');
+      a.href = els.mapViewerImg.src;
+      const safeName = (els.mapViewerTitle.textContent || 'image').replace(/[^\w\u10A0-\u10FF-]+/g, '_');
+      a.download = `${safeName}.jpg`;
+      a.click();
+      showToast('ფოტო გადმოიწერა ⬇️');
+    });
+  }
+
+  els.closeMapViewerBtn.addEventListener('click', () => {
+    setViewerScale(1);
+    els.mapViewerModal.classList.add('hidden');
+  });
+
+  // Territory House Numbers & Action Menu
+  const HOUSE_STATUS_LABELS = {
+    visited: '✅ უკვე ვიყავი',
+    not_home: '🚪 არ იყო',
+    interested: '⭐ განმეორებითი',
+    not_interested: '😐 არ აინტერესებს',
+    dnc: '🚫 არ შემაწუხოთ'
+  };
+
+  function renderHousesSection(m) {
+    const houses = (m.houses || []).filter(h => !h.isTerrComment);
+    const baseCounts = {};
+    for (const h of houses) {
+      const b = extractBaseNumber(h.num);
+      baseCounts[b] = (baseCounts[b] || 0) + 1;
+    }
+
+    const groupColorMap = {};
+    let nextGroupIdx = 0;
+    for (const h of houses) {
+      const b = extractBaseNumber(h.num);
+      if (baseCounts[b] > 1 && groupColorMap[b] === undefined) {
+        groupColorMap[b] = `group-c${nextGroupIdx % 6}`;
+        nextGroupIdx++;
+      }
+    }
+
+    const listHtml = houses.length === 0
+      ? `<p class="muted-small">ნომრები ჯერ არ არის ჩაწერილი.</p>`
+      : `<div class="houses-list">
+          ${houses.map(h => {
+            const subParts = [];
+            if (h.name) subParts.push(`👤 ${escapeHtml(h.name)}`);
+            if (h.note) subParts.push(escapeHtml(h.note));
+            if (h.geo) subParts.push('📍');
+            const subHtml = subParts.length > 0 ? `<div class="house-sub">${subParts.join(' • ')}</div>` : '';
+            const statusClass = h.status ? `status-${h.status}` : '';
+            const groupedClass = groupColorMap[extractBaseNumber(h.num)] || '';
+            const pillHtml = h.status && HOUSE_STATUS_LABELS[h.status]
+              ? `<span class="house-status-pill">${HOUSE_STATUS_LABELS[h.status]}</span>`
+              : `<span class="house-status-pill">⋮</span>`;
+            return `
+              <div class="house-row ${statusClass} ${groupedClass}" data-map-id="${m.id}" data-house-id="${h.id}">
+                <div class="house-row-left">
+                  <div class="house-num">🏠 № ${escapeHtml(h.num)}</div>
+                  ${subHtml}
+                </div>
+                ${pillHtml}
+              </div>`;
+          }).join('')}
+        </div>`;
+
+    return `
+      <div class="houses-section">
+        <div class="houses-header">
+          <span class="muted-label">🏠 ნომრები (${houses.length})</span>
+          <button class="btn btn-sm btn-primary" type="button" data-add-houses-id="${m.id}">+ ნომრები</button>
+        </div>
+        ${listHtml}
+      </div>`;
+  }
+
+  function findTerritoryObj(mapId) {
+    const local = (state.maps || []).find(x => x.id === mapId);
+    if (local) return { obj: local, source: 'local' };
+    const assigned = (assignedTerritories || []).find(x => x.id === mapId);
+    if (assigned) return { obj: assigned, source: 'assigned' };
+    const adminT = (adminTerritoriesCache || []).find(x => x.id === mapId);
+    if (adminT) return { obj: adminT, source: 'admin' };
+    return null;
+  }
+
+  async function persistTerritoryHouses(found) {
+    if (!found) return;
+    if (found.source === 'local') {
+      saveState();
+      renderMaps();
+    } else if (found.source === 'assigned') {
+      renderAssignedMaps();
+      try {
+        await window.CloudSync.updateAssignedTerritoryHouses(found.obj.id, found.obj.houses || []);
+      } catch (err) {
+        showToast('შენახვა ვერ მოხერხდა: ' + (err.message || ''));
+      }
+    } else if (found.source === 'admin') {
+      try {
+        await window.CloudSync.saveTerritory({ houses: found.obj.houses || [] }, found.obj.id);
+        await loadAdminTerritories();
+      } catch (err) {
+        showToast('ადმინის შენახვა ვერ მოხერხდა: ' + (err.message || ''));
+      }
+    }
+  }
+
+  function openAddHousesModal(mapId) {
+    els.addHousesMapId.value = mapId;
+    els.singleHouseInput.value = '';
+    els.rangeFromInput.value = '';
+    els.rangeToInput.value = '';
+    els.rangeFilterSelect.value = 'all';
+
+    const found = findTerritoryObj(mapId);
+    const houses = found && found.obj.houses ? found.obj.houses : [];
+    if (houses.length > 0) {
+      els.modalExistingHousesWrap.classList.remove('hidden');
+      els.modalExistingHousesList.innerHTML = houses.map(h => `
+        <div class="house-row ${h.status ? 'status-' + h.status : ''}" data-modal-house-id="${h.id}">
+          <div class="house-row-left">
+            <div class="house-num">🏠 № ${escapeHtml(h.num)}</div>
+            ${h.note ? `<div class="house-sub">${escapeHtml(h.note)}</div>` : ''}
+          </div>
+          <span class="house-status-pill">${(h.status && HOUSE_STATUS_LABELS[h.status]) || '✏️'}</span>
+        </div>
+      `).join('');
+      els.modalExistingHousesList.querySelectorAll('[data-modal-house-id]').forEach(row => {
+        row.addEventListener('click', () => {
+          els.addHousesModal.classList.add('hidden');
+          openHouseActionModal(mapId, row.dataset.modalHouseId);
+        });
+      });
+    } else {
+      els.modalExistingHousesWrap.classList.add('hidden');
+      els.modalExistingHousesList.innerHTML = '';
+    }
+
+    els.addHousesModal.classList.remove('hidden');
+  }
+
+  els.closeAddHousesModalBtn.addEventListener('click', () => els.addHousesModal.classList.add('hidden'));
+  els.addHousesModal.addEventListener('click', (e) => {
+    if (e.target === els.addHousesModal) els.addHousesModal.classList.add('hidden');
+  });
+
+  function buildHouseRange(fromVal, toVal, filter) {
+    const out = [];
+    if (isNaN(fromVal) || isNaN(toVal) || toVal < fromVal || (toVal - fromVal) > 200) return out;
+    for (let i = fromVal; i <= toVal; i++) {
+      if (filter === 'odd' && i % 2 === 0) continue;
+      if (filter === 'even' && i % 2 !== 0) continue;
+      out.push({ id: `${Date.now()}-${i}-${Math.random()}`, num: String(i), status: '', name: '', note: '', geo: '' });
+    }
+    return out;
+  }
+
+  els.addHousesForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const mapId = els.addHousesMapId.value;
+    const found = findTerritoryObj(mapId);
+    if (!found) return;
+    const m = found.obj;
+    if (!Array.isArray(m.houses)) m.houses = [];
+
+    const single = els.singleHouseInput.value.trim();
+    const fromVal = parseInt(els.rangeFromInput.value, 10);
+    const toVal = parseInt(els.rangeToInput.value, 10);
+    const filter = els.rangeFilterSelect.value;
+
+    let added = 0;
+    if (single) {
+      m.houses.push({ id: `${Date.now()}-${Math.random()}`, num: single, status: '', name: '', note: '', geo: '' });
+      added++;
+    } else {
+      const generated = buildHouseRange(fromVal, toVal, filter);
+      if (generated.length > 0) {
+        m.houses.push(...generated);
+        added = generated.length;
+      } else {
+        showToast('ჩაწერეთ ნომერი ან სწორი დიაპაზონი');
+        return;
+      }
+    }
+
+    els.addHousesModal.classList.add('hidden');
+    await persistTerritoryHouses(found);
+    showToast(`დაემატა ${added} ნომერი 🏠`);
+  });
+
+  let activeHouseCtx = { mapId: null, houseId: null };
+
+  function openHouseActionModal(mapId, houseId) {
+    const found = findTerritoryObj(mapId);
+    if (!found) return;
+    const m = found.obj;
+    const h = (m.houses || []).find(x => x.id === houseId);
+    if (!h) return;
+
+    activeHouseCtx = { mapId, houseId };
+    els.houseActionTitle.textContent = `🏠 № ${h.num}`;
+
+    const metaParts = [];
+    if (h.status && HOUSE_STATUS_LABELS[h.status]) metaParts.push(HOUSE_STATUS_LABELS[h.status]);
+    if (h.name) metaParts.push(`სახელი: ${h.name}`);
+    if (h.note) metaParts.push(`შენიშვნა: ${h.note}`);
+    if (metaParts.length > 0) {
+      els.houseCurrentMeta.textContent = metaParts.join(' • ');
+      els.houseCurrentMeta.classList.remove('hidden');
+    } else {
+      els.houseCurrentMeta.classList.add('hidden');
+    }
+
+    els.houseGeoInput.value = h.geo || '';
+    if (h.geo) {
+      const mapUrl = h.geo.startsWith('http')
+        ? h.geo
+        : `https://maps.google.com/?q=${encodeURIComponent(h.geo)}`;
+      els.houseOpenGeoLink.href = mapUrl;
+      els.houseGeoActionsRow.classList.remove('hidden');
+    } else {
+      els.houseGeoActionsRow.classList.add('hidden');
+    }
+
+    els.houseActionModal.classList.remove('hidden');
+  }
+
+  els.saveHouseGeoBtn.addEventListener('click', async () => {
+    const found = findTerritoryObj(activeHouseCtx.mapId);
+    if (!found) return;
+    const m = found.obj;
+    const h = (m.houses || []).find(x => x.id === activeHouseCtx.houseId);
+    if (!h) return;
+    h.geo = els.houseGeoInput.value.trim();
+    openHouseActionModal(m.id, h.id);
+    await persistTerritoryHouses(found);
+    showToast(h.geo ? 'ლოკაცია შენახულია 📍' : 'ლოკაცია წაიშალა');
+  });
+
+  els.shareHouseGeoBtn.addEventListener('click', async () => {
+    const found = findTerritoryObj(activeHouseCtx.mapId);
+    if (!found) return;
+    const m = found.obj;
+    const h = (m.houses || []).find(x => x.id === activeHouseCtx.houseId);
+    if (!h || !h.geo) return;
+    const mapUrl = h.geo.startsWith('http')
+      ? h.geo
+      : `https://maps.google.com/?q=${encodeURIComponent(h.geo)}`;
+    const text = `📍 ${m.title} — № ${h.num}\n${h.note ? h.note + '\n' : ''}${mapUrl}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `ლოკაცია — № ${h.num}`, text });
+      } catch (err) {
+        if (err.name !== 'AbortError') copyToClipboard(text);
+      }
+    } else {
+      copyToClipboard(text);
+    }
+  });
+
+  function closeHouseActionModal() {
+    els.houseActionModal.classList.add('hidden');
+  }
+
+  els.closeHouseActionBtn.addEventListener('click', closeHouseActionModal);
+  els.houseActionModal.addEventListener('click', (e) => {
+    if (e.target === els.houseActionModal) closeHouseActionModal();
+  });
+
+  els.houseActionModal.querySelectorAll('[data-house-action]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const action = btn.dataset.houseAction;
+      const found = findTerritoryObj(activeHouseCtx.mapId);
+      if (!found) return;
+      const m = found.obj;
+      const hIdx = (m.houses || []).findIndex(x => x.id === activeHouseCtx.houseId);
+      if (hIdx === -1) return;
+      const h = m.houses[hIdx];
+
+      if (action === 'visited' || action === 'not_home' || action === 'interested' || action === 'not_interested' || action === 'dnc') {
+        h.status = h.status === action ? '' : action;
+        closeHouseActionModal();
+        await persistTerritoryHouses(found);
+        showToast('სტატუსი განახლდა ✓');
+      } else if (action === 'add_after') {
+        closeHouseActionModal();
+        openAddLetterModal(m.id, hIdx, h.num);
+      } else if (action === 'note') {
+        const val = prompt('შეიყვანეთ შენიშვნა:', h.note || '');
+        if (val !== null) {
+          h.note = val.trim();
+          closeHouseActionModal();
+          await persistTerritoryHouses(found);
+        }
+      } else if (action === 'geo') {
+        if (navigator.geolocation) {
+          showToast('მდებარეობის განსაზღვრა...');
+          navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+              const { latitude, longitude } = pos.coords;
+              h.geo = `https://maps.google.com/?q=${latitude},${longitude}`;
+              openHouseActionModal(m.id, h.id);
+              await persistTerritoryHouses(found);
+              showToast('გეოაღნიშვნა შენახულია 📍');
+            },
+            async () => {
+              const manual = prompt('GPS ვერ ჩაირთო. ჩასვით Google Maps ბმული (სურვილისამებრ):', h.geo || '');
+              if (manual !== null) {
+                h.geo = manual.trim();
+                openHouseActionModal(m.id, h.id);
+                await persistTerritoryHouses(found);
+              }
+            },
+            { enableHighAccuracy: true, timeout: 6000 }
+          );
+        }
+      } else if (action === 'delete') {
+        m.houses.splice(hIdx, 1);
+        closeHouseActionModal();
+        await persistTerritoryHouses(found);
+        showToast('ნომერი წაიშალა');
+      }
+    });
+  });
+
+  // Weekly Schedule
+  function renderSchedule() {
+    const s = state.schedule || defaultState().schedule;
+    const preachText = (s.preachDays && s.preachDays.length > 0)
+      ? s.preachDays.join(', ')
+      : 'არ არის მონიშნული';
+    const noteRow = s.note
+      ? `<div class="schedule-row">
+           <span class="schedule-row-label">შენიშვნა</span>
+           <span class="schedule-row-val">${escapeHtml(s.note)}</span>
+         </div>`
+      : '';
+
+    els.scheduleSummary.innerHTML = `
+      <div class="schedule-row">
+        <span class="schedule-row-label">შუა კვირა</span>
+        <span class="schedule-row-val">${escapeHtml(s.midweekDay)} • ${escapeHtml(s.midweekTime)}</span>
+      </div>
+      <div class="schedule-row">
+        <span class="schedule-row-label">შაბათ-კვირა</span>
+        <span class="schedule-row-val">${escapeHtml(s.weekendDay)} • ${escapeHtml(s.weekendTime)}</span>
+      </div>
+      <div class="schedule-row">
+        <span class="schedule-row-label">ქადაგების დღეები</span>
+        <span class="schedule-row-val">${escapeHtml(preachText)}</span>
+      </div>
+      ${noteRow}
+    `;
+  }
+
+  function openScheduleModal() {
+    const s = state.schedule || defaultState().schedule;
+    els.midweekDaySelect.value = s.midweekDay || 'ხუთშაბათი';
+    els.midweekTimeInput.value = s.midweekTime || '19:00';
+    els.weekendDaySelect.value = s.weekendDay || 'კვირა';
+    els.weekendTimeInput.value = s.weekendTime || '10:00';
+    els.scheduleNoteInput.value = s.note || '';
+
+    const activeDays = new Set(s.preachDays || []);
+    els.preachDaysPicker.querySelectorAll('.day-chip').forEach(btn => {
+      btn.classList.toggle('active', activeDays.has(btn.dataset.day));
+    });
+    els.scheduleModal.classList.remove('hidden');
+  }
+
+  els.preachDaysPicker.querySelectorAll('.day-chip').forEach(btn => {
+    btn.addEventListener('click', () => btn.classList.toggle('active'));
+  });
+
+  els.editScheduleBtn.addEventListener('click', openScheduleModal);
+  els.closeScheduleModalBtn.addEventListener('click', () => els.scheduleModal.classList.add('hidden'));
+  els.scheduleModal.addEventListener('click', (e) => {
+    if (e.target === els.scheduleModal) els.scheduleModal.classList.add('hidden');
+  });
+
+  els.scheduleForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const preachDays = [];
+    els.preachDaysPicker.querySelectorAll('.day-chip.active').forEach(btn => {
+      preachDays.push(btn.dataset.day);
+    });
+    state.schedule = {
+      midweekDay: els.midweekDaySelect.value,
+      midweekTime: els.midweekTimeInput.value || '19:00',
+      weekendDay: els.weekendDaySelect.value,
+      weekendTime: els.weekendTimeInput.value || '10:00',
+      preachDays,
+      note: els.scheduleNoteInput.value.trim()
+    };
+    saveState();
+    els.scheduleModal.classList.add('hidden');
+    renderSchedule();
+    showToast('კვირის გეგმა შენახულია 📅');
+  });
+
+  // Congregation Meeting Program
+  let activeProgTab = 'midweek';
+
+  function renderProgram() {
+    const p = state.program || defaultState().program;
+    els.progTabMidweek.classList.toggle('active', activeProgTab === 'midweek');
+    els.progTabWeekend.classList.toggle('active', activeProgTab === 'weekend');
+
+    const blocks = [];
+    if (p.weekTitle) {
+      blocks.push(`<div class="muted-label" style="margin-bottom:2px;">📅 ${escapeHtml(p.weekTitle)}</div>`);
+    }
+
+    if (activeProgTab === 'midweek') {
+      if (p.treasures) {
+        blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">💎 საგანძური ღვთის სიტყვიდან</div><div class="prog-block-text">${escapeHtml(p.treasures)}</div></div>`);
+      }
+      if (p.ministry) {
+        blocks.push(`<div class="prog-block ministry"><div class="prog-block-title">🗣️ გაუმჯობესდი ქადაგებასა და სწავლებაში</div><div class="prog-block-text">${escapeHtml(p.ministry)}</div></div>`);
+      }
+      if (p.living) {
+        blocks.push(`<div class="prog-block living"><div class="prog-block-title">❤️ ქრისტიანული ცხოვრება</div><div class="prog-block-text">${escapeHtml(p.living)}</div></div>`);
+      }
+    } else {
+      if (p.publicTalk) {
+        blocks.push(`<div class="prog-block"><div class="prog-block-title">🎙️ საჯარო მოხსენება</div><div class="prog-block-text">${escapeHtml(p.publicTalk)}</div></div>`);
+      }
+      if (p.watchtower) {
+        blocks.push(`<div class="prog-block"><div class="prog-block-title">📘 „საგუშაგო კოშკის“ შესწავლა</div><div class="prog-block-text">${escapeHtml(p.watchtower)}</div></div>`);
+      }
+    }
+
+    if (p.myAssignment) {
+      blocks.push(`<div class="prog-block assignment"><div class="prog-block-title">⭐ ჩემი დავალება</div><div class="prog-block-text">${escapeHtml(p.myAssignment)}</div></div>`);
+    }
+
+    const defaultProgLink = 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407';
+    els.programLinkBtn.href = p.link || defaultProgLink;
+
+    if (blocks.length === 0) {
+      els.programView.innerHTML = `<p class="muted-small">შეგიძლიათ გახსნათ პროგრამა ქვედა ღილაკით (JW.org / JW Library) ან შეავსოთ „✏️ შევსება“-ით.</p>`;
+    } else {
+      els.programView.innerHTML = blocks.join('');
+    }
+  }
+
+  els.progTabMidweek.addEventListener('click', () => {
+    activeProgTab = 'midweek';
+    renderProgram();
+  });
+
+  els.progTabWeekend.addEventListener('click', () => {
+    activeProgTab = 'weekend';
+    renderProgram();
+  });
+
+  els.editProgramBtn.addEventListener('click', () => {
+    const p = state.program || defaultState().program;
+    els.progWeekTitle.value = p.weekTitle || '';
+    els.progTreasures.value = p.treasures || '';
+    els.progMinistry.value = p.ministry || '';
+    els.progLiving.value = p.living || '';
+    els.progPublicTalk.value = p.publicTalk || '';
+    els.progWatchtower.value = p.watchtower || '';
+    els.progMyAssignment.value = p.myAssignment || '';
+    els.progLinkInput.value = p.link || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407';
+    els.programModal.classList.remove('hidden');
+  });
+
+  els.closeProgramModalBtn.addEventListener('click', () => els.programModal.classList.add('hidden'));
+  els.programModal.addEventListener('click', (e) => {
+    if (e.target === els.programModal) els.programModal.classList.add('hidden');
+  });
+
+  els.programForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    state.program = {
+      weekTitle: els.progWeekTitle.value.trim(),
+      treasures: els.progTreasures.value.trim(),
+      ministry: els.progMinistry.value.trim(),
+      living: els.progLiving.value.trim(),
+      publicTalk: els.progPublicTalk.value.trim(),
+      watchtower: els.progWatchtower.value.trim(),
+      myAssignment: els.progMyAssignment.value.trim(),
+      link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
+    };
+    saveState();
+    els.programModal.classList.add('hidden');
+    renderProgram();
+    showToast('პროგრამა შენახულია 📖');
+  });
+
+  els.shareProgramBtn.addEventListener('click', async () => {
+    const p = state.program || defaultState().program;
+    const lines = ['📖 კრების პროგრამა'];
+    if (p.weekTitle) lines.push(`📅 ${p.weekTitle}`);
+    if (p.treasures) lines.push(`\n💎 საგანძური:\n${p.treasures}`);
+    if (p.ministry) lines.push(`\n🗣️ მსახურება:\n${p.ministry}`);
+    if (p.living) lines.push(`\n❤️ ქრისტიანული ცხოვრება:\n${p.living}`);
+    if (p.publicTalk) lines.push(`\n🎙️ საჯარო მოხსენება:\n${p.publicTalk}`);
+    if (p.watchtower) lines.push(`\n📘 საგუშაგო კოშკი:\n${p.watchtower}`);
+    if (p.myAssignment) lines.push(`\n⭐ ჩემი დავალება:\n${p.myAssignment}`);
+
+    if (lines.length <= 1) {
+      showToast('ჯერ შეავსეთ პროგრამა');
+      return;
+    }
+    const text = lines.join('\n');
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'კრების პროგრამა', text });
+      } catch (err) {
+        if (err.name !== 'AbortError') copyToClipboard(text);
+      }
+    } else {
+      copyToClipboard(text);
+    }
+  });
+
+  const GEORGIAN_SUFFIX_LETTERS = [
+    'ა', 'ბ', 'გ', 'დ', 'ე', 'ვ', 'ზ', 'თ', 'ი', 'კ',
+    'ლ', 'მ', 'ნ', 'ო', 'პ', 'ჟ', 'რ', 'ს', 'ტ', 'უ'
+  ];
+
+  let letterCtx = { mapId: null, afterIdx: 0, baseNum: '' };
+
+  function extractBaseNumber(numStr) {
+    // Strip trailing single Georgian letter(s) so "16გ" -> "16"
+    const stripped = String(numStr || '').trim().replace(/[ა-ჰ]+$/, '');
+    return stripped || String(numStr || '').trim();
+  }
+
+  function openAddLetterModal(mapId, afterIdx, currentNum) {
+    const found = findTerritoryObj(mapId);
+    const m = found ? found.obj : null;
+    const baseNum = extractBaseNumber(currentNum);
+    letterCtx = { mapId, afterIdx, baseNum };
+
+    els.addLetterTitle.textContent = `➕ № ${baseNum}-ის შემდეგ დამატება`;
+    els.customLetterInput.value = baseNum;
+
+    const existingNums = new Set((m && m.houses ? m.houses : []).map(h => h.num.trim()));
+    const freeLetters = GEORGIAN_SUFFIX_LETTERS
+      .filter(letter => !existingNums.has(`${baseNum}${letter}`))
+      .slice(0, 10);
+
+    els.letterPickerGrid.innerHTML = freeLetters.map(letter =>
+      `<button type="button" class="letter-btn" data-letter="${letter}">${escapeHtml(baseNum + letter)}</button>`
+    ).join('');
+
+    els.letterPickerGrid.querySelectorAll('.letter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        insertSubHouse(`${letterCtx.baseNum}${btn.dataset.letter}`);
+      });
+    });
+
+    els.addLetterModal.classList.remove('hidden');
+  }
+
+  async function insertSubHouse(newNum) {
+    const found = findTerritoryObj(letterCtx.mapId);
+    if (!found || !newNum.trim()) return;
+    const m = found.obj;
+    if (!Array.isArray(m.houses)) m.houses = [];
+    m.houses.splice(letterCtx.afterIdx + 1, 0, {
+      id: `${Date.now()}-${Math.random()}`,
+      num: newNum.trim(),
+      status: '',
+      name: '',
+      note: '',
+      geo: ''
+    });
+    els.addLetterModal.classList.add('hidden');
+    await persistTerritoryHouses(found);
+    showToast(`დაემატა № ${newNum.trim()} 🏠`);
+  }
+
+  els.addLetterForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    insertSubHouse(els.customLetterInput.value);
+  });
+
+  els.closeAddLetterBtn.addEventListener('click', () => els.addLetterModal.classList.add('hidden'));
+  els.addLetterModal.addEventListener('click', (e) => {
+    if (e.target === els.addLetterModal) els.addLetterModal.classList.add('hidden');
+  });
+
+  // Cloud Sync & Admin Panel
+  let latestAdminReports = [];
+
+  function updateCloudUI(user, isAdmin) {
+    const configured = window.CloudSync && window.CloudSync.isConfigured();
+    if (!configured) {
+      els.cloudStatusText.textContent = 'Firebase ჯერ არ არის მიერთებული (firebase-config.js).';
+      els.googleSignInBtn.disabled = true;
+      els.googleSignInBtn.style.opacity = '0.55';
+      els.adminOpenBtn.classList.add('hidden');
+      els.submitToAdminBtn.classList.add('hidden');
+      return;
+    }
+
+    if (user) {
+      els.cloudStatusText.textContent = 'სინქრონიზაცია ჩართულია ✓';
+      els.cloudSignedOutBox.classList.add('hidden');
+      els.cloudSignedInBox.classList.remove('hidden');
+      els.cloudUserEmail.textContent = user.email || user.displayName || 'დაკავშირებულია';
+      els.submitToAdminBtn.classList.remove('hidden');
+      els.adminOpenBtn.classList.toggle('hidden', !isAdmin);
+      if (!state.profile.name) {
+        state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        render();
+      }
+      if (els.welcomeModal) els.welcomeModal.classList.add('hidden');
+    } else {
+      els.cloudStatusText.textContent = 'ლოკალური რეჟიმი — შეგიძლიათ შეხვიდეთ Google-ით სინქრონიზაციისთვის.';
+      els.cloudSignedOutBox.classList.remove('hidden');
+      els.cloudSignedInBox.classList.add('hidden');
+      els.submitToAdminBtn.classList.add('hidden');
+      els.adminOpenBtn.classList.add('hidden');
+    }
+  }
+
+  async function pullCloudData(user) {
+    if (!user || !window.CloudSync) return;
+    try {
+      const [userData, shared] = await Promise.all([
+        window.CloudSync.loadUserFromCloud(user.uid),
+        window.CloudSync.loadSharedCongregation()
+      ]);
+
+      if (userData && userData.blocked) {
+        showToast('თქვენი წვდომა შეჩერებულია ადმინის მიერ');
+        await window.CloudSync.signOut();
+        return;
+      }
+
+      if (userData) {
+        if (userData.profile) state.profile = { ...state.profile, ...userData.profile };
+        if (userData.months) state.months = { ...userData.months, ...state.months };
+        if (Array.isArray(userData.maps) && userData.maps.length > 0 && state.maps.length === 0) {
+          state.maps = userData.maps.filter(m => !m.linkedTerrId);
+        }
+        if (Array.isArray(userData.notes) && userData.notes.length > 0 && state.notes.length === 0) {
+          state.notes = userData.notes;
+        }
+        if (Array.isArray(userData.returnVisits) && userData.returnVisits.length > 0 && state.returnVisits.length === 0) {
+          state.returnVisits = userData.returnVisits;
+        }
+        if (userData.schedule) state.schedule = { ...state.schedule, ...userData.schedule };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } else {
+        await window.CloudSync.syncUserToCloud(state);
+      }
+
+      if (shared) {
+        const text = (shared.announcement || '').trim();
+        const img = shared.announcementImage || '';
+        if (text || img) {
+          els.announcementText.textContent = text;
+          els.announcementText.classList.toggle('hidden', !text);
+          if (img) {
+            els.announcementImage.src = img;
+            els.announcementImage.classList.remove('hidden');
+          } else {
+            els.announcementImage.src = '';
+            els.announcementImage.classList.add('hidden');
+          }
+          els.announcementBanner.classList.remove('hidden');
+        } else {
+          els.announcementBanner.classList.add('hidden');
+        }
+        if (shared.progLink) state.program.link = shared.progLink;
+        if (shared.weekTitle) state.program.weekTitle = shared.weekTitle;
+        if (Array.isArray(shared.serviceMeetings)) {
+          state.serviceMeetings = shared.serviceMeetings;
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      await loadAssignedTerritories();
+      render();
+    } catch {
+      // Offline or rules fallback
+    }
+  }
+
+  if (window.CloudSync) {
+    window.CloudSync.init((user, isAdmin) => {
+      updateCloudUI(user, isAdmin);
+      if (user) pullCloudData(user);
+    });
+  }
+
+  async function handleGoogleSignIn() {
+    try {
+      await window.CloudSync.signInWithGoogle();
+      showToast('შესვლა წარმატებულია ✓');
+    } catch {
+      showToast('Google-ით შესვლა ვერ მოხერხდა');
+    }
+  }
+
+  els.googleSignInBtn.addEventListener('click', handleGoogleSignIn);
+  if (els.welcomeGoogleSignInBtn) {
+    els.welcomeGoogleSignInBtn.addEventListener('click', handleGoogleSignIn);
+  }
+
+  els.googleSignOutBtn.addEventListener('click', async () => {
+    await window.CloudSync.signOut();
+    els.announcementBanner.classList.add('hidden');
+    showToast('გამოხვედით ანგარიშიდან');
+  });
+
+  els.syncNowBtn.addEventListener('click', async () => {
+    const user = window.CloudSync.getUser();
+    if (!user) return;
+    try {
+      await window.CloudSync.syncUserToCloud(state);
+      await pullCloudData(user);
+      showToast('სინქრონიზაცია დასრულდა ✓');
+    } catch {
+      showToast('სინქრონიზაცია ვერ მოხერხდა');
+    }
+  });
+
+  els.submitToAdminBtn.addEventListener('click', async () => {
+    const key = monthKey();
+    const mData = getMonthData(key);
+    const { fieldMins, creditMins, totalMins } = getMonthMinutesByType(key);
+    try {
+      await window.CloudSync.submitReportToCloud({
+        monthKey: key,
+        name: state.profile.name || 'უსახელო',
+        role: state.profile.role || 'publisher',
+        fieldMinutes: fieldMins,
+        creditMinutes: creditMins,
+        studies: mData.studies || 0,
+        participated: totalMins > 0 || Boolean(mData.participated),
+        comment: mData.comment || ''
+      });
+      mData.sent = true;
+      saveState();
+      renderReport();
+      showToast('ანგარიში გაიგზავნა ადმინთან ✓');
+    } catch {
+      showToast('გაგზავნა ვერ მოხერხდა');
+    }
+  });
+
+  // Admin Modal Tabs & Actions
+  document.querySelectorAll('.admin-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+      tabBtn.classList.add('active');
+      document.getElementById(tabBtn.dataset.adminTab).classList.add('active');
+    });
+  });
+
+  els.adminOpenBtn.addEventListener('click', async () => {
+    els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
+    els.adminModal.classList.remove('hidden');
+    try {
+      const shared = await window.CloudSync.loadSharedCongregation();
+      if (shared) {
+        els.adminAnnouncementInput.value = shared.announcement || '';
+        setAdminAnnouncementImgUI(shared.announcementImage || '');
+        els.adminProgLinkInput.value = shared.progLink || '';
+        els.adminWeekTitleInput.value = shared.weekTitle || '';
+        if (Array.isArray(shared.serviceMeetings)) {
+          state.serviceMeetings = shared.serviceMeetings;
+        }
+      }
+      renderAdminMeetings();
+      await loadAdminUsers();
+      await loadAdminTerritories();
+      await loadAdminReports();
+    } catch {}
+  });
+
+  els.closeAdminModalBtn.addEventListener('click', () => els.adminModal.classList.add('hidden'));
+  els.adminModal.addEventListener('click', (e) => {
+    if (e.target === els.adminModal) els.adminModal.classList.add('hidden');
+  });
+
+  let adminPendingAnnouncementImg = '';
+
+  function setAdminAnnouncementImgUI(dataUrl) {
+    adminPendingAnnouncementImg = dataUrl || '';
+    if (!els.adminAnnouncementImgPreview || !els.adminAnnouncementImgClearBtn) return;
+    if (adminPendingAnnouncementImg) {
+      els.adminAnnouncementImgPreview.src = adminPendingAnnouncementImg;
+      els.adminAnnouncementImgPreview.classList.remove('hidden');
+      els.adminAnnouncementImgClearBtn.classList.remove('hidden');
+    } else {
+      els.adminAnnouncementImgPreview.src = '';
+      els.adminAnnouncementImgPreview.classList.add('hidden');
+      els.adminAnnouncementImgClearBtn.classList.add('hidden');
+    }
+  }
+
+  if (els.adminAnnouncementImgInput) {
+    els.adminAnnouncementImgInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressMapImage(file);
+        setAdminAnnouncementImgUI(compressed);
+        showToast('ფოტო მზადაა ✓');
+      } catch {
+        showToast('ფოტოს ჩატვირთვა ვერ მოხერხდა');
+      }
+      e.target.value = '';
+    });
+  }
+
+  if (els.adminAnnouncementImgClearBtn) {
+    els.adminAnnouncementImgClearBtn.addEventListener('click', () => {
+      setAdminAnnouncementImgUI('');
+    });
+  }
+
+  if (els.announcementImage) {
+    els.announcementImage.addEventListener('click', () => {
+      if (!els.announcementImage.src) return;
+      openImageViewer('📢 კრების განცხადება', [els.announcementImage.src], 0);
+    });
+  }
+
+  els.adminSharedForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      await window.CloudSync.saveSharedCongregation({
+        announcement: els.adminAnnouncementInput.value.trim(),
+        announcementImage: adminPendingAnnouncementImg,
+        progLink: els.adminProgLinkInput.value.trim(),
+        weekTitle: els.adminWeekTitleInput.value.trim()
+      });
+      await pullCloudData(window.CloudSync.getUser());
+      showToast('გამოქვეყნდა ყველასთვის 📢');
+    } catch {
+      showToast('შენახვა ვერ მოხერხდა');
+    }
+  });
+
+  function renderServiceMeetings() {
+    const list = Array.isArray(state.serviceMeetings) ? state.serviceMeetings : [];
+    if (!els.serviceMeetingsCard || !els.serviceMeetingsList) return;
+    if (list.length === 0) {
+      els.serviceMeetingsCard.classList.add('hidden');
+      return;
+    }
+    els.serviceMeetingsCard.classList.remove('hidden');
+    els.serviceMeetingsList.innerHTML = list.map(m => {
+      const mapHref = m.mapLink
+        ? (m.mapLink.startsWith('http') ? m.mapLink : `https://maps.google.com/?q=${encodeURIComponent(m.mapLink)}`)
+        : `https://maps.google.com/?q=${encodeURIComponent(m.place || '')}`;
+      return `
+        <div class="meeting-row">
+          <div class="meeting-row-info">
+            <div class="meeting-row-title">${escapeHtml(m.day)} • ${escapeHtml(m.time)}</div>
+            <div class="meeting-row-sub">${escapeHtml(m.place)}</div>
+          </div>
+          <a class="btn btn-sm btn-secondary" href="${escapeHtml(mapHref)}" target="_blank" rel="noopener">🗺️ რუკა</a>
+        </div>`;
+    }).join('');
+  }
+
+  function renderAdminMeetings() {
+    if (!els.adminMeetingsList) return;
+    const list = Array.isArray(state.serviceMeetings) ? state.serviceMeetings : [];
+    if (list.length === 0) {
+      els.adminMeetingsList.innerHTML = '<p class="muted-small">შეხვედრები ჯერ არ არის დამატებული.</p>';
+      return;
+    }
+    els.adminMeetingsList.innerHTML = list.map(m => `
+      <div class="admin-row">
+        <div>
+          <div class="admin-row-title">${escapeHtml(m.day)} • ${escapeHtml(m.time)}</div>
+          <div class="admin-row-sub">${escapeHtml(m.place)}</div>
+        </div>
+        <button class="btn btn-sm btn-danger" type="button" data-del-meeting="${escapeHtml(m.id)}">🗑️</button>
+      </div>
+    `).join('');
+
+    els.adminMeetingsList.querySelectorAll('[data-del-meeting]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const next = (state.serviceMeetings || []).filter(x => x.id !== btn.dataset.delMeeting);
+        try {
+          await window.CloudSync.saveSharedCongregation({ serviceMeetings: next });
+          state.serviceMeetings = next;
+          saveState();
+          renderAdminMeetings();
+          renderServiceMeetings();
+          showToast('შეხვედრა წაიშალა');
+        } catch {
+          showToast('წაშლა ვერ მოხერხდა');
+        }
+      });
+    });
+  }
+
+  if (els.adminMeetingForm) {
+    els.adminMeetingForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const item = {
+        id: 'm_' + Date.now(),
+        day: els.adminMeetingDay.value,
+        time: els.adminMeetingTime.value || '10:30',
+        place: els.adminMeetingPlace.value.trim(),
+        mapLink: els.adminMeetingMapLink.value.trim()
+      };
+      if (!item.place) return;
+      const next = [...(state.serviceMeetings || []), item];
+      try {
+        await window.CloudSync.saveSharedCongregation({ serviceMeetings: next });
+        state.serviceMeetings = next;
+        saveState();
+        els.adminMeetingPlace.value = '';
+        els.adminMeetingMapLink.value = '';
+        renderAdminMeetings();
+        renderServiceMeetings();
+        showToast('შეხვედრა გამოქვეყნდა ✓');
+      } catch {
+        showToast('დამატება ვერ მოხერხდა');
+      }
+    });
+  }
+
+  async function loadAdminReports() {
+    const key = monthKey();
+    els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
+    latestAdminReports = await window.CloudSync.fetchMonthReports(key);
+    const activeUsers = (cachedAdminUsers.length > 0 ? cachedAdminUsers : await window.CloudSync.fetchAllUsers())
+      .filter(u => !u.blocked);
+    const submittedUids = new Set(latestAdminReports.map(r => r.uid));
+    const missingUsers = activeUsers.filter(u => !submittedUids.has(u.uid));
+
+    let sumField = 0;
+    let sumCredit = 0;
+    let sumStudies = 0;
+    for (const r of latestAdminReports) {
+      sumField += Number(r.fieldMinutes) || 0;
+      sumCredit += Number(r.creditMinutes) || 0;
+      sumStudies += Number(r.studies) || 0;
+    }
+
+    els.adminReportsSummary.textContent =
+      `ჩაბარებული: ${latestAdminReports.length}/${activeUsers.length || latestAdminReports.length} • დარჩა: ${missingUsers.length} • საათი: ${Math.floor(sumField / 60)} სთ • შესწავლა: ${sumStudies}`;
+
+    if (latestAdminReports.length === 0) {
+      els.adminReportsList.innerHTML = '<p class="muted-small">ამ თვეში ანგარიში ჯერ არ შემოსულა.</p>';
+    } else {
+      els.adminReportsList.innerHTML = latestAdminReports.map(r => `
+        <div class="admin-row">
+          <div>
+            <div class="admin-row-title">${escapeHtml(r.name || r.email || 'უცნობი')}</div>
+            <div class="admin-row-sub">${ROLE_LABELS[r.role] || 'მაუწყებელი'} • საათი: ${formatMinutes(r.fieldMinutes || 0)}${r.creditMinutes ? ` • კრ: ${formatMinutes(r.creditMinutes)}` : ''} • შესწ: ${r.studies || 0}</div>
+          </div>
+          <span class="state-badge running">✓</span>
+        </div>
+      `).join('');
+    }
+
+    if (els.adminMissingReportsWrap) {
+      if (missingUsers.length === 0) {
+        els.adminMissingReportsWrap.classList.add('hidden');
+      } else {
+        els.adminMissingReportsWrap.classList.remove('hidden');
+        els.adminMissingReportsTitle.textContent = `⏳ ჯერ არ ჩაუბარებიათ (${missingUsers.length})`;
+        els.adminMissingReportsList.innerHTML = missingUsers.map(u => {
+          const uName = (u.profile && u.profile.name) || u.email || u.uid;
+          return `
+            <div class="admin-row">
+              <div>
+                <div class="admin-row-title">${escapeHtml(uName)}</div>
+                <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
+              </div>
+              <button class="btn btn-sm btn-secondary" type="button" data-remind-name="${escapeHtml(uName)}">📋 შეხსენება</button>
+            </div>`;
+        }).join('');
+
+        els.adminMissingReportsList.querySelectorAll('[data-remind-name]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const msg = `გამარჯობა, ${btn.dataset.remindName}! შეგახსენებთ ${MONTHS_KA[currentMonth]} თვის მსახურების ანგარიშის ჩაბარებას 🙏`;
+            try {
+              await navigator.clipboard.writeText(msg);
+              showToast('შეხსენება დაკოპირდა 📋');
+            } catch {
+              showToast(msg);
+            }
+          });
+        });
+      }
+    }
+  }
+
+  els.adminRefreshReportsBtn.addEventListener('click', loadAdminReports);
+
+  els.adminExportCsvBtn.addEventListener('click', () => {
+    if (latestAdminReports.length === 0) {
+      showToast('ანგარიშები არ არის');
+      return;
+    }
+    const header = 'Name,Role,FieldHours,CreditHours,Studies,Participated,Comment\n';
+    const rows = latestAdminReports.map(r => {
+      const fh = ((r.fieldMinutes || 0) / 60).toFixed(2);
+      const ch = ((r.creditMinutes || 0) / 60).toFixed(2);
+      const esc = s => `"${String(s || '').replace(/"/g, '""')}"`;
+      return [esc(r.name), esc(ROLE_LABELS[r.role] || r.role), fh, ch, r.studies || 0, r.participated ? 'Yes' : 'No', esc(r.comment)].join(',');
+    }).join('\n');
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reports-${monthKey()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  let cachedAdminUsers = [];
+  async function loadAdminUsers() {
+    const users = await window.CloudSync.fetchAllUsers();
+    cachedAdminUsers = users;
+
+    // Populate territory assign dropdown
+    const options = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
+    for (const u of users) {
+      if (u.blocked) continue;
+      const uName = (u.profile && u.profile.name) || u.email || u.uid;
+      options.push(`<option value="${escapeHtml(u.uid)}" data-name="${escapeHtml(uName)}">${escapeHtml(uName)}</option>`);
+    }
+    els.adminTerrAssignSelect.innerHTML = options.join('');
+
+    if (users.length === 0) {
+      els.adminUsersList.innerHTML = '<p class="muted-small">მომხმარებლები ჯერ არ არიან.</p>';
+      return;
+    }
+    els.adminUsersList.innerHTML = users.map(u => {
+      const name = (u.profile && u.profile.name) || u.email || u.uid;
+      const isBlocked = Boolean(u.blocked);
+      const superAdmins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
+      const isSuperAdmin = u.email && superAdmins.includes(u.email.toLowerCase());
+      const isUserAdmin = isSuperAdmin || u.role === 'admin';
+      const roleBadge = isUserAdmin ? ' <span class="state-badge running">🛡️ ადმინი</span>' : '';
+      const adminToggleBtn = isSuperAdmin
+        ? ''
+        : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-admin-uid="${u.uid}" data-is-admin="${isUserAdmin}">
+             ${isUserAdmin ? '👤 ჩამორთმევა' : '🛡️ ადმინი'}
+           </button>`;
+      return `
+        <div class="admin-row">
+          <div>
+            <div class="admin-row-title">${escapeHtml(name)}${roleBadge}</div>
+            <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+            ${adminToggleBtn}
+            <button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" type="button" data-block-uid="${u.uid}" data-blocked="${isBlocked}">
+              ${isBlocked ? 'განბლოკვა' : 'დაბლოკვა'}
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    els.adminUsersList.querySelectorAll('[data-admin-uid]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.dataset.adminUid;
+        const makeAdmin = btn.dataset.isAdmin !== 'true';
+        try {
+          await window.CloudSync.setUserAdminRole(uid, makeAdmin);
+          await loadAdminUsers();
+          showToast(makeAdmin ? 'მიენიჭა ადმინის უფლება 🛡️' : 'ადმინის უფლება მოიხსნა');
+        } catch {
+          showToast('როლის შეცვლა ვერ მოხერხდა');
+        }
+      });
+    });
+
+    els.adminUsersList.querySelectorAll('[data-block-uid]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.dataset.blockUid;
+        const nextBlocked = btn.dataset.blocked !== 'true';
+        await window.CloudSync.setUserBlocked(uid, nextBlocked);
+        await loadAdminUsers();
+        showToast(nextBlocked ? 'მომხმარებელი დაიბლოკა' : 'წვდომა აღდგა');
+      });
+    });
+  }
+
+  els.adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);
+
+  // Assigned & Available Territories (Publisher View)
+  let assignedTerritories = [];
+  let availableTerritories = [];
+  let terrViewMode = 'mine'; // 'available' | 'mine'
+  const expandedAssignedIds = new Set();
+
+  function setTerrViewMode(mode) {
+    terrViewMode = mode;
+    els.showAvailableTerrBtn.classList.toggle('active', mode === 'available');
+    els.showMyTerrBtn.classList.toggle('active', mode === 'mine');
+    els.availableMapsContainer.classList.toggle('hidden', mode !== 'available');
+    els.myTerritoriesContainer.classList.toggle('hidden', mode !== 'mine');
+  }
+
+  els.showAvailableTerrBtn.addEventListener('click', () => setTerrViewMode('available'));
+  els.showMyTerrBtn.addEventListener('click', () => setTerrViewMode('mine'));
+
+  async function loadAssignedTerritories() {
+    if (!window.CloudSync || !window.CloudSync.getUser()) {
+      assignedTerritories = [];
+      availableTerritories = [];
+      renderAssignedMaps();
+      renderAvailableMaps();
+      return;
+    }
+    try {
+      const [assigned, available] = await Promise.all([
+        window.CloudSync.fetchAssignedTerritories(),
+        window.CloudSync.fetchAvailableTerritories()
+      ]);
+      assignedTerritories = assigned;
+      availableTerritories = available;
+      if (assigned.length === 1) expandedAssignedIds.add(assigned[0].id);
+    } catch {
+      assignedTerritories = [];
+      availableTerritories = [];
+    }
+    renderAssignedMaps();
+    renderAvailableMaps();
+  }
+
+  function renderAvailableMaps() {
+    els.availCountBadge.textContent = String((availableTerritories || []).length);
+    if (!availableTerritories || availableTerritories.length === 0) {
+      els.availableMapsList.innerHTML = `
+        <div class="empty-state">
+          <p>ამჟამად თავისუფალი უბნები არ არის.</p>
+          <p class="muted-small" style="margin-top:6px;">როცა ადმინი გამოაჩენს გასაცემ უბანს, აქ გამოჩნდება.</p>
+        </div>`;
+      return;
+    }
+    els.availableMapsList.innerHTML = availableTerritories.map(t => {
+      const imgs = getTerritoryImages(t);
+      const imgsHtml = renderTerritoryGalleryHtml(imgs, 'data-avail-view', t.id);
+      const houseCount = (t.houses || []).length;
+      const locUrl = t.link
+        ? (t.link.startsWith('http') ? t.link : `https://maps.google.com/?q=${encodeURIComponent(t.link)}`)
+        : '';
+      const locBtn = locUrl
+        ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(locUrl)}" target="_blank" rel="noopener">📍 ლოკაცია</a>`
+        : '';
+      return `
+        <div class="map-card terr-available">
+          ${imgsHtml}
+          <div class="map-card-body">
+            <div class="map-card-top">
+              <div class="map-card-title">${escapeHtml(formatTerritoryTitle(t))}</div>
+              <span class="state-badge running">თავისუფალი (${houseCount} ნომერი)</span>
+            </div>
+            ${getTerritoryComment(t) ? `<div class="map-card-note">💬 ${escapeHtml(getTerritoryComment(t))}</div>` : ''}
+            <div class="map-card-actions">
+              ${locBtn}
+              <button class="btn btn-sm btn-primary" type="button" data-claim-id="${t.id}">✋ უბნის აღება</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    els.availableMapsList.querySelectorAll('[data-avail-view]').forEach(img => {
+      img.addEventListener('click', () => {
+        const t = availableTerritories.find(x => x.id === img.dataset.availView);
+        if (!t) return;
+        const imgs = getTerritoryImages(t);
+        const idx = parseInt(img.dataset.idx || '0', 10) || 0;
+        openImageViewer(formatTerritoryTitle(t), imgs, idx);
+      });
+    });
+
+    els.availableMapsList.querySelectorAll('[data-claim-id]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const claimedId = btn.dataset.claimId;
+        try {
+          await window.CloudSync.claimAvailableTerritory(claimedId, state.profile.name);
+          expandedAssignedIds.add(claimedId);
+          await loadAssignedTerritories();
+          showToast('უბანი აიღეთ! შეგიძლიათ აიღოთ შემდეგიც ან გახსნათ „ჩემი უბნები“ ✓');
+        } catch {
+          showToast('უბნის აღება ვერ მოხერხდა');
+        }
+      });
+    });
+  }
+
+  function renderAssignedMaps() {
+    els.myTerrCountBadge.textContent = String((assignedTerritories || []).length);
+    if (!assignedTerritories || assignedTerritories.length === 0) {
+      els.assignedMapsContainer.classList.add('hidden');
+      els.assignedMapsList.innerHTML = '';
+      return;
+    }
+    els.assignedMapsContainer.classList.remove('hidden');
+    els.assignedMapsList.innerHTML = assignedTerritories.map(t => {
+      const isOpen = expandedAssignedIds.has(t.id);
+      const imgs = getTerritoryImages(t);
+      const imgsHtml = renderTerritoryGalleryHtml(imgs, 'data-assigned-view', t.id);
+      const isCompleted = t.status === 'completed';
+      const prog = getTerritoryProgress(t);
+      const due = getTerritoryDueLabel(t);
+      const terrComment = getTerritoryComment(t);
+      const badge = isCompleted
+        ? '<span class="state-badge running">დასრულებულია ✓</span>'
+        : `<span class="state-badge">${prog.worked}/${prog.total} (${prog.pct}%)</span>`;
+      const dueHtml = due
+        ? `<div class="map-card-note" style="font-weight:700; color:${due.daysLeft <= 7 ? 'var(--danger)' : 'var(--primary)'};">${due.text}</div>`
+        : '';
+      const progressBarHtml = prog.total > 0 ? `
+        <div class="terr-progress-wrap">
+          <div class="terr-progress-meta">
+            <span>დამუშავება</span>
+            <span>${prog.worked} / ${prog.total} სახლი (${prog.pct}%)</span>
+          </div>
+          <div class="terr-progress-bar"><div class="terr-progress-fill" style="width:${prog.pct}%"></div></div>
+        </div>` : '';
+      const linkBtn = t.link
+        ? `<a class="btn btn-sm btn-secondary" href="${escapeHtml(t.link.startsWith('http') ? t.link : 'https://maps.google.com/?q=' + encodeURIComponent(t.link))}" target="_blank" rel="noopener">📍 რუკაზე ნახვა</a>`
+        : '';
+      const doneBtn = !isCompleted
+        ? `<button class="btn btn-sm btn-success" type="button" data-assigned-complete="${t.id}">✓ დავასრულე (ჩაბარება)</button>`
+        : '';
+
+      const statusCls = isCompleted ? 'terr-completed' : 'terr-assigned';
+      return `
+        <div class="map-card ${statusCls}">
+          <div class="terr-accordion-head" data-toggle-terr="${t.id}">
+            <div style="min-width:0;">
+              <div class="map-card-title">${escapeHtml(formatTerritoryTitle(t))}</div>
+              ${terrComment ? `<div class="muted-small" style="margin-top:2px; color:var(--primary); font-weight:600;">💬 ${escapeHtml(terrComment)}</div>` : ''}
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              ${badge}
+              <span>${isOpen ? '▴' : '▾'}</span>
+            </div>
+          </div>
+          <div class="terr-accordion-body ${isOpen ? '' : 'hidden'}">
+            ${imgsHtml}
+            <div class="map-card-body">
+              ${t.note ? `<div class="map-card-note">${escapeHtml(t.note)}</div>` : ''}
+              ${dueHtml}
+              ${progressBarHtml}
+              <div class="map-card-actions">
+                ${linkBtn}
+                <button class="btn btn-sm btn-secondary" type="button" data-terr-comment="${t.id}">💬 კომენტარი</button>
+                ${doneBtn}
+              </div>
+              ${renderHousesSection(t)}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    els.assignedMapsList.querySelectorAll('[data-toggle-terr]').forEach(head => {
+      head.addEventListener('click', () => {
+        const id = head.dataset.toggleTerr;
+        if (expandedAssignedIds.has(id)) expandedAssignedIds.delete(id);
+        else expandedAssignedIds.add(id);
+        renderAssignedMaps();
+      });
+    });
+
+    els.assignedMapsList.querySelectorAll('[data-add-houses-id]').forEach(el => {
+      el.addEventListener('click', () => openAddHousesModal(el.dataset.addHousesId));
+    });
+
+    els.assignedMapsList.querySelectorAll('[data-house-id]').forEach(el => {
+      el.addEventListener('click', () => openHouseActionModal(el.dataset.mapId, el.dataset.houseId));
+    });
+
+    els.assignedMapsList.querySelectorAll('[data-assigned-view]').forEach(img => {
+      img.addEventListener('click', () => {
+        const t = assignedTerritories.find(x => x.id === img.dataset.assignedView);
+        if (!t) return;
+        const imgs = getTerritoryImages(t);
+        const idx = parseInt(img.dataset.idx || '0', 10) || 0;
+        openImageViewer(formatTerritoryTitle(t), imgs, idx);
+      });
+    });
+
+    els.assignedMapsList.querySelectorAll('[data-terr-comment]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const t = assignedTerritories.find(x => x.id === btn.dataset.terrComment);
+        if (!t) return;
+        const current = getTerritoryComment(t);
+        const next = prompt('უბნის ზოგადი კომენტარი:', current);
+        if (next === null) return;
+        const cleaned = next.trim();
+        const houses = (t.houses || []).filter(h => !h.isTerrComment);
+        if (cleaned) {
+          houses.unshift({ id: '__terr_comment__', isTerrComment: true, num: '', status: '', name: '', note: cleaned, geo: '' });
+        }
+        try {
+          await window.CloudSync.updateAssignedTerritoryHouses(t.id, houses);
+          t.houses = houses;
+          renderAssignedMaps();
+          showToast(cleaned ? 'კომენტარი შენახულია 💬' : 'კომენტარი წაიშალა');
+        } catch {
+          showToast('შენახვა ვერ მოხერხდა');
+        }
+      });
+    });
+
+    els.assignedMapsList.querySelectorAll('[data-assigned-complete]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          await window.CloudSync.markAssignedTerritoryCompleted(btn.dataset.assignedComplete);
+          await loadAssignedTerritories();
+          showToast('უბანი მონიშნულია დასრულებულად ✓');
+        } catch {
+          showToast('განახლება ვერ მოხერხდა');
+        }
+      });
+    });
+  }
+
+  // Admin Territories (Create, Assign, Return)
+  let adminPendingImages = [];
+
+  function renderAdminTerrImagesUI() {
+    if (els.adminTerrImagesStatus) {
+      els.adminTerrImagesStatus.textContent = adminPendingImages.length > 0
+        ? `ჩაჯდა ${adminPendingImages.length} სურათი ✓`
+        : '';
+    }
+    if (!els.adminTerrImagesPreview) return;
+    if (adminPendingImages.length === 0) {
+      els.adminTerrImagesPreview.classList.add('hidden');
+      els.adminTerrImagesPreview.innerHTML = '';
+      return;
+    }
+    els.adminTerrImagesPreview.classList.remove('hidden');
+    els.adminTerrImagesPreview.innerHTML = adminPendingImages.map((src, i) => `
+      <div class="admin-img-thumb-wrap">
+        <img src="${src}" alt="სურათი ${i + 1}">
+        <button class="admin-img-remove" type="button" data-remove-terr-img="${i}">✕</button>
+      </div>
+    `).join('');
+
+    els.adminTerrImagesPreview.querySelectorAll('[data-remove-terr-img]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.dataset.removeTerrImg, 10);
+        adminPendingImages.splice(idx, 1);
+        renderAdminTerrImagesUI();
+      });
+    });
+  }
+
+  if (els.adminTerrImagesInput) {
+    els.adminTerrImagesInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      try {
+        for (const file of files) {
+          if (adminPendingImages.length >= 6) {
+            showToast('მაქსიმუმ 6 სურათი შეიძლება');
+            break;
+          }
+          const compressed = await compressMapImage(file);
+          adminPendingImages.push(compressed);
+        }
+        renderAdminTerrImagesUI();
+        showToast(`სურათები ჩაჯდა (${adminPendingImages.length}) ✓`);
+      } catch {
+        showToast('ფოტოს ჩატვირთვა ვერ მოხერხდა');
+      }
+      e.target.value = '';
+    });
+  }
+
+  function resetAdminTerritoryForm() {
+    els.adminTerrEditId.value = '';
+    els.adminTerrNumberInput.value = '';
+    if (els.adminTerrAreaInput) els.adminTerrAreaInput.value = '';
+    els.adminTerrTitleInput.value = '';
+    if (els.adminTerrHousesFrom) els.adminTerrHousesFrom.value = '';
+    if (els.adminTerrHousesTo) els.adminTerrHousesTo.value = '';
+    if (els.adminTerrHousesFilter) els.adminTerrHousesFilter.value = 'all';
+    els.adminTerrLinkInput.value = '';
+    els.adminTerrAssignSelect.value = '';
+    els.adminTerrVisibleCheckbox.checked = true;
+    adminPendingImages = [];
+    renderAdminTerrImagesUI();
+    els.adminTerrCancelEditBtn.classList.add('hidden');
+    els.adminTerrSubmitBtn.textContent = '📤 უბნის შექმნა, შენახვა, გაგზავნა';
+    if (els.adminTerrFormHeading) els.adminTerrFormHeading.textContent = '➕ უბნის შექმნა, შენახვა, გაგზავნა';
+    if (els.adminTerritoryForm) els.adminTerritoryForm.classList.remove('editing');
+  }
+
+  els.adminTerrCancelEditBtn.addEventListener('click', resetAdminTerritoryForm);
+
+  els.adminTerrGpsBtn.addEventListener('click', () => {
+    if (!navigator.geolocation) {
+      showToast('GPS არ არის მხარდაჭერილი');
+      return;
+    }
+    showToast('მდებარეობის განსაზღვრა...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        els.adminTerrLinkInput.value = `https://maps.google.com/?q=${pos.coords.latitude},${pos.coords.longitude}`;
+        showToast('ლოკაცია ჩაიწერა 📍');
+      },
+      () => showToast('GPS ვერ ჩაირთო — ჩასვით ბმული ხელით'),
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
+  });
+
+  els.adminTerritoryForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = els.adminTerrEditId.value;
+    const number = els.adminTerrNumberInput.value.trim();
+    const title = els.adminTerrTitleInput.value.trim();
+    if (!title) return;
+    const sel = els.adminTerrAssignSelect;
+    const uid = sel.value;
+    const uName = uid ? (sel.options[sel.selectedIndex].dataset.name || '') : '';
+
+    const fromVal = els.adminTerrHousesFrom ? parseInt(els.adminTerrHousesFrom.value, 10) : NaN;
+    const toVal = els.adminTerrHousesTo ? parseInt(els.adminTerrHousesTo.value, 10) : NaN;
+    const filter = els.adminTerrHousesFilter ? els.adminTerrHousesFilter.value : 'all';
+    const generatedHouses = buildHouseRange(fromVal, toVal, filter);
+
+    try {
+      const payload = {
+        number,
+        title,
+        frontImage: adminPendingImages.length <= 1 ? (adminPendingImages[0] || '') : JSON.stringify(adminPendingImages),
+        backImage: '',
+        link: els.adminTerrLinkInput.value.trim(),
+        note: els.adminTerrAreaInput ? els.adminTerrAreaInput.value.trim() : '',
+        assignedToUid: uid,
+        assignedToName: uName,
+        visibleToPublishers: els.adminTerrVisibleCheckbox.checked,
+        status: uid ? 'assigned' : 'available'
+      };
+      if (generatedHouses.length > 0) {
+        const existing = editId ? (adminTerritoriesCache.find(x => x.id === editId)?.houses || []) : [];
+        payload.houses = [...existing, ...generatedHouses];
+      }
+      if (uid && typeof firebase !== 'undefined' && firebase.firestore) {
+        const prev = editId ? adminTerritoriesCache.find(x => x.id === editId) : null;
+        if (!prev || prev.assignedToUid !== uid) {
+          payload.assignedAt = firebase.firestore.FieldValue.serverTimestamp();
+        }
+      }
+      await window.CloudSync.saveTerritory(payload, editId || null);
+      resetAdminTerritoryForm();
+      await loadAdminTerritories();
+      await loadAssignedTerritories();
+      showToast(editId ? 'უბანი განახლდა ✓' : (uid ? `უბანი გაიგზავნა (${uName}) 📤` : 'უბანი შენახულია 🗺️'));
+    } catch {
+      showToast('შენახვა ვერ მოხერხდა');
+    }
+  });
+
+  function getTerritoryImages(t) {
+    if (!t) return [];
+    if (Array.isArray(t.images) && t.images.length > 0) return t.images.filter(Boolean);
+    const out = [];
+    if (t.frontImage) {
+      if (typeof t.frontImage === 'string' && t.frontImage.trim().startsWith('[')) {
+        try {
+          const arr = JSON.parse(t.frontImage);
+          if (Array.isArray(arr)) out.push(...arr.filter(Boolean));
+        } catch {
+          out.push(t.frontImage);
+        }
+      } else {
+        out.push(t.frontImage);
+      }
+    }
+    if (t.backImage && !out.includes(t.backImage)) out.push(t.backImage);
+    return out;
+  }
+
+  function renderTerritoryGalleryHtml(imgs, attrName, terrId) {
+    if (!imgs || imgs.length === 0) return '';
+    const twoUpCls = imgs.length === 2 ? 'two-up' : '';
+    const slides = imgs.map((src, i) => `
+      <div class="map-gallery-slide ${twoUpCls}">
+        <span class="map-thumb-label">${i + 1}/${imgs.length}</span>
+        <img class="map-thumb" src="${src}" ${attrName}="${terrId}" data-idx="${i}">
+      </div>`).join('');
+    return `<div class="map-gallery-scroll">${slides}</div>`;
+  }
+
+  function getTerritoryDueLabel(t) {
+    if (!t) return null;
+    if (t.status === 'assigned') {
+      const raw = t.assignedAt || t.updatedAt;
+      if (!raw) return null;
+      const start = typeof raw.toDate === 'function' ? raw.toDate() : new Date(raw);
+      if (isNaN(start.getTime())) return null;
+      const due = new Date(start.getTime());
+      due.setMonth(due.getMonth() + 4);
+      const daysLeft = Math.ceil((due.getTime() - Date.now()) / 86400000);
+      if (daysLeft < 0) return { daysLeft, text: `⚠️ ვადა გადაცილებულია (${Math.abs(daysLeft)} დღე)` };
+      if (daysLeft === 0) return { daysLeft, text: '⏳ დღესაა ჩაბარების ბოლო დღე' };
+      return { daysLeft, text: `⏳ ჩაბარებამდე დარჩა ${daysLeft} დღე` };
+    }
+    if (t.status === 'completed') {
+      const raw = t.updatedAt;
+      if (!raw) return null;
+      const doneAt = typeof raw.toDate === 'function' ? raw.toDate() : new Date(raw);
+      if (isNaN(doneAt.getTime())) return null;
+      const release = new Date(doneAt.getTime());
+      release.setMonth(release.getMonth() + 6);
+      const daysLeft = Math.ceil((release.getTime() - Date.now()) / 86400000);
+      return { daysLeft, text: `⏳ ასაღებში გადავა ${Math.max(0, daysLeft)} დღეში` };
+    }
+    return null;
+  }
+
+  function getTerritoryComment(t) {
+    const rec = Array.isArray(t && t.houses) ? t.houses.find(h => h.isTerrComment) : null;
+    return rec && rec.note ? rec.note : '';
+  }
+
+  function getTerritoryProgress(t) {
+    const houses = Array.isArray(t && t.houses) ? t.houses.filter(h => !h.isTerrComment) : [];
+    const total = houses.length;
+    const worked = houses.filter(h => Boolean(h.status)).length;
+    const pct = total > 0 ? Math.round((worked / total) * 100) : 0;
+    return { total, worked, pct };
+  }
+
+  function formatTerritoryTitle(t) {
+    return t.number ? `№ ${t.number} — ${t.title}` : t.title;
+  }
+
+  let adminTerritoriesCache = [];
+  let adminTerrFilter = 'available'; // 'available' | 'assigned' | 'completed'
+
+  document.querySelectorAll('[data-admin-terr-filter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      adminTerrFilter = btn.dataset.adminTerrFilter;
+      document.querySelectorAll('[data-admin-terr-filter]').forEach(b => b.classList.toggle('active', b === btn));
+      renderAdminTerritoriesList();
+    });
+  });
+
+  async function loadAdminTerritories() {
+    const list = await window.CloudSync.fetchAllTerritories();
+    let autoMoved = 0;
+    for (const t of list) {
+      if (t.status === 'completed') {
+        const due = getTerritoryDueLabel(t);
+        if (due && due.daysLeft <= 0) {
+          const payload = {
+            assignedToUid: '',
+            assignedToName: '',
+            status: 'available',
+            visibleToPublishers: true
+          };
+          if (typeof firebase !== 'undefined' && firebase.firestore) {
+            payload.assignedAt = firebase.firestore.FieldValue.delete();
+          }
+          try {
+            await window.CloudSync.saveTerritory(payload, t.id);
+            t.status = 'available';
+            t.assignedToUid = '';
+            t.assignedToName = '';
+            t.visibleToPublishers = true;
+            autoMoved++;
+          } catch {}
+        }
+      }
+    }
+    adminTerritoriesCache = list;
+    renderAdminTerritoriesList();
+    if (autoMoved > 0) {
+      showToast(`${autoMoved} უბანი (6 თვის შემდეგ) ავტომატურად გადავიდა ასაღებში 🟢`);
+    }
+  }
+
+  function renderAdminTerritoriesList() {
+    const all = adminTerritoriesCache || [];
+    const availCnt = all.filter(t => t.status !== 'assigned' && t.status !== 'completed').length;
+    const assignCnt = all.filter(t => t.status === 'assigned').length;
+    const doneCnt = all.filter(t => t.status === 'completed').length;
+
+    if (els.adminTerrAvailCnt) els.adminTerrAvailCnt.textContent = String(availCnt);
+    if (els.adminTerrAssignCnt) els.adminTerrAssignCnt.textContent = String(assignCnt);
+    if (els.adminTerrDoneCnt) els.adminTerrDoneCnt.textContent = String(doneCnt);
+
+    const list = all.filter(t => {
+      if (adminTerrFilter === 'assigned') return t.status === 'assigned';
+      if (adminTerrFilter === 'completed') return t.status === 'completed';
+      return t.status !== 'assigned' && t.status !== 'completed';
+    });
+
+    if (list.length === 0) {
+      const emptyLabels = {
+        available: 'ასაღები უბნები ჯერ არ არის.',
+        assigned: 'გაცემული უბნები ჯერ არ არის.',
+        completed: 'დასრულებული უბნები ჯერ არ არის.'
+      };
+      els.adminTerritoriesList.innerHTML = `<p class="muted-small">${emptyLabels[adminTerrFilter]}</p>`;
+      return;
+    }
+
+    els.adminTerritoriesList.innerHTML = list.map(t => {
+      let statusTxt = '🟢 თავისუფალი';
+      if (t.status === 'assigned') statusTxt = `🔵 გაცემულია: ${escapeHtml(t.assignedToName || '')}`;
+      if (t.status === 'completed') statusTxt = `✅ დასრულებულია: ${escapeHtml(t.assignedToName || '')}`;
+      const due = getTerritoryDueLabel(t);
+      const dueSub = due ? ` • <span style="font-weight:700; color:${due.daysLeft <= 7 ? 'var(--danger)' : 'var(--primary)'};">${due.text}</span>` : '';
+
+      const isVisible = t.visibleToPublishers !== false;
+      const imgCnt = getTerritoryImages(t).length;
+      const visBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-vis="${t.id}" data-vis="${isVisible}">${isVisible ? '👁️ ჩანს' : '🙈 დამალულია'}</button>`;
+      const housesBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-houses="${t.id}">🏠 ${(t.houses || []).length}</button>`;
+      const editBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-edit="${t.id}">✏️ შეცვლა${imgCnt ? ` (${imgCnt} 🖼️)` : ''}</button>`;
+
+      let actionBtn = `<button class="btn btn-sm btn-primary" type="button" data-terr-assign="${t.id}">📤 გაცემა</button>`;
+      if (t.status === 'assigned') {
+        actionBtn = `<button class="btn btn-sm btn-success" type="button" data-terr-complete="${t.id}">✅ ჩაბარება (დასრულება)</button>`;
+      } else if (t.status === 'completed') {
+        actionBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-return="${t.id}">🟢 ასაღებში გადატანა</button>`;
+      }
+
+      const prog = getTerritoryProgress(t);
+      const progHtml = prog.total > 0 ? `
+        <div class="terr-progress-wrap" style="margin-top:4px;">
+          <div class="terr-progress-meta">
+            <span>${prog.worked}/${prog.total} სახლი</span>
+            <span>${prog.pct}%</span>
+          </div>
+          <div class="terr-progress-bar"><div class="terr-progress-fill" style="width:${prog.pct}%"></div></div>
+        </div>` : '';
+
+      const rowStatusCls = t.status === 'assigned'
+        ? 'terr-assigned'
+        : (t.status === 'completed' ? 'terr-completed' : 'terr-available');
+
+      const terrComment = getTerritoryComment(t);
+      const commentSub = terrComment ? `<div class="admin-row-sub" style="color:var(--primary);">💬 ${escapeHtml(terrComment)}</div>` : '';
+
+      return `
+        <div class="admin-row ${rowStatusCls}">
+          <div style="width:100%; min-width:0; cursor:pointer;" data-terr-edit="${t.id}">
+            <div class="admin-row-title">${escapeHtml(formatTerritoryTitle(t))}</div>
+            <div class="admin-row-sub">${t.note ? `🏘️ ${escapeHtml(t.note)} • ` : ''}${statusTxt}${dueSub}</div>
+            ${commentSub}
+            ${progHtml}
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-start;">
+            ${housesBtn}
+            ${editBtn}
+            ${visBtn}
+            ${actionBtn}
+            <button class="btn btn-sm btn-danger" type="button" data-terr-del="${t.id}">🗑️</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-edit]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = adminTerritoriesCache.find(x => x.id === btn.dataset.terrEdit);
+        if (!t) return;
+        els.adminTerrEditId.value = t.id;
+        els.adminTerrNumberInput.value = t.number || '';
+        if (els.adminTerrAreaInput) els.adminTerrAreaInput.value = t.note || '';
+        els.adminTerrTitleInput.value = t.title || '';
+        els.adminTerrLinkInput.value = t.link || '';
+        els.adminTerrAssignSelect.value = t.assignedToUid || '';
+        els.adminTerrVisibleCheckbox.checked = t.visibleToPublishers !== false;
+        adminPendingImages = getTerritoryImages(t);
+        renderAdminTerrImagesUI();
+        els.adminTerrCancelEditBtn.classList.remove('hidden');
+        els.adminTerrSubmitBtn.textContent = '💾 ცვლილებების შენახვა';
+        if (els.adminTerrFormHeading) els.adminTerrFormHeading.textContent = '✏️ უბნის რედაქტირება';
+        if (els.adminTerritoryForm) els.adminTerritoryForm.classList.add('editing');
+        els.adminTerritoryForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-houses]').forEach(btn => {
+      btn.addEventListener('click', () => openAddHousesModal(btn.dataset.terrHouses));
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-vis]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nextVis = btn.dataset.vis !== 'true';
+        await window.CloudSync.saveTerritory({ visibleToPublishers: nextVis }, btn.dataset.terrVis);
+        await loadAdminTerritories();
+        await loadAssignedTerritories();
+        showToast(nextVis ? 'უბანი გამოჩნდა მაუწყებლებისთვის 👁️' : 'უბანი დაიმალა 🙈');
+      });
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-complete]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const completePayload = {
+          assignedToUid: '',
+          status: 'completed'
+        };
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+          completePayload.assignedAt = firebase.firestore.FieldValue.delete();
+        }
+        await window.CloudSync.saveTerritory(completePayload, btn.dataset.terrComplete);
+        await loadAdminTerritories();
+        await loadAssignedTerritories();
+        showToast('უბანი გადავიდა დასრულებულში 🔵');
+      });
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-return]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const returnPayload = {
+          assignedToUid: '',
+          assignedToName: '',
+          status: 'available'
+        };
+        if (typeof firebase !== 'undefined' && firebase.firestore) {
+          returnPayload.assignedAt = firebase.firestore.FieldValue.delete();
+        }
+        await window.CloudSync.saveTerritory(returnPayload, btn.dataset.terrReturn);
+        await loadAdminTerritories();
+        await loadAssignedTerritories();
+        showToast('უბანი დაბრუნდა ასაღებში 🟢');
+      });
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-assign]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = adminTerritoriesCache.find(x => x.id === btn.dataset.terrAssign);
+        if (t) openAssignTerritoryModal(t);
+      });
+    });
+
+    els.adminTerritoriesList.querySelectorAll('[data-terr-del]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        await window.CloudSync.deleteTerritory(btn.dataset.terrDel);
+        await loadAdminTerritories();
+        await loadAssignedTerritories();
+        showToast('უბანი წაიშალა');
+      });
+    });
+  }
+
+  async function assignTerritoryTo(terrId, uid, uName) {
+    const assignPayload = {
+      assignedToUid: uid || '',
+      assignedToName: uName || 'მაუწყებელი',
+      status: 'assigned'
+    };
+    if (typeof firebase !== 'undefined' && firebase.firestore) {
+      assignPayload.assignedAt = firebase.firestore.FieldValue.serverTimestamp();
+    }
+    await window.CloudSync.saveTerritory(assignPayload, terrId);
+    if (els.assignTerritoryModal) els.assignTerritoryModal.classList.add('hidden');
+    await loadAdminTerritories();
+    await loadAssignedTerritories();
+    showToast(`უბანი გაიგზავნა: ${assignPayload.assignedToName} 📤`);
+  }
+
+  function openAssignTerritoryModal(t) {
+    if (!els.assignTerritoryModal || !t) return;
+    els.assignTerrIdInput.value = t.id;
+    els.assignTerrManualNameInput.value = '';
+    els.assignTerrModalTitle.textContent = `📤 გაცემა: ${formatTerritoryTitle(t)}`;
+
+    const activeUsers = (cachedAdminUsers || []).filter(u => !u.blocked);
+    if (activeUsers.length === 0) {
+      els.assignPublishersList.innerHTML = '<p class="muted-small">რეგისტრირებული მაუწყებლები ჯერ არ ჩანს.</p>';
+    } else {
+      els.assignPublishersList.innerHTML = activeUsers.map(u => {
+        const uName = (u.profile && u.profile.name) || u.email || u.uid;
+        return `
+          <div class="admin-row" style="cursor:pointer;" data-pick-pub-uid="${escapeHtml(u.uid)}" data-pick-pub-name="${escapeHtml(uName)}">
+            <div>
+              <div class="admin-row-title">${escapeHtml(uName)}</div>
+              <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
+            </div>
+            <span class="btn btn-sm btn-primary">📤 გაცემა</span>
+          </div>`;
+      }).join('');
+
+      els.assignPublishersList.querySelectorAll('[data-pick-pub-uid]').forEach(row => {
+        row.addEventListener('click', async () => {
+          try {
+            await assignTerritoryTo(t.id, row.dataset.pickPubUid, row.dataset.pickPubName);
+          } catch {
+            showToast('გაცემა ვერ მოხერხდა');
+          }
+        });
+      });
+    }
+    els.assignTerritoryModal.classList.remove('hidden');
+  }
+
+  if (els.closeAssignTerrModalBtn) {
+    els.closeAssignTerrModalBtn.addEventListener('click', () => els.assignTerritoryModal.classList.add('hidden'));
+  }
+  if (els.assignTerritoryModal) {
+    els.assignTerritoryModal.addEventListener('click', (e) => {
+      if (e.target === els.assignTerritoryModal) els.assignTerritoryModal.classList.add('hidden');
+    });
+  }
+  if (els.assignTerritoryForm) {
+    els.assignTerritoryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const terrId = els.assignTerrIdInput.value;
+      const manualName = els.assignTerrManualNameInput.value.trim();
+      if (!terrId || !manualName) {
+        showToast('ჩაწერეთ მაუწყებლის სახელი');
+        return;
+      }
+      try {
+        await assignTerritoryTo(terrId, '', manualName);
+      } catch {
+        showToast('გაცემა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  els.adminRefreshTerrBtn.addEventListener('click', loadAdminTerritories);
+
+  // Init
+  render();
+  startTimerLoop();
+})();

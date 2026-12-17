@@ -1,0 +1,315 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (must match request.auth.uid)
+    // Fields:
+    //   - profile: map (optional, max 20 keys; name <= 120 chars, role != 'admin')
+    //   - months: map (optional, max 120 month entries)
+    //   - maps: list (optional, max 200 items)
+    //   - notes: list (optional, max 500 items)
+    //   - returnVisits: list (optional, max 500 items)
+    //   - schedule: map (optional, max 20 keys)
+    //   - program: map (optional, max 20 keys)
+    //   - blocked: bool (optional; cannot be set to true on create or modified by non-admin)
+    //   - email: string (optional, valid email <= 254 chars)
+    //   - role: string (optional, <= 40 chars; cannot be set to 'admin' by non-admin)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //
+    // Collection: congregation
+    // Document ID: {docId} (e.g., 'shared')
+    // Access:
+    //   - Read: any authenticated, non-blocked user (or admin)
+    //   - Write: admin only
+    //
+    // Collection: reports
+    // Document ID: {reportId} (format: '{YYYY-MM}_{uid}')
+    // Fields:
+    //   - uid: string (required, immutable, matches request.auth.uid)
+    //   - monthKey: string (required, immutable, YYYY-MM)
+    //   - name: string (required, <= 120 chars)
+    //   - role: string (required, 1..40 chars, != 'admin')
+    //   - fieldMinutes: int (required, 0..44640)
+    //   - creditMinutes: int (required, 0..44640)
+    //   - studies: int (required, 0..1000)
+    //   - participated: bool (required)
+    //   - comment: string (required, <= 1000 chars)
+    //   - submittedAt: timestamp | string (<= 40 chars) | int (> 0) (required)
+    //
+    // Collection: territories
+    // Document ID: {territoryId}
+    // Fields:
+    //   - number: string (optional, <= 20 chars)
+    //   - title: string (required, 1..120 chars)
+    //   - frontImage: string (optional, <= 900000 chars)
+    //   - backImage: string (optional, <= 900000 chars)
+    //   - link: string (optional, <= 500 chars)
+    //   - note: string (optional, <= 1000 chars)
+    //   - assignedToUid: string (optional, <= 128 chars)
+    //   - assignedToName: string (optional, <= 120 chars)
+    //   - visibleToPublishers: bool (optional)
+    //   - status: string (required, in ['available', 'assigned', 'completed'])
+    //   - houses: list (optional, max 500 items)
+    //   - assignedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return 'email' in request.auth.token &&
+        request.auth.token.email == 'gocha.iaseshvili@gmail.com' &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isRoleAdmin() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(userPath) &&
+        get(userPath).data.get('blocked', false) != true &&
+        get(userPath).data.get('role', '') == 'admin';
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (isSuperAdmin() || isRoleAdmin());
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isNotBlocked() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() && (
+        !exists(userPath) ||
+        get(userPath).data.get('blocked', false) != true
+      );
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidTimestampOrTime(val) {
+      return val is timestamp ||
+        (val is string && val.size() > 0 && val.size() <= 40) ||
+        (val is int && val > 0);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProfileMap(profile) {
+      return profile is map &&
+        profile.size() <= 20 &&
+        (!('name' in profile) || (profile.name is string && profile.name.size() <= 120)) &&
+        (!('role' in profile) || (profile.role is string && profile.role.size() <= 40 && profile.role != 'admin')) &&
+        (!('elderName' in profile) || (profile.elderName is string && profile.elderName.size() <= 120)) &&
+        (!('customGoal' in profile) || (profile.customGoal is number && profile.customGoal >= 0 && profile.customGoal <= 1000)) &&
+        (!('countHoursForPublisher' in profile) || profile.countHoursForPublisher is bool) &&
+        (!('darkMode' in profile) || profile.darkMode is bool);
+    }
+
+    function isValidUserDoc(data) {
+      return hasOnlyAllowedFields([
+          'profile', 'months', 'maps', 'notes', 'returnVisits', 'schedule',
+          'program', 'blocked', 'email', 'role', 'updatedAt'
+        ]) &&
+        (!('profile' in data) || isValidProfileMap(data.profile)) &&
+        (!('months' in data) || (data.months is map && data.months.size() <= 120)) &&
+        (!('maps' in data) || (data.maps is list && data.maps.size() <= 200)) &&
+        (!('notes' in data) || (data.notes is list && data.notes.size() <= 500)) &&
+        (!('returnVisits' in data) || (data.returnVisits is list && data.returnVisits.size() <= 500)) &&
+        (!('schedule' in data) || (data.schedule is map && data.schedule.size() <= 20)) &&
+        (!('program' in data) || (data.program is map && data.program.size() <= 20)) &&
+        (!('blocked' in data) || data.blocked is bool) &&
+        (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
+        (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
+    }
+
+    function isValidCongregationDoc(data) {
+      return data is map &&
+        data.size() <= 50 &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
+    }
+
+    function isValidReport(data) {
+      return hasRequiredFields([
+          'uid', 'monthKey', 'name', 'role',
+          'fieldMinutes', 'creditMinutes', 'studies',
+          'participated', 'comment', 'submittedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'uid', 'monthKey', 'name', 'role',
+          'fieldMinutes', 'creditMinutes', 'studies',
+          'participated', 'comment', 'submittedAt'
+        ]) &&
+        data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
+        data.monthKey is string && data.monthKey.matches('^\\d{4}-(0[1-9]|1[0-2])$') &&
+        data.name is string && data.name.size() <= 120 &&
+        data.role is string && data.role.size() > 0 && data.role.size() <= 40 && data.role != 'admin' &&
+        data.fieldMinutes is int && data.fieldMinutes >= 0 && data.fieldMinutes <= 44640 &&
+        data.creditMinutes is int && data.creditMinutes >= 0 && data.creditMinutes <= 44640 &&
+        data.studies is int && data.studies >= 0 && data.studies <= 1000 &&
+        data.participated is bool &&
+        data.comment is string && data.comment.size() <= 1000 &&
+        isValidTimestampOrTime(data.submittedAt);
+    }
+
+    function isValidTerritory(data) {
+      return hasRequiredFields(['title', 'status']) &&
+        hasOnlyAllowedFields([
+          'number', 'title', 'frontImage', 'backImage', 'link', 'note',
+          'assignedToUid', 'assignedToName', 'visibleToPublishers',
+          'status', 'houses', 'assignedAt', 'updatedAt'
+        ]) &&
+        (!('number' in data) || (data.number is string && data.number.size() <= 20)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        (!('frontImage' in data) || (data.frontImage is string && data.frontImage.size() <= 900000)) &&
+        (!('backImage' in data) || (data.backImage is string && data.backImage.size() <= 900000)) &&
+        (!('link' in data) || (data.link is string && data.link.size() <= 500)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 1000)) &&
+        (!('assignedToUid' in data) || (data.assignedToUid is string && data.assignedToUid.size() <= 128)) &&
+        (!('assignedToName' in data) || (data.assignedToName is string && data.assignedToName.size() <= 120)) &&
+        (!('visibleToPublishers' in data) || data.visibleToPublishers is bool) &&
+        data.status is string && data.status in ['available', 'assigned', 'completed'] &&
+        (!('houses' in data) || (data.houses is list && data.houses.size() <= 500)) &&
+        (!('assignedAt' in data) || isValidTimestampOrTime(data.assignedAt)) &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isValidUserDoc(request.resource.data) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
+          (!('role' in request.resource.data) || request.resource.data.role != 'admin')
+        )
+      );
+
+      allow update: if isValidUserDoc(request.resource.data) && (
+        isAdmin() ||
+        (
+          isOwner(userId) &&
+          resource.data.get('blocked', false) != true &&
+          areImmutableFieldsUnchanged(['blocked']) &&
+          (!('role' in request.resource.data) || request.resource.data.role != 'admin')
+        )
+      );
+
+      allow delete: if isAdmin() || (isOwner(userId) && resource.data.get('blocked', false) != true);
+    }
+
+    match /congregation/{docId} {
+      allow read: if isNotBlocked() || isAdmin();
+      allow create, update: if isAdmin() && isValidCongregationDoc(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && (
+          (resource != null && resource.data.uid == request.auth.uid) ||
+          (resource == null && reportId.matches('^\\d{4}-(0[1-9]|1[0-2])_' + request.auth.uid + '$'))
+        )
+      );
+
+      allow create: if isAuthenticated() &&
+        isNotBlocked() &&
+        request.resource.data.uid == request.auth.uid &&
+        reportId == request.resource.data.monthKey + '_' + request.auth.uid &&
+        isValidReport(request.resource.data);
+
+      allow update: if isAuthenticated() &&
+        isNotBlocked() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['uid', 'monthKey']) &&
+        isValidReport(request.resource.data);
+
+      allow delete: if isAdmin() || (
+        isAuthenticated() &&
+        isNotBlocked() &&
+        resource.data.uid == request.auth.uid
+      );
+    }
+
+    match /territories/{territoryId} {
+      allow read: if isAdmin() || (
+        isNotBlocked() && (
+          resource.data.assignedToUid == request.auth.uid ||
+          (
+            resource.data.status == 'available' &&
+            resource.data.get('visibleToPublishers', false) == true
+          )
+        )
+      );
+
+      allow create: if isAdmin() && isValidTerritory(request.resource.data);
+
+      allow update: if isValidTerritory(request.resource.data) && (
+        isAdmin() ||
+        (
+          isNotBlocked() && (
+            (
+              resource.data.assignedToUid == request.auth.uid &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'houses', 'updatedAt']) &&
+              request.resource.data.status in ['completed', 'assigned']
+            ) ||
+            (
+              resource.data.status == 'available' &&
+              resource.data.get('visibleToPublishers', false) == true &&
+              resource.data.get('assignedToUid', '') == '' &&
+              request.resource.data.assignedToUid == request.auth.uid &&
+              request.resource.data.status == 'assigned' &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedToUid', 'assignedToName', 'status', 'updatedAt'])
+            )
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
