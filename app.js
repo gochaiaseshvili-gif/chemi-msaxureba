@@ -39,6 +39,8 @@
     announcementImage: document.getElementById('announcementImage'),
     announcementImgDeleteBtn: document.getElementById('announcementImgDeleteBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
+    shareAppTopBtn: document.getElementById('shareAppTopBtn'),
+    shareAppBtn: document.getElementById('shareAppBtn'),
     userRoleBadge: document.getElementById('userRoleBadge'),
 
     greetingName: document.getElementById('greetingName'),
@@ -1404,6 +1406,28 @@
     saveState();
     applyTheme();
   });
+
+  async function shareWholeApp() {
+    const appUrl = window.location.origin + window.location.pathname;
+    const shareText = 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: appUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(appUrl);
+      showToast('აპლიკაციის ბმული დაკოპირდა 📋');
+    } catch {
+      window.prompt('დააკოპირე აპლიკაციის ბმული:', appUrl);
+    }
+  }
+
+  if (els.shareAppTopBtn) els.shareAppTopBtn.addEventListener('click', shareWholeApp);
+  if (els.shareAppBtn) els.shareAppBtn.addEventListener('click', shareWholeApp);
 
   // Backup Export / Import
   els.exportBackupBtn.addEventListener('click', () => {

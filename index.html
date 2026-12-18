@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=105">
+  <link rel="stylesheet" href="./styles.css?v=106">
 </head>
 <body>
   <div class="app-shell">
@@ -29,6 +29,9 @@
           </button>
           <button id="installBtn" class="icon-pill hidden" type="button" title="დაყენება ტელეფონში">
             <span>📲 დაყენება</span>
+          </button>
+          <button id="shareAppTopBtn" class="icon-btn" type="button" title="აპლიკაციის გაზიარება" aria-label="აპლიკაციის გაზიარება">
+            📤
           </button>
           <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="ღამის რეჟიმი">
             🌙
@@ -430,6 +433,7 @@
             <li><strong>Android (Chrome):</strong> მენიუ (⋮) → „Add to Home screen“ / „აპლიკაციის დაყენება“.</li>
             <li><strong>iPhone (Safari):</strong> ქვედა გაზიარების ღილაკი (□↑) → „Add to Home Screen“.</li>
           </ul>
+          <button id="shareAppBtn" class="btn btn-primary btn-full" type="button" style="margin-top: 12px;">📤 აპლიკაციის გაზიარება (ბმულის გაგზავნა)</button>
         </div>
       </section>
     </main>
@@ -1187,6 +1191,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./firebase-sync.js"></script>
-  <script src="./app.js?v=105"></script>
+  <script src="./app.js?v=106"></script>
 </body>
 </html>
