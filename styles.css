@@ -1961,8 +1961,18 @@ body.dark .mw-purple {
   border-bottom: none;
 }
 
+.wt-talk-group {
+  padding: 7px 10px;
+  border-bottom: 1.5px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.4;
+}
+
 body.dark .wt-table,
-body.dark .wt-date-header {
+body.dark .wt-date-header,
+body.dark .wt-talk-group {
   border-color: var(--border);
 }
 

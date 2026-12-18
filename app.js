@@ -2222,12 +2222,23 @@
       const wRows = sec.weekend || [];
       if (wRows.length > 0 || p.weekendDate) {
         const renderedRows = [];
+        const isTalkRow = (lbl) => lbl.includes('თავმჯდომარე') || lbl.includes('საჯარო') || lbl.includes('მომხსენებელი');
         for (let i = 0; i < wRows.length; i++) {
           const cur = wRows[i];
           const next = wRows[i + 1];
           const curLbl = cur.label || '';
           const nextLbl = (next && next.label) || '';
-          if (curLbl.includes('საგუშაგო') && next && nextLbl.includes('წამკითხვ')) {
+          if (isTalkRow(curLbl)) {
+            const grp = [];
+            while (i < wRows.length && isTalkRow(wRows[i].label || '')) {
+              const r = wRows[i];
+              const l = r.label ? `<strong>${escapeHtml(r.label)}</strong> ` : '';
+              grp.push(`<div class="wt-talk-line">${l}${escapeHtml(r.value || '')}</div>`);
+              i++;
+            }
+            i--;
+            renderedRows.push(`<div class="wt-talk-group">${grp.join('')}</div>`);
+          } else if (curLbl.includes('საგუშაგო') && next && nextLbl.includes('წამკითხვ')) {
             renderedRows.push(`
               <div class="wt-row">
                 <span><strong>${escapeHtml(curLbl)}</strong> ${escapeHtml(cur.value || '')}</span>
