@@ -3950,6 +3950,7 @@
 
   function openChatModal(chatId, meta) {
     if (!els.chatModal) return;
+    lastChatOpenMs = Date.now();
     if (activeChatUnsub) {
       activeChatUnsub();
       activeChatUnsub = null;
@@ -3998,6 +3999,7 @@
   let notifAudioCtx = null;
   let lastLocalChatSendMs = 0;
   let lastLocalSharedSaveMs = 0;
+  let lastChatOpenMs = 0;
   let unsubMyChatsNotif = null;
   let unsubSharedNotif = null;
 
@@ -4071,6 +4073,8 @@
 
     unsubMyChatsNotif = window.CloudSync.subscribeMyChats((chat) => {
       if (Date.now() - lastLocalChatSendMs < 4000) return;
+      if (Date.now() - lastChatOpenMs < 4000) return;
+      if (activeChatId && activeChatId === chat.id) return;
       if (!chat.lastText) return;
       if (isChatMuted(chat.id)) return;
       const sender = chat.lastSenderName || 'ახალი შეტყობინება';

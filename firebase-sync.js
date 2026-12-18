@@ -191,6 +191,9 @@
 
   async function ensureChatDoc(chatId, meta) {
     if (!db || !currentUser) return;
+    const ref = db.collection('chats').doc(chatId);
+    const snap = await ref.get();
+    if (snap.exists) return;
     const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
     const payload = {
       type: meta.type === 'group' ? 'group' : 'dm',
@@ -199,7 +202,7 @@
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (meta.groupId) payload.groupId = meta.groupId;
-    await db.collection('chats').doc(chatId).set(payload, { merge: true });
+    await ref.set(payload, { merge: true });
   }
 
   function subscribeChatMessages(chatId, onMessages) {
