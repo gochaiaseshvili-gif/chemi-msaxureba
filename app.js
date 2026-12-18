@@ -299,6 +299,7 @@
     chatModal: document.getElementById('chatModal'),
     chatModalTitle: document.getElementById('chatModalTitle'),
     chatModalSub: document.getElementById('chatModalSub'),
+    chatMuteBtn: document.getElementById('chatMuteBtn'),
     chatEditGroupBtn: document.getElementById('chatEditGroupBtn'),
     closeChatModalBtn: document.getElementById('closeChatModalBtn'),
     chatMessagesList: document.getElementById('chatMessagesList'),
@@ -370,6 +371,7 @@
       notes: [], // [{id, title, content, updatedAt}]
       returnVisits: [], // [{id, name, address, topic, nextDate, note, updatedAt}]
       serviceMeetings: [], // [{id, day, time, place, mapLink}]
+      mutedChats: {}, // { [chatId]: true }
       schedule: {
         midweekDay: 'ხუთშაბათი',
         midweekTime: '19:00',
@@ -405,6 +407,7 @@
         notes: Array.isArray(parsed.notes) ? parsed.notes : [],
         returnVisits: Array.isArray(parsed.returnVisits) ? parsed.returnVisits : [],
         serviceMeetings: Array.isArray(parsed.serviceMeetings) ? parsed.serviceMeetings : [],
+        mutedChats: parsed.mutedChats && typeof parsed.mutedChats === 'object' ? parsed.mutedChats : {},
         schedule: { ...defaultState().schedule, ...(parsed.schedule || {}) },
         program: { ...defaultState().program, ...(parsed.program || {}) }
       };
@@ -3706,18 +3709,20 @@
       if (!chatGroupsCache.length) {
         els.chatGroupsList.innerHTML = '<p class="muted-small">ჯგუფები ჯერ არ არის. დააჭირე „+ ჯგუფი“-ს.</p>';
       } else {
-        els.chatGroupsList.innerHTML = chatGroupsCache.map(g => `
+        els.chatGroupsList.innerHTML = chatGroupsCache.map(g => {
+          const isMuted = isChatMuted(`grp_${g.id}`);
+          return `
           <div class="admin-row">
             <div style="flex:1; min-width:0; cursor:pointer;" data-open-group="${escapeHtml(g.id)}">
-              <div class="admin-row-title">👥 ${escapeHtml(g.name)}</div>
+              <div class="admin-row-title">👥 ${escapeHtml(g.name)} ${isMuted ? '🔇' : ''}</div>
               <div class="admin-row-sub">${(g.memberUids || []).length} წევრი</div>
             </div>
             <div style="display:flex; gap:6px;">
               <button class="btn btn-sm btn-secondary" type="button" data-edit-group="${escapeHtml(g.id)}">⚙️</button>
               <button class="btn btn-sm btn-primary" type="button" data-open-group="${escapeHtml(g.id)}">💬 გახსნა</button>
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
 
         els.chatGroupsList.querySelectorAll('[data-open-group]').forEach(el => {
           el.addEventListener('click', () => {
@@ -3750,10 +3755,12 @@
       } else {
         els.chatDirectoryList.innerHTML = filtered.map(u => {
           const uName = u.name || u.email || u.uid;
+          const dmId = myUid ? [myUid, u.uid].sort().join('__') : '';
+          const isMuted = dmId && isChatMuted(dmId);
           return `
             <div class="admin-row">
               <div style="min-width:0;">
-                <div class="admin-row-title">${escapeHtml(uName)}</div>
+                <div class="admin-row-title">${escapeHtml(uName)} ${isMuted ? '🔇' : ''}</div>
                 <div class="admin-row-sub">${u.role === 'admin' ? '🛡️ ადმინი' : 'მაუწყებელი'}</div>
               </div>
               <button class="btn btn-sm btn-primary" type="button" data-dm-uid="${escapeHtml(u.uid)}" data-dm-name="${escapeHtml(uName)}">💬 მიწერა</button>
@@ -3913,6 +3920,34 @@
     els.chatMessagesList.scrollTop = els.chatMessagesList.scrollHeight;
   }
 
+  function isChatMuted(chatId) {
+    return Boolean(state.mutedChats && state.mutedChats[chatId]);
+  }
+
+  function updateChatMuteUI() {
+    if (!els.chatMuteBtn || !activeChatId) return;
+    const muted = isChatMuted(activeChatId);
+    els.chatMuteBtn.textContent = muted ? '🔇' : '🔔';
+    els.chatMuteBtn.title = muted ? 'ხმის ჩართვა' : 'ხმის გათიშვა';
+  }
+
+  if (els.chatMuteBtn) {
+    els.chatMuteBtn.addEventListener('click', () => {
+      if (!activeChatId) return;
+      if (!state.mutedChats) state.mutedChats = {};
+      if (state.mutedChats[activeChatId]) {
+        delete state.mutedChats[activeChatId];
+        showToast('🔔 ხმა ჩაირთო ამ ჩატზე');
+      } else {
+        state.mutedChats[activeChatId] = true;
+        showToast('🔇 ხმა გაითიშა ამ ჩატზე');
+      }
+      saveState();
+      updateChatMuteUI();
+      renderChatHub();
+    });
+  }
+
   function openChatModal(chatId, meta) {
     if (!els.chatModal) return;
     if (activeChatUnsub) {
@@ -3923,6 +3958,7 @@
     activeChatMeta = meta;
     els.chatModalTitle.textContent = meta.title || '💬 ჩატი';
     els.chatModalSub.textContent = meta.sub || '';
+    updateChatMuteUI();
     if (els.chatEditGroupBtn) {
       els.chatEditGroupBtn.classList.toggle('hidden', meta.type !== 'group');
     }
@@ -4036,6 +4072,7 @@
     unsubMyChatsNotif = window.CloudSync.subscribeMyChats((chat) => {
       if (Date.now() - lastLocalChatSendMs < 4000) return;
       if (!chat.lastText) return;
+      if (isChatMuted(chat.id)) return;
       const sender = chat.lastSenderName || 'ახალი შეტყობინება';
       const title = chat.type === 'group' && chat.title ? `${chat.title} — ${sender}` : `💬 ${sender}`;
       playMessageNotificationSound();
