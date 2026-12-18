@@ -2377,14 +2377,28 @@
     const container = map[secKey];
     if (!container || !draftProgSections) return;
     const rows = draftProgSections[secKey] || [];
-    container.innerHTML = rows.map((r, idx) => `
+    container.innerHTML = rows.map((r, idx) => {
+      let extraBefore = '';
+      let extraAfter = '';
+      if (secKey === 'weekend') {
+        const lbl = r.label || '';
+        if (lbl.includes('თავმჯდომარე')) {
+          extraBefore = '<div class="prog-edit-subhead">🎙️ საჯარო</div>';
+        } else if (lbl.includes('საგუშაგო')) {
+          extraBefore = '<div class="prog-edit-divider"></div><div class="prog-edit-subhead wt">📖 საგუშაგო კოშკის შესწავლა</div>';
+        }
+        if (lbl.includes('მომხსენებელი') && !(rows[idx + 1] && (rows[idx + 1].label || '').includes('საგუშაგო'))) {
+          extraAfter = '<div class="prog-edit-divider"></div>';
+        }
+      }
+      return `${extraBefore}
       <div class="prog-dyn-row" data-sec="${secKey}" data-idx="${idx}">
         <input class="prog-dyn-label" type="text" placeholder="დასახელება" value="${escapeHtml(r.label || '')}">
         <input class="prog-dyn-val" type="text" placeholder="სახელი / თემა" value="${escapeHtml(r.value || '')}">
         <button class="prog-dyn-purple-btn ${r.purple ? 'active' : ''}" type="button" title="მე-2 დარბაზი (იისფერი)">2</button>
         <button class="icon-btn" type="button" data-del-prog-row="${idx}" style="color:var(--danger);" title="წაშლა">✕</button>
-      </div>
-    `).join('');
+      </div>${extraAfter}`;
+    }).join('');
 
     container.querySelectorAll('.prog-dyn-row').forEach(rowEl => {
       const idx = parseInt(rowEl.dataset.idx, 10);

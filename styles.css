@@ -1984,6 +1984,41 @@ body.dark .wt-sec-center {
   border-color: var(--border);
 }
 
+.prog-edit-subhead {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #0369a1;
+  background: #e0f2fe;
+  padding: 4px 10px;
+  border-radius: 8px;
+  margin-top: 6px;
+  text-align: center;
+}
+
+.prog-edit-subhead.wt {
+  color: #1e293b;
+  background: #f1f5f9;
+}
+
+.prog-edit-divider {
+  border-top: 3px solid #1e293b;
+  margin: 10px 0 4px;
+}
+
+body.dark .prog-edit-subhead {
+  background: #1e3a5f;
+  color: #e0f2fe;
+}
+
+body.dark .prog-edit-subhead.wt {
+  background: #334155;
+  color: #f8fafc;
+}
+
+body.dark .prog-edit-divider {
+  border-top-color: #94a3b8;
+}
+
 .wt-talk-line {
   padding: 7px 10px;
   border-bottom: 1px solid #93c5fd;
