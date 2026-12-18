@@ -392,7 +392,7 @@
       returnVisits: [], // [{id, name, address, topic, nextDate, note, updatedAt}]
       serviceMeetings: [], // [{id, day, time, place, mapLink}]
       mutedChats: {}, // { [chatId]: true }
-      biblePlan: { years: 1, currentDay: 1, doneDays: {} },
+      biblePlan: { years: 1, currentDay: 1, startDate: '', doneDays: {} },
       schedule: {
         midweekDay: 'ხუთშაბათი',
         midweekTime: '19:00',
@@ -2279,10 +2279,15 @@
         blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${brLines.join('<br>')}</div></div>`);
       }
 
-      const bp = state.biblePlan || { years: 1, currentDay: 1, doneDays: {} };
+      const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', doneDays: {} };
       const years = [1, 2, 3, 4, 5].includes(bp.years) ? bp.years : 1;
       const totalDays = years * 365;
+      if (!bp.startDate) {
+        bp.startDate = getTodayIsoLocal();
+      }
       const curDay = Math.max(1, Math.min(totalDays, bp.currentDay || 1));
+      const todayDay = getBibleDayForToday(bp.startDate, totalDays);
+      const curDateLabel = formatBibleDayDate(bp.startDate, curDay);
       const doneMap = (bp.doneDays && bp.doneDays[years]) || {};
       const doneCount = Object.keys(doneMap).filter(k => doneMap[k]).length;
       const pct = Math.min(100, Math.round((doneCount / totalDays) * 100));
@@ -2296,7 +2301,16 @@
 
       blocks.push(`
         <div class="bp-card">
-          <div class="bp-title">📅 ბიბლიის კითხვის გეგმა</div>
+          <div class="bp-head-row">
+            <div class="bp-title">📅 ბიბლიის კითხვის გეგმა</div>
+            <div class="bp-start-wrap">
+              ${curDay !== todayDay ? `<button type="button" class="btn btn-sm btn-secondary" data-bp-today style="padding:4px 8px; font-size:0.75rem;">დღეს</button>` : ''}
+              <div style="position:relative; display:inline-flex;">
+                <button type="button" class="btn btn-sm btn-secondary" title="დაწყების თარიღის შეცვლა" style="padding:4px 8px; font-size:0.75rem;">🗓️ ${escapeHtml(formatBibleDayDate(bp.startDate, 1))}</button>
+                <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
+              </div>
+            </div>
+          </div>
           <div class="bp-years-row">
             ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
           </div>
@@ -2306,13 +2320,13 @@
           </div>
           <div class="bp-day-bar">
             <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="-1" ${curDay <= 1 ? 'disabled' : ''}>◀</button>
-            <span class="bp-day-label">დღე ${curDay} / ${totalDays}</span>
+            <span class="bp-day-label">📅 ${escapeHtml(curDateLabel)} <span class="bp-day-sub">(დღე ${curDay}/${totalDays})</span></span>
             <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="1" ${curDay >= totalDays ? 'disabled' : ''}>▶</button>
           </div>
           <div class="bp-reading-box ${isDone ? 'done' : ''}">
-            <div class="bp-reading-text">📖 ${escapeHtml(readingText)}</div>
+            <div class="bp-reading-text">${isDone ? '✅' : '📖'} ${escapeHtml(readingText)}</div>
             <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-bp-toggle="${curDay}">
-              ${isDone ? '✓ წაკითხულია' : '✅ წავიკითხე'}
+              ${isDone ? '✅ წაკითხულია' : '☑️ წავიკითხე'}
             </button>
           </div>
           <div class="bp-jump-row">
@@ -2431,6 +2445,34 @@
   let bpShowAllBooks = false;
   let bpSelectedBookIdx = null;
 
+  function getTodayIsoLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function parseIsoLocal(iso) {
+    const parts = (iso || '').split('-');
+    if (parts.length !== 3) return new Date();
+    return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  }
+
+  function formatBibleDayDate(startIso, dayNum) {
+    const base = parseIsoLocal(startIso || getTodayIsoLocal());
+    base.setDate(base.getDate() + (dayNum - 1));
+    const mName = MONTHS_KA[base.getMonth()] || '';
+    return `${base.getDate()} ${mName}`;
+  }
+
+  function getBibleDayForToday(startIso, totalDays) {
+    const base = parseIsoLocal(startIso || getTodayIsoLocal());
+    const now = parseIsoLocal(getTodayIsoLocal());
+    const diff = Math.floor((now - base) / 86400000) + 1;
+    return Math.max(1, Math.min(totalDays, diff));
+  }
+
   function bookIndexAtChapter(idx) {
     let rem = idx;
     for (let bi = 0; bi < BIBLE_BOOKS_KA.length; bi++) {
@@ -2508,6 +2550,14 @@
       renderProgram();
       return;
     }
+    if (e.target.closest('[data-bp-today]')) {
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), doneDays: {} };
+      const totalDays = (state.biblePlan.years || 1) * 365;
+      state.biblePlan.currentDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
+      saveState();
+      renderProgram();
+      return;
+    }
     if (e.target.closest('[data-bp-toggle-books]')) {
       bpShowAllBooks = !bpShowAllBooks;
       renderProgram();
@@ -2534,6 +2584,16 @@
   });
 
   els.programView.addEventListener('change', (e) => {
+    const startInp = e.target.closest('[data-bp-start-date]');
+    if (startInp && startInp.value) {
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: startInp.value, doneDays: {} };
+      state.biblePlan.startDate = startInp.value;
+      const totalDays = (state.biblePlan.years || 1) * 365;
+      state.biblePlan.currentDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
+      saveState();
+      renderProgram();
+      return;
+    }
     const bookSel = e.target.closest('[data-bp-book-select]');
     if (bookSel) {
       const bi = parseInt(bookSel.value, 10);

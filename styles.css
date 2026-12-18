@@ -2030,10 +2030,30 @@ body.dark .prog-edit-divider {
   gap: 10px;
 }
 
+.bp-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bp-start-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .bp-title {
   font-weight: 800;
   font-size: 0.92rem;
   color: var(--primary);
+}
+
+.bp-day-sub {
+  font-weight: 500;
+  font-size: 0.78rem;
+  color: var(--text-muted);
 }
 
 body.dark .bp-title {
