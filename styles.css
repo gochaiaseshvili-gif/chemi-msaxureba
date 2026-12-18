@@ -2393,10 +2393,21 @@ body.dark .bp-chap-chip.done {
   background: transparent;
   border: none;
   color: #e7e5e4;
-  font-size: 1.15rem;
-  padding: 6px 12px;
+  font-size: 1.05rem;
+  padding: 5px 8px;
   cursor: pointer;
   border-radius: 8px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.1;
+}
+
+.bp-foot-btn small {
+  font-size: 0.64rem;
+  color: #d6d3d1;
+  font-weight: 600;
 }
 
 .bp-foot-btn:disabled {

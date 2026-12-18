@@ -2341,9 +2341,10 @@
           </div>`);
       }
 
+      const pct = Math.min(100, Math.round((doneCount / totalDays) * 100));
       const subtitleText = behindCount > 0
-        ? `ჩამორჩენა გაქვთ <strong>${behindCount} დღე</strong>`
-        : (doneCount > 0 ? 'გეგმას მიჰყვებით ✅' : `დღე ${todayDay} / ${totalDays}`);
+        ? `ჩამორჩენა გაქვთ <strong>${behindCount} დღე</strong> • წაკითხულია ${doneCount}/${totalDays} (${pct}%)`
+        : (doneCount > 0 ? `გეგმას მიჰყვებით ✅ • წაკითხულია ${doneCount}/${totalDays} (${pct}%)` : `დღე ${todayDay} / ${totalDays}`);
 
       blocks.push(`
         <div class="bp-shell">
@@ -2364,14 +2365,14 @@
           </div>
 
           <div class="bp-footer-bar">
-            <button type="button" class="bp-foot-btn" data-bp-first-behind title="პირველ ჩამორჩენილზე გადასვლა" ${firstBehindDay === null ? 'disabled' : ''}>➡️🟥</button>
-            <button type="button" class="bp-foot-btn" data-bp-today title="დღევანდელზე გადასვლა">➡️🟩</button>
-            <button type="button" class="bp-foot-btn" data-bp-toggle-books title="წიგნის / თავის არჩევა">📚</button>
+            <button type="button" class="bp-foot-btn" data-bp-first-behind title="პირველ ჩამორჩენილზე გადასვლა" ${firstBehindDay === null ? 'disabled' : ''}><span>➡️🟥</span><small>ჩამორჩ.</small></button>
+            <button type="button" class="bp-foot-btn" data-bp-today title="დღევანდელზე გადასვლა"><span>➡️🟩</span><small>დღეს</small></button>
+            <button type="button" class="bp-foot-btn" data-bp-toggle-books title="წიგნის / თავის არჩევა"><span>📚</span><small>წიგნები</small></button>
             <div style="position:relative; display:inline-flex;">
-              <button type="button" class="bp-foot-btn" title="დაწყების თარიღის შეცვლა">🗓️</button>
+              <button type="button" class="bp-foot-btn" title="დაწყების თარიღის შეცვლა"><span>🗓️</span><small>თარიღი</small></button>
               <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
             </div>
-            <button type="button" class="bp-foot-btn" data-bp-change-plan title="გეგმის შეცვლა (1–5 წელი)">⚙️</button>
+            <button type="button" class="bp-foot-btn" data-bp-change-plan title="გეგმის შეცვლა (1–5 წელი)"><span>⚙️</span><small>წლები</small></button>
           </div>
 
           ${showBooks ? `
@@ -2593,18 +2594,17 @@
     const togBtn = e.target.closest('[data-bp-toggle]');
     if (togBtn) {
       const day = parseInt(togBtn.dataset.bpToggle, 10);
-      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const listEl = els.programView.querySelector('.bp-list-wrap');
+      const prevScroll = listEl ? listEl.scrollTop : 0;
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), doneDays: {} };
       const y = state.biblePlan.years || 1;
       if (!state.biblePlan.doneDays) state.biblePlan.doneDays = {};
       if (!state.biblePlan.doneDays[y]) state.biblePlan.doneDays[y] = {};
-      const nextVal = !state.biblePlan.doneDays[y][day];
-      state.biblePlan.doneDays[y][day] = nextVal;
-      const totalDays = y * 365;
-      if (nextVal && day < totalDays) {
-        state.biblePlan.currentDay = day + 1;
-      }
+      state.biblePlan.doneDays[y][day] = !state.biblePlan.doneDays[y][day];
       saveState();
       renderProgram();
+      const newListEl = els.programView.querySelector('.bp-list-wrap');
+      if (newListEl) newListEl.scrollTop = prevScroll;
       return;
     }
     if (e.target.closest('[data-bp-first-behind]')) {
@@ -2618,6 +2618,8 @@
           state.biblePlan.currentDay = d;
           saveState();
           renderProgram();
+          const rowEl = els.programView.querySelector(`[data-bp-row="${d}"]`);
+          if (rowEl) rowEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
           return;
         }
       }
@@ -2636,9 +2638,12 @@
     if (e.target.closest('[data-bp-today]')) {
       if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), doneDays: {} };
       const totalDays = (state.biblePlan.years || 1) * 365;
-      state.biblePlan.currentDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
+      const tDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
+      state.biblePlan.currentDay = tDay;
       saveState();
       renderProgram();
+      const rowEl = els.programView.querySelector(`[data-bp-row="${tDay}"]`);
+      if (rowEl) rowEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     if (e.target.closest('[data-bp-toggle-books]')) {
