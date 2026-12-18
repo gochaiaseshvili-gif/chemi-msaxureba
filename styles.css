@@ -1217,19 +1217,47 @@ body.dark .chat-bubble.theirs.chat-u7 .chat-bubble-sender { color: #38bdf8; }
 }
 
 .chat-file-card {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
+  gap: 8px;
+  padding: 8px 10px;
   margin-top: 4px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.16);
   border: 1px solid rgba(128, 128, 128, 0.35);
   color: inherit;
   text-decoration: none;
   font-size: 0.84rem;
   font-weight: 700;
   word-break: break-all;
+}
+
+.chat-file-logo {
+  flex-shrink: 0;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 5px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.3px;
+}
+
+.chat-file-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-file-type {
+  font-size: 0.7rem;
+  opacity: 0.78;
+  font-weight: 600;
 }
 
 body.dark .toast {

@@ -3873,6 +3873,17 @@
     });
   }
 
+  function getFileBadgeInfo(fileName) {
+    const ext = (String(fileName || '').split('.').pop() || '').toLowerCase();
+    if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return { ext: ext.toUpperCase(), color: '#16a34a', label: '📊 Excel ფაილი' };
+    if (['doc', 'docx', 'rtf', 'odt'].includes(ext)) return { ext: ext.toUpperCase(), color: '#2563eb', label: '📘 Word დოკუმენტი' };
+    if (ext === 'pdf') return { ext: 'PDF', color: '#dc2626', label: '📕 PDF დოკუმენტი' };
+    if (['ppt', 'pptx'].includes(ext)) return { ext: ext.toUpperCase(), color: '#ea580c', label: '📙 PowerPoint' };
+    if (['zip', 'rar', '7z'].includes(ext)) return { ext: ext.toUpperCase(), color: '#d97706', label: '🗜️ არქივი' };
+    if (['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) return { ext: ext.toUpperCase(), color: '#9333ea', label: '🎵 აუდიო' };
+    return { ext: (ext || 'FILE').slice(0, 4).toUpperCase(), color: '#475569', label: '📄 დოკუმენტი' };
+  }
+
   let activeChatMessages = [];
 
   function renderChatMessages(msgs) {
@@ -3918,7 +3929,15 @@
         } else if (m.mediaType === 'video') {
           mediaHtml = `<video class="chat-media-video" controls playsinline src="${m.mediaData}"></video>`;
         } else {
-          mediaHtml = `<a class="chat-file-card" href="${m.mediaData}" download="${escapeHtml(m.fileName || 'document')}">📄 ${escapeHtml(m.fileName || 'დოკუმენტი')} ⬇️</a>`;
+          const badge = getFileBadgeInfo(m.fileName || '');
+          mediaHtml = `
+            <a class="chat-file-card" href="${m.mediaData}" download="${escapeHtml(m.fileName || 'document')}">
+              <span class="chat-file-logo" style="background:${badge.color};">${escapeHtml(badge.ext)}</span>
+              <span class="chat-file-meta">
+                <span>${escapeHtml(m.fileName || 'დოკუმენტი')}</span>
+                <span class="chat-file-type">${escapeHtml(badge.label)} • ⬇️</span>
+              </span>
+            </a>`;
         }
       }
       return `
