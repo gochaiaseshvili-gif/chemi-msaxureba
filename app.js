@@ -2325,9 +2325,12 @@
           </div>
           <div class="bp-reading-box ${isDone ? 'done' : ''}">
             <div class="bp-reading-text">${isDone ? '✅' : '📖'} ${escapeHtml(readingText)}</div>
-            <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-bp-toggle="${curDay}">
-              ${isDone ? '✅ წაკითხულია' : '☑️ წავიკითხე'}
-            </button>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <a class="btn btn-sm btn-secondary" href="https://www.jw.org/finder?wtlocale=GE&prefer=lang&bible=${String(curBookInfo.bookIdx + 1).padStart(2, '0')}${String(curBookInfo.ch).padStart(3, '0')}001" target="_blank" rel="noopener" style="text-decoration:none;">📲 JW Library</a>
+              <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-bp-toggle="${curDay}">
+                ${isDone ? '✅ წაკითხულია' : '☑️ წავიკითხე'}
+              </button>
+            </div>
           </div>
           <div class="bp-jump-row">
             <select class="bp-select" data-bp-book-select aria-label="ბიბლიის წიგნი">
