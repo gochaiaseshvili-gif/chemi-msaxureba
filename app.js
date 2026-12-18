@@ -311,6 +311,8 @@
     chatFileInput: document.getElementById('chatFileInput'),
     chatSendForm: document.getElementById('chatSendForm'),
     chatMessageInput: document.getElementById('chatMessageInput'),
+    chatVoiceCancelBtn: document.getElementById('chatVoiceCancelBtn'),
+    chatVoiceBtn: document.getElementById('chatVoiceBtn'),
     msgInfoModal: document.getElementById('msgInfoModal'),
     closeMsgInfoModalBtn: document.getElementById('closeMsgInfoModalBtn'),
     msgInfoPreview: document.getElementById('msgInfoPreview'),
@@ -3928,6 +3930,8 @@
           mediaHtml = `<img class="chat-media-img" src="${m.mediaData}" data-chat-img="${escapeHtml(m.id)}" alt="ფოტო">`;
         } else if (m.mediaType === 'video') {
           mediaHtml = `<video class="chat-media-video" controls playsinline src="${m.mediaData}"></video>`;
+        } else if (m.mediaType === 'audio') {
+          mediaHtml = `<audio class="chat-media-audio" controls preload="metadata" src="${m.mediaData}"></audio>`;
         } else {
           const badge = getFileBadgeInfo(m.fileName || '');
           mediaHtml = `
@@ -3978,7 +3982,7 @@
 
   function openMsgInfoModal(m) {
     if (!els.msgInfoModal) return;
-    const previewTxt = m.text || (m.mediaType === 'image' ? '🖼️ ფოტო' : m.mediaType === 'video' ? '🎥 ვიდეო' : `📄 ${m.fileName || 'დოკუმენტი'}`);
+    const previewTxt = m.text || (m.mediaType === 'image' ? '🖼️ ფოტო' : m.mediaType === 'video' ? '🎥 ვიდეო' : m.mediaType === 'audio' ? '🎤 ხმოვანი შეტყობინება' : `📄 ${m.fileName || 'დოკუმენტი'}`);
     els.msgInfoPreview.textContent = `${m.senderName || 'წევრი'}: ${previewTxt}`;
 
     const seenMap = m.seenBy && typeof m.seenBy === 'object' ? m.seenBy : {};
@@ -4133,6 +4137,7 @@
   }
 
   function closeChatModal() {
+    cancelVoiceRecording();
     if (activeChatUnsub) {
       activeChatUnsub();
       activeChatUnsub = null;
@@ -4343,6 +4348,120 @@
   if (els.chatDocBtn && els.chatFileInput) {
     els.chatDocBtn.addEventListener('click', () => els.chatFileInput.click());
     els.chatFileInput.addEventListener('change', handleChatFileSelected);
+  }
+
+  // Voice Message Recording (🎤)
+  let voiceRecorder = null;
+  let voiceStream = null;
+  let voiceChunks = [];
+  let voiceTimerId = null;
+  let voiceSeconds = 0;
+  let voiceCancelled = false;
+
+  function resetVoiceUI() {
+    if (voiceTimerId) { clearInterval(voiceTimerId); voiceTimerId = null; }
+    if (voiceStream) { voiceStream.getTracks().forEach(t => t.stop()); voiceStream = null; }
+    voiceRecorder = null;
+    voiceChunks = [];
+    voiceSeconds = 0;
+    if (els.chatVoiceBtn) {
+      els.chatVoiceBtn.classList.remove('recording');
+      els.chatVoiceBtn.textContent = '🎤';
+    }
+    if (els.chatVoiceCancelBtn) els.chatVoiceCancelBtn.classList.add('hidden');
+    if (els.chatMessageInput) els.chatMessageInput.placeholder = 'დაწერეთ შეტყობინება...';
+  }
+
+  function cancelVoiceRecording() {
+    if (!voiceRecorder) return;
+    voiceCancelled = true;
+    try { voiceRecorder.stop(); } catch {}
+    resetVoiceUI();
+  }
+
+  if (els.chatVoiceCancelBtn) {
+    els.chatVoiceCancelBtn.addEventListener('click', cancelVoiceRecording);
+  }
+
+  if (els.chatVoiceBtn) {
+    els.chatVoiceBtn.addEventListener('click', async () => {
+      if (voiceRecorder && voiceRecorder.state === 'recording') {
+        voiceCancelled = false;
+        try { voiceRecorder.stop(); } catch {}
+        return;
+      }
+      if (!activeChatId || !activeChatMeta) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('ხმის ჩაწერა ამ ბრაუზერში არ მუშაობს');
+        return;
+      }
+      try {
+        voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        const opts = mime ? { mimeType: mime, audioBitsPerSecond: 24000 } : { audioBitsPerSecond: 24000 };
+        voiceRecorder = new MediaRecorder(voiceStream, opts);
+        voiceChunks = [];
+        voiceCancelled = false;
+        voiceSeconds = 0;
+
+        voiceRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data);
+        };
+        voiceRecorder.onstop = async () => {
+          const wasCancelled = voiceCancelled;
+          const chunks = voiceChunks;
+          const recMime = (voiceRecorder && voiceRecorder.mimeType) || 'audio/webm';
+          const targetChatId = activeChatId;
+          const targetChatMeta = activeChatMeta;
+          resetVoiceUI();
+          if (wasCancelled || !chunks.length || !targetChatId || !targetChatMeta) return;
+
+          const blob = new Blob(chunks, { type: recMime });
+          const dataUrl = await new Promise((resolve, reject) => {
+            const r = new FileReader();
+            r.onload = () => resolve(r.result);
+            r.onerror = reject;
+            r.readAsDataURL(blob);
+          });
+          if (String(dataUrl).length > 940000) {
+            showToast('ხმოვანი ძალიან გრძელია (მაქს. ~2-3 წთ)');
+            return;
+          }
+          const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
+          try {
+            lastLocalChatSendMs = Date.now();
+            await window.CloudSync.sendChatMessage(targetChatId, targetChatMeta, {
+              text: '',
+              mediaType: 'audio',
+              mediaData: dataUrl,
+              fileName: 'voice.webm'
+            }, myName);
+          } catch {
+            showToast('ხმოვანის გაგზავნა ვერ მოხერხდა');
+          }
+        };
+
+        voiceRecorder.start();
+        els.chatVoiceBtn.classList.add('recording');
+        els.chatVoiceBtn.textContent = '⏹️';
+        if (els.chatVoiceCancelBtn) els.chatVoiceCancelBtn.classList.remove('hidden');
+        els.chatMessageInput.placeholder = '🔴 იწერება... 0:00 (დააჭირე ⏹️)';
+        voiceTimerId = setInterval(() => {
+          voiceSeconds++;
+          const m = Math.floor(voiceSeconds / 60);
+          const s = String(voiceSeconds % 60).padStart(2, '0');
+          els.chatMessageInput.placeholder = `🔴 იწერება... ${m}:${s} (დააჭირე ⏹️)`;
+          if (voiceSeconds >= 180 && voiceRecorder && voiceRecorder.state === 'recording') {
+            voiceRecorder.stop();
+          }
+        }, 1000);
+      } catch {
+        resetVoiceUI();
+        showToast('მიკროფონის ნებართვა საჭიროა 🎤');
+      }
+    });
   }
 
   if (els.chatSendForm) {

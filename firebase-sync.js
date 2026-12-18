@@ -261,6 +261,7 @@
     const previewText = clean || (
       mediaType === 'image' ? '🖼️ ფოტო' :
       mediaType === 'video' ? '🎥 ვიდეო' :
+      mediaType === 'audio' ? '🎤 ხმოვანი შეტყობინება' :
       `📄 ${fileName || 'დოკუმენტი'}`
     );
 

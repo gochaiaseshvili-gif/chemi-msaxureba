@@ -95,7 +95,7 @@ service cloud.firestore {
     //   - senderUid: string (required, 1..128 chars, matches request.auth.uid)
     //   - senderName: string (required, <= 120 chars)
     //   - text: string (optional, <= 2000 chars; non-empty required if mediaData is empty/absent)
-    //   - mediaType: string (optional, in ['image', 'video', 'file'])
+    //   - mediaType: string (optional, in ['image', 'video', 'audio', 'file'])
     //   - mediaData: string (optional, <= 950000 chars; non-empty required if text is empty/absent)
     //   - fileName: string (optional, <= 200 chars)
     //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required)
@@ -293,7 +293,7 @@ service cloud.firestore {
         data.senderUid is string && data.senderUid.size() > 0 && data.senderUid.size() <= 128 &&
         data.senderName is string && data.senderName.size() <= 120 &&
         (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
-        (!('mediaType' in data) || (data.mediaType is string && data.mediaType in ['image', 'video', 'file'])) &&
+        (!('mediaType' in data) || (data.mediaType is string && data.mediaType in ['image', 'video', 'audio', 'file'])) &&
         (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 950000)) &&
         (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200)) &&
         (!('seenBy' in data) || (data.seenBy is map && data.seenBy.size() <= 200)) &&
