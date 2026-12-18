@@ -2282,17 +2282,22 @@
   function getProgramSections(p) {
     if (p && p.sections && typeof p.sections === 'object') {
       const wk = Array.isArray(p.sections.weekend) ? [...p.sections.weekend] : [];
-      if (!p.weekendChairMigrated && !wk.some(r => (r.label || '').includes('თავმჯდომარე'))) {
-        const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
-        const chairRow = { label: 'თავმჯდომარე:', value: '', purple: false };
-        if (ptIdx >= 0) wk.splice(ptIdx, 0, chairRow);
-        else wk.unshift(chairRow);
-      }
-      if (!p.weekendSpeakerMigrated && !wk.some(r => (r.label || '').includes('მომხსენებელი'))) {
-        const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
-        const speakerRow = { label: 'მომხსენებელი:', value: '', purple: false };
-        if (ptIdx >= 0) wk.splice(ptIdx + 1, 0, speakerRow);
-        else wk.push(speakerRow);
+      if (!p.weekendLayoutV2) {
+        if (!wk.some(r => (r.label || '').includes('თავმჯდომარე'))) {
+          const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
+          const chairRow = { label: 'თავმჯდომარე:', value: '', purple: false };
+          if (ptIdx >= 0) wk.splice(ptIdx, 0, chairRow);
+          else wk.unshift(chairRow);
+        }
+        if (!wk.some(r => (r.label || '').includes('მომხსენებელი'))) {
+          const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
+          const speakerRow = { label: 'მომხსენებელი:', value: '', purple: false };
+          if (ptIdx >= 0) wk.splice(ptIdx + 1, 0, speakerRow);
+          else wk.push(speakerRow);
+        }
+        if (wk.length > 0 && !(wk[wk.length - 1].label || '').includes('ლოცვა')) {
+          wk.push({ label: 'ლოცვა:', value: '', purple: false });
+        }
       }
       return {
         top: Array.isArray(p.sections.top) ? p.sections.top : [],
@@ -2482,6 +2487,7 @@
       weekendDate: els.progWeekendDate ? els.progWeekendDate.value.trim() : '',
       weekendChairMigrated: true,
       weekendSpeakerMigrated: true,
+      weekendLayoutV2: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
