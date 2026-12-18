@@ -109,6 +109,7 @@
     editProgramBtn: document.getElementById('editProgramBtn'),
     progTabMidweek: document.getElementById('progTabMidweek'),
     progTabWeekend: document.getElementById('progTabWeekend'),
+    progTabBible: document.getElementById('progTabBible'),
     programView: document.getElementById('programView'),
     shareProgramBtn: document.getElementById('shareProgramBtn'),
     programModal: document.getElementById('programModal'),
@@ -116,6 +117,7 @@
     programForm: document.getElementById('programForm'),
     progWeekTitle: document.getElementById('progWeekTitle'),
     progTreasures: document.getElementById('progTreasures'),
+    progBibleReading: document.getElementById('progBibleReading'),
     progMinistry: document.getElementById('progMinistry'),
     progLiving: document.getElementById('progLiving'),
     progPublicTalk: document.getElementById('progPublicTalk'),
@@ -395,6 +397,7 @@
       program: {
         weekTitle: '',
         treasures: '',
+        bibleReading: '',
         ministry: '',
         living: '',
         publicTalk: '',
@@ -2259,6 +2262,7 @@
     const p = state.program || defaultState().program;
     els.progTabMidweek.classList.toggle('active', activeProgTab === 'midweek');
     els.progTabWeekend.classList.toggle('active', activeProgTab === 'weekend');
+    if (els.progTabBible) els.progTabBible.classList.toggle('active', activeProgTab === 'bible');
 
     const blocks = [];
     if (p.weekTitle) {
@@ -2269,12 +2273,20 @@
       if (p.treasures) {
         blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">💎 საგანძური ღვთის სიტყვიდან</div><div class="prog-block-text">${escapeHtml(p.treasures)}</div></div>`);
       }
+      if (p.bibleReading) {
+        blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${escapeHtml(p.bibleReading)}</div></div>`);
+      }
       if (p.ministry) {
         blocks.push(`<div class="prog-block ministry"><div class="prog-block-title">🗣️ გაუმჯობესდი ქადაგებასა და სწავლებაში</div><div class="prog-block-text">${escapeHtml(p.ministry)}</div></div>`);
       }
       if (p.living) {
         blocks.push(`<div class="prog-block living"><div class="prog-block-title">❤️ ქრისტიანული ცხოვრება</div><div class="prog-block-text">${escapeHtml(p.living)}</div></div>`);
       }
+    } else if (activeProgTab === 'bible') {
+      if (p.bibleReading) {
+        blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${escapeHtml(p.bibleReading)}</div></div>`);
+      }
+      blocks.push(`<a class="btn btn-sm btn-secondary" style="margin-top:4px; align-self:flex-start;" href="https://www.jw.org/ka/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90%E1%83%A1-%E1%83%93%E1%83%90-%E1%83%97%E1%83%A5%E1%83%95%E1%83%94%E1%83%9C/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90/%E1%83%AC%E1%83%90%E1%83%98%E1%83%99%E1%83%98%E1%83%97%E1%83%AE%E1%83%94%E1%83%97/" target="_blank" rel="noopener">🌐 ბიბლიის გახსნა (JW.org)</a>`);
     } else {
       if (p.publicTalk) {
         blocks.push(`<div class="prog-block"><div class="prog-block-title">🎙️ საჯარო მოხსენება</div><div class="prog-block-text">${escapeHtml(p.publicTalk)}</div></div>`);
@@ -2308,10 +2320,18 @@
     renderProgram();
   });
 
+  if (els.progTabBible) {
+    els.progTabBible.addEventListener('click', () => {
+      activeProgTab = 'bible';
+      renderProgram();
+    });
+  }
+
   els.editProgramBtn.addEventListener('click', () => {
     const p = state.program || defaultState().program;
     els.progWeekTitle.value = p.weekTitle || '';
     els.progTreasures.value = p.treasures || '';
+    if (els.progBibleReading) els.progBibleReading.value = p.bibleReading || '';
     els.progMinistry.value = p.ministry || '';
     els.progLiving.value = p.living || '';
     els.progPublicTalk.value = p.publicTalk || '';
@@ -2331,6 +2351,7 @@
     state.program = {
       weekTitle: els.progWeekTitle.value.trim(),
       treasures: els.progTreasures.value.trim(),
+      bibleReading: els.progBibleReading ? els.progBibleReading.value.trim() : '',
       ministry: els.progMinistry.value.trim(),
       living: els.progLiving.value.trim(),
       publicTalk: els.progPublicTalk.value.trim(),
