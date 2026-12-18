@@ -2237,9 +2237,10 @@ body.dark .bp-title {
 }
 
 .bp-chap-chip.done {
-  background: rgba(34, 197, 94, 0.16);
+  background: rgba(34, 197, 94, 0.14);
   border-color: #22c55e;
   color: #15803d;
+  opacity: 0.45;
 }
 
 body.dark .bp-chap-chip.done {
@@ -2317,6 +2318,7 @@ body.dark .bp-chap-chip.done {
 .bp-list-row.done {
   background: #e5e7eb;
   color: #9ca3af;
+  opacity: 0.55;
 }
 
 .bp-list-row.done .bp-row-text {
@@ -2346,13 +2348,6 @@ body.dark .bp-chap-chip.done {
 .bp-list-row.future .bp-row-text {
   color: #7f1d1d;
   font-weight: 700;
-}
-
-.bp-list-row.dimmed {
-  opacity: 0.36;
-  filter: grayscale(0.4);
-  cursor: pointer;
-  transition: opacity 0.2s ease, filter 0.2s ease;
 }
 
 .bp-row-wd {
