@@ -100,6 +100,9 @@
     programView: document.getElementById('programView'),
     shareProgramBtn: document.getElementById('shareProgramBtn'),
     programModal: document.getElementById('programModal'),
+    programModalTitle: document.getElementById('programModalTitle'),
+    progMidweekEditWrap: document.getElementById('progMidweekEditWrap'),
+    progWeekendEditWrap: document.getElementById('progWeekendEditWrap'),
     closeProgramModalBtn: document.getElementById('closeProgramModalBtn'),
     programForm: document.getElementById('programForm'),
     progWeekTitle: document.getElementById('progWeekTitle'),
@@ -2417,6 +2420,15 @@
 
   function openProgramModal() {
     const p = state.program || defaultState().program;
+    const isWeekend = activeProgTab === 'weekend';
+    if (els.programModalTitle) {
+      els.programModalTitle.textContent = isWeekend ? '🎙️ საჯარო - საგუშაგო' : '📖 ცხოვრება და მსახურება';
+    }
+    if (els.progMidweekEditWrap) els.progMidweekEditWrap.classList.toggle('hidden', isWeekend);
+    if (els.progWeekendEditWrap) els.progWeekendEditWrap.classList.toggle('hidden', !isWeekend);
+    if (els.progWeekTitle) els.progWeekTitle.classList.toggle('hidden', isWeekend);
+    if (els.progCalendarBtn) els.progCalendarBtn.classList.toggle('hidden', isWeekend);
+
     els.progWeekTitle.value = p.weekTitle || '';
     if (els.progWeekendDate) els.progWeekendDate.value = p.weekendDate || '';
     draftProgSections = JSON.parse(JSON.stringify(getProgramSections(p)));
