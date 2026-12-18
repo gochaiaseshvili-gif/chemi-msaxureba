@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chemi-msaxureba-v93';
+const CACHE_NAME = 'chemi-msaxureba-v94';
 const ASSETS = [
   './',
   './index.html',

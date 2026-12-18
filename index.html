@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=93">
+  <link rel="stylesheet" href="./styles.css?v=94">
 </head>
 <body>
   <div class="app-shell">
@@ -648,9 +648,14 @@
         </div>
         <div id="progLivingList" class="prog-dyn-list"></div>
 
-        <div class="prog-sec-head">
+        <div class="prog-sec-head" style="flex-wrap:wrap;">
           <span class="prog-section-label" style="margin:0;">🎙️ საჯარო - საგუშაგო</span>
-          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="weekend">+ დამატება</button>
+          <div style="display:flex; align-items:center; gap:4px; flex:1; justify-content:flex-end;">
+            <input id="progWeekendDate" type="text" placeholder="თვე და რიცხვი" style="width:118px; padding:5px 8px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.8rem; font-weight:700;">
+            <button id="progWeekendCalBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა" style="width:30px; height:30px; font-size:0.85rem;">📅</button>
+            <input id="progWeekendDatePicker" type="date" style="position:fixed; left:-9999px; opacity:0; width:1px; height:1px;">
+            <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="weekend">+ დამატება</button>
+          </div>
         </div>
         <div id="progWeekendList" class="prog-dyn-list"></div>
 
@@ -1174,6 +1179,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./firebase-sync.js"></script>
-  <script src="./app.js?v=93"></script>
+  <script src="./app.js?v=94"></script>
 </body>
 </html>

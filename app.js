@@ -105,6 +105,9 @@
     progWeekTitle: document.getElementById('progWeekTitle'),
     progCalendarBtn: document.getElementById('progCalendarBtn'),
     progWeekDatePicker: document.getElementById('progWeekDatePicker'),
+    progWeekendDate: document.getElementById('progWeekendDate'),
+    progWeekendCalBtn: document.getElementById('progWeekendCalBtn'),
+    progWeekendDatePicker: document.getElementById('progWeekendDatePicker'),
     progTopList: document.getElementById('progTopList'),
     progTreasuresList: document.getElementById('progTreasuresList'),
     progMinistryList: document.getElementById('progMinistryList'),
@@ -2213,10 +2216,32 @@
       blocks.push(`<a class="btn btn-sm btn-secondary" style="margin-top:4px; align-self:flex-start;" href="https://www.jw.org/ka/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90%E1%83%A1-%E1%83%93%E1%83%90-%E1%83%97%E1%83%A5%E1%83%95%E1%83%94%E1%83%9C/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90/%E1%83%AC%E1%83%90%E1%83%98%E1%83%99%E1%83%98%E1%83%97%E1%83%AE%E1%83%94%E1%83%97/" target="_blank" rel="noopener">🌐 ბიბლიის გახსნა (JW.org)</a>`);
     } else {
       const sec = getProgramSections(p);
-      for (const r of sec.weekend) {
-        if (r.label || r.value) {
-          blocks.push(`<div class="prog-block"><div class="prog-block-title">🎙️ ${escapeHtml(r.label || 'შეხვედრა')}</div><div class="prog-block-text">${escapeHtml(r.value || '')}</div></div>`);
+      const wRows = sec.weekend || [];
+      if (wRows.length > 0 || p.weekendDate) {
+        const renderedRows = [];
+        for (let i = 0; i < wRows.length; i++) {
+          const cur = wRows[i];
+          const next = wRows[i + 1];
+          const curLbl = cur.label || '';
+          const nextLbl = (next && next.label) || '';
+          if (curLbl.includes('საგუშაგო') && next && nextLbl.includes('წამკითხვ')) {
+            renderedRows.push(`
+              <div class="wt-row">
+                <span><strong>${escapeHtml(curLbl)}</strong> ${escapeHtml(cur.value || '')}</span>
+                <span><strong>${escapeHtml(nextLbl)}</strong> ${escapeHtml(next.value || '')}</span>
+              </div>`);
+            i++;
+          } else {
+            const lbl = curLbl ? `<strong>${escapeHtml(curLbl)}</strong> ` : '';
+            renderedRows.push(`<div class="wt-row"><span>${lbl}${escapeHtml(cur.value || '')}</span></div>`);
+          }
         }
+        blocks.push(`
+          <div class="wt-table-title">საჯარო მოხსენება და საგუშაგო კოშკის განხილვა</div>
+          <div class="mw-table wt-table">
+            <div class="wt-date-header">${escapeHtml(p.weekendDate || p.weekTitle || 'კვირის შეხვედრა')}</div>
+            ${renderedRows.join('')}
+          </div>`);
       }
     }
 
@@ -2288,8 +2313,11 @@
         { label: 'ლოცვა:', value: (p && p.closingPrayer) || '', purple: false }
       ],
       weekend: [
+        { label: 'ლოცვა:', value: (p && p.weekendOpeningPrayer) || '', purple: false },
         { label: 'საჯარო მოხსენება:', value: (p && p.publicTalk) || '', purple: false },
-        { label: '„საგუშაგო კოშკის“ შესწავლა:', value: (p && p.watchtower) || '', purple: false }
+        { label: 'საგუშაგო კოშკის განხილვა:', value: (p && p.watchtower) || '', purple: false },
+        { label: 'წამკითხველი:', value: (p && p.wtReader) || '', purple: false },
+        { label: 'ლოცვა:', value: (p && p.weekendClosingPrayer) || '', purple: false }
       ]
     };
   }
@@ -2366,9 +2394,31 @@
     });
   }
 
+  if (els.progWeekendCalBtn && els.progWeekendDatePicker) {
+    els.progWeekendCalBtn.addEventListener('click', () => {
+      if (typeof els.progWeekendDatePicker.showPicker === 'function') {
+        try { els.progWeekendDatePicker.showPicker(); return; } catch {}
+      }
+      els.progWeekendDatePicker.click();
+    });
+    els.progWeekendDatePicker.addEventListener('change', () => {
+      const val = els.progWeekendDatePicker.value;
+      if (!val) return;
+      const parts = val.split('-');
+      if (parts.length === 3) {
+        const mIdx = parseInt(parts[1], 10) - 1;
+        const day = parseInt(parts[2], 10);
+        if (MONTHS_KA[mIdx]) {
+          els.progWeekendDate.value = `${day} ${MONTHS_KA[mIdx]}`;
+        }
+      }
+    });
+  }
+
   function openProgramModal() {
     const p = state.program || defaultState().program;
     els.progWeekTitle.value = p.weekTitle || '';
+    if (els.progWeekendDate) els.progWeekendDate.value = p.weekendDate || '';
     draftProgSections = JSON.parse(JSON.stringify(getProgramSections(p)));
     ['top', 'treasures', 'ministry', 'living', 'weekend'].forEach(renderProgDynSection);
     els.progMyAssignment.value = p.myAssignment || '';
@@ -2400,6 +2450,7 @@
     state.program = {
       ...state.program,
       weekTitle: els.progWeekTitle.value.trim(),
+      weekendDate: els.progWeekendDate ? els.progWeekendDate.value.trim() : '',
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'

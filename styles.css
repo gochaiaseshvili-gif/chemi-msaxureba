@@ -1922,6 +1922,50 @@ body.dark .mw-purple {
   color: #c084fc;
 }
 
+/* Weekend Watchtower Table */
+.wt-table-title {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.96rem;
+  color: var(--text);
+  margin: 2px 0 6px;
+}
+
+.wt-table {
+  border-color: #1e293b;
+}
+
+.wt-date-header {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 7px 10px;
+  border-bottom: 1.5px solid #1e293b;
+  background: var(--surface);
+}
+
+.wt-row {
+  padding: 7px 10px;
+  border-bottom: 1px solid #93c5fd;
+  line-height: 1.4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.wt-row:nth-child(odd) {
+  border-bottom-color: #1e293b;
+}
+
+.wt-row:last-child {
+  border-bottom: none;
+}
+
+body.dark .wt-table,
+body.dark .wt-date-header {
+  border-color: var(--border);
+}
+
 .prog-sec-head {
   display: flex;
   align-items: center;
