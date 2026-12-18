@@ -99,6 +99,7 @@ service cloud.firestore {
     //   - mediaData: string (optional, <= 950000 chars; non-empty required if text is empty/absent)
     //   - fileName: string (optional, <= 200 chars)
     //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required)
+    //   - seenBy: map (optional, max 200 entries; { [uid]: name })
     //
     // ===============================================================
 
@@ -287,7 +288,7 @@ service cloud.firestore {
       return hasRequiredFields(['senderUid', 'senderName', 'createdAt']) &&
         hasOnlyAllowedFields([
           'senderUid', 'senderName', 'text', 'mediaType',
-          'mediaData', 'fileName', 'createdAt'
+          'mediaData', 'fileName', 'createdAt', 'seenBy'
         ]) &&
         data.senderUid is string && data.senderUid.size() > 0 && data.senderUid.size() <= 128 &&
         data.senderName is string && data.senderName.size() <= 120 &&
@@ -295,6 +296,7 @@ service cloud.firestore {
         (!('mediaType' in data) || (data.mediaType is string && data.mediaType in ['image', 'video', 'file'])) &&
         (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 950000)) &&
         (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200)) &&
+        (!('seenBy' in data) || (data.seenBy is map && data.seenBy.size() <= 200)) &&
         (('text' in data && data.text.size() >= 1) || ('mediaData' in data && data.mediaData.size() >= 1)) &&
         isValidTimestampOrTime(data.createdAt);
     }
@@ -498,7 +500,12 @@ service cloud.firestore {
           request.resource.data.senderUid == request.auth.uid &&
           (isAdmin() || isChatParticipant(chatId));
 
-        allow update: if false;
+        allow update: if isNotBlocked() &&
+          isValidMessage(request.resource.data) &&
+          (isAdmin() || isChatParticipant(chatId)) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy']) &&
+          request.resource.data.seenBy is map &&
+          request.resource.data.seenBy.size() <= 200;
         allow delete: if isAdmin();
       }
     }

@@ -279,6 +279,7 @@
     const msgDoc = {
       senderUid: currentUser.uid,
       senderName: chatPayload.lastSenderName,
+      seenBy: { [currentUser.uid]: chatPayload.lastSenderName },
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (clean) msgDoc.text = clean;
@@ -288,6 +289,17 @@
       if (fileName) msgDoc.fileName = fileName;
     }
     await db.collection('chats').doc(chatId).collection('messages').add(msgDoc);
+  }
+
+  async function markMessagesSeen(chatId, msgIds, viewerName) {
+    if (!db || !currentUser || !chatId || !Array.isArray(msgIds) || msgIds.length === 0) return;
+    const batch = db.batch();
+    const msgsCol = db.collection('chats').doc(chatId).collection('messages');
+    const cleanName = String(viewerName || currentUser.displayName || 'წევრი').slice(0, 120);
+    for (const id of msgIds.slice(0, 50)) {
+      batch.update(msgsCol.doc(id), { [`seenBy.${currentUser.uid}`]: cleanName });
+    }
+    await batch.commit();
   }
 
   // Territories (Admin assign, visibility & return + Publisher self-claim)
@@ -385,6 +397,7 @@
     subscribeMyChats,
     subscribeSharedCongregation,
     sendChatMessage,
+    markMessagesSeen,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
     claimAvailableTerritory,

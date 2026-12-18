@@ -311,6 +311,14 @@
     chatFileInput: document.getElementById('chatFileInput'),
     chatSendForm: document.getElementById('chatSendForm'),
     chatMessageInput: document.getElementById('chatMessageInput'),
+    msgInfoModal: document.getElementById('msgInfoModal'),
+    closeMsgInfoModalBtn: document.getElementById('closeMsgInfoModalBtn'),
+    msgInfoPreview: document.getElementById('msgInfoPreview'),
+    msgInfoSeenTitle: document.getElementById('msgInfoSeenTitle'),
+    msgInfoSeenList: document.getElementById('msgInfoSeenList'),
+    forwardModal: document.getElementById('forwardModal'),
+    closeForwardModalBtn: document.getElementById('closeForwardModalBtn'),
+    forwardTargetsList: document.getElementById('forwardTargetsList'),
     assignTerritoryModal: document.getElementById('assignTerritoryModal'),
     assignTerrModalTitle: document.getElementById('assignTerrModalTitle'),
     closeAssignTerrModalBtn: document.getElementById('closeAssignTerrModalBtn'),
@@ -3865,13 +3873,24 @@
     });
   }
 
+  let activeChatMessages = [];
+
   function renderChatMessages(msgs) {
     if (!els.chatMessagesList) return;
+    activeChatMessages = Array.isArray(msgs) ? msgs : [];
     const me = window.CloudSync ? window.CloudSync.getUser() : null;
     const myUid = me ? me.uid : '';
+    const myName = state.profile.name || (me && me.displayName) || 'მაუწყებელი';
     if (!msgs || msgs.length === 0) {
       els.chatMessagesList.innerHTML = '<p class="muted-small" style="text-align:center; margin:auto;">შეტყობინებები ჯერ არ არის — დაიწყეთ საუბარი 👋</p>';
       return;
+    }
+
+    const unseenIds = msgs
+      .filter(m => m.id && (!m.seenBy || !m.seenBy[myUid]))
+      .map(m => m.id);
+    if (unseenIds.length > 0 && activeChatId && window.CloudSync.markMessagesSeen) {
+      window.CloudSync.markMessagesSeen(activeChatId, unseenIds, myName).catch(() => {});
     }
 
     const colorMap = {};
@@ -3907,7 +3926,11 @@
           <div class="chat-bubble-sender">${escapeHtml(senderName)}</div>
           ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
           ${mediaHtml}
-          ${timeStr ? `<div class="chat-bubble-time">${timeStr}</div>` : ''}
+          <div class="chat-bubble-time">
+            ${timeStr ? `<span>${timeStr}</span>` : ''}
+            <button class="chat-msg-act" type="button" data-msg-info="${escapeHtml(m.id)}" title="ვინ ნახა">ℹ️</button>
+            <button class="chat-msg-act" type="button" data-msg-fwd="${escapeHtml(m.id)}" title="გაზიარება">↪️</button>
+          </div>
         </div>`;
     }).join('');
 
@@ -3917,7 +3940,126 @@
       });
     });
 
+    els.chatMessagesList.querySelectorAll('[data-msg-info]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = activeChatMessages.find(x => x.id === btn.dataset.msgInfo);
+        if (m) openMsgInfoModal(m);
+      });
+    });
+
+    els.chatMessagesList.querySelectorAll('[data-msg-fwd]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = activeChatMessages.find(x => x.id === btn.dataset.msgFwd);
+        if (m) openForwardModal(m);
+      });
+    });
+
     els.chatMessagesList.scrollTop = els.chatMessagesList.scrollHeight;
+  }
+
+  function openMsgInfoModal(m) {
+    if (!els.msgInfoModal) return;
+    const previewTxt = m.text || (m.mediaType === 'image' ? '🖼️ ფოტო' : m.mediaType === 'video' ? '🎥 ვიდეო' : `📄 ${m.fileName || 'დოკუმენტი'}`);
+    els.msgInfoPreview.textContent = `${m.senderName || 'წევრი'}: ${previewTxt}`;
+
+    const seenMap = m.seenBy && typeof m.seenBy === 'object' ? m.seenBy : {};
+    const entries = Object.entries(seenMap).filter(([uid]) => uid !== m.senderUid);
+    els.msgInfoSeenTitle.textContent = `👁️ ნახეს (${entries.length}):`;
+    if (entries.length === 0) {
+      els.msgInfoSeenList.innerHTML = '<p class="muted-small">სხვას ჯერ არ უნახავს.</p>';
+    } else {
+      els.msgInfoSeenList.innerHTML = entries.map(([uid, name]) => {
+        const dirUser = (chatDirectoryCache || []).find(u => u.uid === uid);
+        const displayName = (dirUser && dirUser.name) || name || 'წევრი';
+        return `
+          <div class="admin-row">
+            <div class="admin-row-title">👁️ ${escapeHtml(displayName)}</div>
+            <span class="state-badge running">✓ ნახა</span>
+          </div>`;
+      }).join('');
+    }
+    els.msgInfoModal.classList.remove('hidden');
+  }
+
+  if (els.closeMsgInfoModalBtn) {
+    els.closeMsgInfoModalBtn.addEventListener('click', () => els.msgInfoModal.classList.add('hidden'));
+  }
+  if (els.msgInfoModal) {
+    els.msgInfoModal.addEventListener('click', (e) => {
+      if (e.target === els.msgInfoModal) els.msgInfoModal.classList.add('hidden');
+    });
+  }
+
+  function openForwardModal(m) {
+    if (!els.forwardModal) return;
+    const me = window.CloudSync ? window.CloudSync.getUser() : null;
+    const myUid = me ? me.uid : '';
+    const myName = state.profile.name || (me && me.displayName) || 'მაუწყებელი';
+
+    const targets = [];
+    for (const g of (chatGroupsCache || [])) {
+      targets.push({
+        chatId: `grp_${g.id}`,
+        meta: { type: 'group', groupId: g.id, participants: g.memberUids || [myUid], title: `👥 ${g.name}` },
+        label: `👥 ${g.name}`,
+        sub: 'ჯგუფი'
+      });
+    }
+    for (const u of (chatDirectoryCache || [])) {
+      if (u.uid === myUid) continue;
+      const uName = u.name || u.email || u.uid;
+      targets.push({
+        chatId: [myUid, u.uid].sort().join('__'),
+        meta: { type: 'dm', participants: [myUid, u.uid], title: `💬 ${uName}` },
+        label: uName,
+        sub: 'პირადი ჩატი'
+      });
+    }
+
+    if (targets.length === 0) {
+      els.forwardTargetsList.innerHTML = '<p class="muted-small">ჯგუფები ან წევრები ვერ მოიძებნა.</p>';
+    } else {
+      els.forwardTargetsList.innerHTML = targets.map((t, i) => `
+        <div class="admin-row" style="cursor:pointer;" data-fwd-idx="${i}">
+          <div>
+            <div class="admin-row-title">${escapeHtml(t.label)}</div>
+            <div class="admin-row-sub">${escapeHtml(t.sub)}</div>
+          </div>
+          <span class="btn btn-sm btn-primary">↪️ გაგზავნა</span>
+        </div>
+      `).join('');
+
+      els.forwardTargetsList.querySelectorAll('[data-fwd-idx]').forEach(row => {
+        row.addEventListener('click', async () => {
+          const target = targets[parseInt(row.dataset.fwdIdx, 10)];
+          if (!target) return;
+          const payload = {
+            text: m.text || '',
+            mediaType: m.mediaType || '',
+            mediaData: m.mediaData || '',
+            fileName: m.fileName || ''
+          };
+          try {
+            lastLocalChatSendMs = Date.now();
+            await window.CloudSync.sendChatMessage(target.chatId, target.meta, payload, myName);
+            els.forwardModal.classList.add('hidden');
+            showToast(`გაზიარდა: ${target.label} ↪️`);
+          } catch {
+            showToast('გაზიარება ვერ მოხერხდა');
+          }
+        });
+      });
+    }
+    els.forwardModal.classList.remove('hidden');
+  }
+
+  if (els.closeForwardModalBtn) {
+    els.closeForwardModalBtn.addEventListener('click', () => els.forwardModal.classList.add('hidden'));
+  }
+  if (els.forwardModal) {
+    els.forwardModal.addEventListener('click', (e) => {
+      if (e.target === els.forwardModal) els.forwardModal.classList.add('hidden');
+    });
   }
 
   function isChatMuted(chatId) {
