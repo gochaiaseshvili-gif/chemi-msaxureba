@@ -2275,7 +2275,7 @@
       const mName = MONTHS_KA[now.getMonth()] || '';
       const isDailyDone = Boolean(state.dailyTextDone && state.dailyTextDone[todayIso]);
       const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
-      const jwlUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=es${String(y).slice(-2)}&srcid=share`;
+      const jwlUrl = `jwlibrary://`;
       blocks.push(`
         <div class="bp-card" style="gap:10px;">
           <div class="bp-head-row">
