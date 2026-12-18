@@ -3887,8 +3887,74 @@
   }
 
   let activeChatMessages = [];
+  const localMediaMem = new Map();
 
-  function renderChatMessages(msgs) {
+  function openMediaDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('No IDB'));
+      const req = indexedDB.open('ChemiMsaxurebaMedia', 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('chat_media')) {
+          req.result.createObjectStore('chat_media', { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function getLocalMedia(msgId) {
+    if (!msgId) return '';
+    if (localMediaMem.has(msgId)) return localMediaMem.get(msgId);
+    try {
+      const db = await openMediaDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction('chat_media', 'readonly');
+        const req = tx.objectStore('chat_media').get(msgId);
+        req.onsuccess = () => {
+          const val = req.result ? req.result.data : '';
+          if (val) localMediaMem.set(msgId, val);
+          resolve(val || '');
+        };
+        req.onerror = () => resolve('');
+      });
+    } catch {
+      return '';
+    }
+  }
+
+  async function saveLocalMedia(msgId, dataUrl) {
+    if (!msgId || !dataUrl) return;
+    localMediaMem.set(msgId, dataUrl);
+    try {
+      const db = await openMediaDb();
+      await new Promise((resolve) => {
+        const tx = db.transaction('chat_media', 'readwrite');
+        tx.objectStore('chat_media').put({ id: msgId, data: dataUrl });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    } catch {}
+  }
+
+  async function cacheAndCleanupChatMedia(msgs, myUid) {
+    if (!activeChatId || !activeChatMeta || !Array.isArray(msgs)) return;
+    const participants = Array.isArray(activeChatMeta.participants) ? activeChatMeta.participants : [];
+    for (const m of msgs) {
+      if (!m.id || !m.mediaData) continue;
+      await saveLocalMedia(m.id, m.mediaData);
+      const seen = { ...(m.seenBy || {}), [myUid]: true };
+      const shouldClear = activeChatMeta.type === 'dm'
+        ? (m.senderUid !== myUid)
+        : (participants.length > 0 && participants.every(uid => Boolean(seen[uid])));
+      if (shouldClear && window.CloudSync && window.CloudSync.clearMessageMedia) {
+        const fallback = m.text || (m.mediaType === 'audio' ? '🎤 ხმოვანი (შენახულია)' : m.mediaType === 'image' ? '🖼️ ფოტო (შენახულია)' : m.mediaType === 'video' ? '🎥 ვიდეო (შენახულია)' : `📄 ${m.fileName || 'ფაილი'} (შენახულია)`);
+        window.CloudSync.clearMessageMedia(activeChatId, m.id, fallback).catch(() => {});
+      }
+    }
+  }
+
+  async function renderChatMessages(msgs) {
     if (!els.chatMessagesList) return;
     activeChatMessages = Array.isArray(msgs) ? msgs : [];
     const me = window.CloudSync ? window.CloudSync.getUser() : null;
@@ -3905,6 +3971,7 @@
     if (unseenIds.length > 0 && activeChatId && window.CloudSync.markMessagesSeen) {
       window.CloudSync.markMessagesSeen(activeChatId, unseenIds, myName).catch(() => {});
     }
+    cacheAndCleanupChatMedia(msgs, myUid);
 
     const colorMap = {};
     let nextColorIdx = 0;
@@ -3917,6 +3984,12 @@
       return `chat-u${colorMap[uid]}`;
     };
 
+    const resolvedMedia = {};
+    for (const m of msgs) {
+      if (m.mediaData) resolvedMedia[m.id] = m.mediaData;
+      else if (m.mediaType && m.id) resolvedMedia[m.id] = await getLocalMedia(m.id);
+    }
+
     els.chatMessagesList.innerHTML = msgs.map(m => {
       const isMine = m.senderUid === myUid;
       const dirUser = (chatDirectoryCache || []).find(u => u.uid === m.senderUid);
@@ -3924,18 +3997,19 @@
       const colorCls = isMine ? '' : getSenderColorClass(m.senderUid);
       const dt = m.createdAt && typeof m.createdAt.toDate === 'function' ? m.createdAt.toDate() : null;
       const timeStr = dt ? `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : '';
+      const mediaSrc = resolvedMedia[m.id] || '';
       let mediaHtml = '';
-      if (m.mediaData) {
+      if (mediaSrc) {
         if (m.mediaType === 'image') {
-          mediaHtml = `<img class="chat-media-img" src="${m.mediaData}" data-chat-img="${escapeHtml(m.id)}" alt="ფოტო">`;
+          mediaHtml = `<img class="chat-media-img" src="${mediaSrc}" data-chat-img="${escapeHtml(m.id)}" alt="ფოტო">`;
         } else if (m.mediaType === 'video') {
-          mediaHtml = `<video class="chat-media-video" controls playsinline src="${m.mediaData}"></video>`;
+          mediaHtml = `<video class="chat-media-video" controls playsinline src="${mediaSrc}"></video>`;
         } else if (m.mediaType === 'audio') {
-          mediaHtml = `<audio class="chat-media-audio" controls preload="metadata" src="${m.mediaData}"></audio>`;
+          mediaHtml = `<audio class="chat-media-audio" controls preload="metadata" src="${mediaSrc}"></audio>`;
         } else {
           const badge = getFileBadgeInfo(m.fileName || '');
           mediaHtml = `
-            <a class="chat-file-card" href="${m.mediaData}" download="${escapeHtml(m.fileName || 'document')}">
+            <a class="chat-file-card" href="${mediaSrc}" download="${escapeHtml(m.fileName || 'document')}">
               <span class="chat-file-logo" style="background:${badge.color};">${escapeHtml(badge.ext)}</span>
               <span class="chat-file-meta">
                 <span>${escapeHtml(m.fileName || 'დოკუმენტი')}</span>
@@ -4056,10 +4130,11 @@
         row.addEventListener('click', async () => {
           const target = targets[parseInt(row.dataset.fwdIdx, 10)];
           if (!target) return;
+          const mediaSrc = m.mediaData || (m.mediaType ? await getLocalMedia(m.id) : '');
           const payload = {
             text: m.text || '',
-            mediaType: m.mediaType || '',
-            mediaData: m.mediaData || '',
+            mediaType: mediaSrc ? (m.mediaType || '') : '',
+            mediaData: mediaSrc,
             fileName: m.fileName || ''
           };
           try {

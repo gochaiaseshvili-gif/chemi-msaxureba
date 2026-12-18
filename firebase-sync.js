@@ -303,6 +303,14 @@
     await batch.commit();
   }
 
+  async function clearMessageMedia(chatId, msgId, fallbackText) {
+    if (!db || !currentUser || !chatId || !msgId) return;
+    await db.collection('chats').doc(chatId).collection('messages').doc(msgId).update({
+      mediaData: '',
+      text: String(fallbackText || '📥 შენახულია მოწყობილობაში').slice(0, 2000)
+    });
+  }
+
   // Territories (Admin assign, visibility & return + Publisher self-claim)
   async function fetchAssignedTerritories() {
     if (!db || !currentUser) return [];
@@ -399,6 +407,7 @@
     subscribeSharedCongregation,
     sendChatMessage,
     markMessagesSeen,
+    clearMessageMedia,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
     claimAvailableTerritory,

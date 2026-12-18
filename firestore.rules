@@ -503,9 +503,18 @@ service cloud.firestore {
         allow update: if isNotBlocked() &&
           isValidMessage(request.resource.data) &&
           (isAdmin() || isChatParticipant(chatId)) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy']) &&
-          request.resource.data.seenBy is map &&
-          request.resource.data.seenBy.size() <= 200;
+          (
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy']) &&
+              request.resource.data.seenBy is map &&
+              request.resource.data.seenBy.size() <= 200
+            ) ||
+            (
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy', 'mediaData', 'text']) &&
+              (!('mediaData' in request.resource.data) || request.resource.data.mediaData == '') &&
+              ('text' in request.resource.data && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000)
+            )
+          );
         allow delete: if isAdmin();
       }
     }
