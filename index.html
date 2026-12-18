@@ -649,8 +649,13 @@
         </div>
 
         <div class="prog-section-label">📖 ბიბლიის კითხვა</div>
-        <div class="form-group">
-          <input id="progBibleReading" type="text" placeholder="მაგ: ფსალმუნი 119:1–24 • მკითხველი...">
+        <div class="time-inputs-row">
+          <div class="form-group">
+            <input id="progBibleReading" type="text" placeholder="მაგ: ფსალმუნი 119:1–24">
+          </div>
+          <div class="form-group">
+            <input id="progBibleReader" type="text" placeholder="👤 ვინ წაიკითხავს">
+          </div>
         </div>
 
         <div class="prog-section-label">🗣️ გაუმჯობესდი ქადაგებასა და სწავლებაში</div>
@@ -968,6 +973,16 @@
           <div class="form-group">
             <label for="adminWeekTitleInput">კვირის სათაური</label>
             <input id="adminWeekTitleInput" type="text" placeholder="მაგ: 14–20 დეკემბერი">
+          </div>
+          <div class="time-inputs-row">
+            <div class="form-group">
+              <label for="adminBibleReadingInput">📖 ბიბლიის კითხვა</label>
+              <input id="adminBibleReadingInput" type="text" placeholder="მაგ: ფსალმ. 119">
+            </div>
+            <div class="form-group">
+              <label for="adminBibleReaderInput">👤 ვინ წაიკითხავს</label>
+              <input id="adminBibleReaderInput" type="text" placeholder="სახელი და გვარი">
+            </div>
           </div>
           <button class="btn btn-primary btn-full" type="submit">📤 ყველასთან გამოქვეყნება</button>
         </form>
