@@ -2279,8 +2279,9 @@
         blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${brLines.join('<br>')}</div></div>`);
       }
 
-      const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', doneDays: {} };
+      const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', doneDays: {}, planPicked: false };
       const years = [1, 2, 3, 4, 5].includes(bp.years) ? bp.years : 1;
+      const showYearPicker = !bp.planPicked || bpForceShowYears;
       const totalDays = years * 365;
       if (!bp.startDate) {
         bp.startDate = getTodayIsoLocal();
@@ -2302,8 +2303,9 @@
       blocks.push(`
         <div class="bp-card">
           <div class="bp-head-row">
-            <div class="bp-title">📅 ბიბლიის კითხვის გეგმა</div>
+            <div class="bp-title">📅 ბიბლიის კითხვის გეგმა ${bp.planPicked ? `<span class="bp-plan-pill">${years}-წლიანი</span>` : ''}</div>
             <div class="bp-start-wrap">
+              ${bp.planPicked ? `<button type="button" class="btn btn-sm btn-secondary" data-bp-change-plan style="padding:4px 8px; font-size:0.75rem;">${showYearPicker ? 'დამალვა' : 'გეგმის შეცვლა'}</button>` : ''}
               ${curDay !== todayDay ? `<button type="button" class="btn btn-sm btn-secondary" data-bp-today style="padding:4px 8px; font-size:0.75rem;">დღეს</button>` : ''}
               <div style="position:relative; display:inline-flex;">
                 <button type="button" class="btn btn-sm btn-secondary" title="დაწყების თარიღის შეცვლა" style="padding:4px 8px; font-size:0.75rem;">🗓️ ${escapeHtml(formatBibleDayDate(bp.startDate, 1))}</button>
@@ -2311,9 +2313,10 @@
               </div>
             </div>
           </div>
-          <div class="bp-years-row">
-            ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
-          </div>
+          ${showYearPicker ? `
+            <div class="bp-years-row">
+              ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
+            </div>` : ''}
           <div class="bp-progress-wrap">
             <div class="bp-progress-text">პროგრესი: <strong>${doneCount} / ${totalDays}</strong> დღე (${pct}%)</div>
             <div class="bp-progress-bar"><div class="bp-progress-fill" style="width:${pct}%;"></div></div>
@@ -2447,6 +2450,7 @@
 
   let bpShowAllBooks = false;
   let bpSelectedBookIdx = null;
+  let bpForceShowYears = false;
 
   function getTodayIsoLocal() {
     const d = new Date();
@@ -2522,7 +2526,14 @@
       if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
       state.biblePlan.years = years;
       state.biblePlan.currentDay = 1;
+      state.biblePlan.planPicked = true;
+      bpForceShowYears = false;
       saveState();
+      renderProgram();
+      return;
+    }
+    if (e.target.closest('[data-bp-change-plan]')) {
+      bpForceShowYears = !bpForceShowYears;
       renderProgram();
       return;
     }
