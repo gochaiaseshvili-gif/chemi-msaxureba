@@ -634,15 +634,12 @@
   <!-- Modal: Congregation Meeting Program -->
   <div id="programModal" class="modal-backdrop hidden">
     <div class="modal-sheet modal-sheet-scroll">
-      <div class="modal-header">
-        <h3>📖 კრების პროგრამა</h3>
+      <div class="modal-header" style="gap:8px;">
+        <h3 style="white-space:nowrap;">📖 კრების პროგრამა</h3>
+        <input id="progWeekTitle" type="text" placeholder="თვე და რიცხვი" style="flex:1; min-width:110px; padding:6px 10px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.86rem; font-weight:700;">
         <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="programForm">
-        <div class="form-group">
-          <label for="progWeekTitle">კვირის თარიღი (ცისფერი სათაური)</label>
-          <input id="progWeekTitle" type="text" placeholder="მაგ: 6 ოქტომბერი">
-        </div>
         <div class="time-inputs-row">
           <div class="form-group">
             <label for="progChairman">• თავმჯდომარე</label>
