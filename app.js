@@ -304,6 +304,7 @@
     chatMessagesList: document.getElementById('chatMessagesList'),
     chatEmojiBar: document.getElementById('chatEmojiBar'),
     chatEmojiToggleBtn: document.getElementById('chatEmojiToggleBtn'),
+    chatAttachBtn: document.getElementById('chatAttachBtn'),
     chatFileInput: document.getElementById('chatFileInput'),
     chatSendForm: document.getElementById('chatSendForm'),
     chatMessageInput: document.getElementById('chatMessageInput'),
@@ -1620,7 +1621,7 @@
     els.mapModal.classList.add('hidden');
   }
 
-  function compressMapImage(file) {
+  function compressMapImage(file, maxDim = 1200, startQuality = 0.78) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onerror = reject;
@@ -1628,14 +1629,20 @@
         const img = new Image();
         img.onerror = reject;
         img.onload = () => {
-          const maxW = 1400;
-          const scale = img.width > maxW ? maxW / img.width : 1;
+          const longest = Math.max(img.width, img.height);
+          const scale = longest > maxDim ? maxDim / longest : 1;
           const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          resolve(canvas.toDataURL('image/jpeg', 0.82));
+          let q = startQuality;
+          let out = canvas.toDataURL('image/jpeg', q);
+          while (out.length > 750000 && q > 0.35) {
+            q -= 0.15;
+            out = canvas.toDataURL('image/jpeg', q);
+          }
+          resolve(out);
         };
         img.src = reader.result;
       };
@@ -4075,6 +4082,12 @@
     });
   }
 
+  if (els.chatAttachBtn && els.chatFileInput) {
+    els.chatAttachBtn.addEventListener('click', () => {
+      els.chatFileInput.click();
+    });
+  }
+
   if (els.chatFileInput) {
     els.chatFileInput.addEventListener('change', async (e) => {
       const file = e.target.files[0];
@@ -4082,10 +4095,11 @@
       if (!file || !activeChatId || !activeChatMeta) return;
       const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
       const caption = els.chatMessageInput.value.trim();
+      showToast('იგზავნება... ⏳');
       try {
         let payload = null;
-        if (file.type.startsWith('image/')) {
-          const compressed = await compressMapImage(file);
+        if (file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)$/i.test(file.name)) {
+          const compressed = await compressMapImage(file, 960, 0.72);
           payload = { text: caption, mediaType: 'image', mediaData: compressed, fileName: file.name };
         } else {
           if (file.size > 700 * 1024) {
@@ -4102,9 +4116,10 @@
             showToast('ფაილი ძალიან დიდია (მაქს. 700 KB)');
             return;
           }
+          const isVid = file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name);
           payload = {
             text: caption,
-            mediaType: file.type.startsWith('video/') ? 'video' : 'file',
+            mediaType: isVid ? 'video' : 'file',
             mediaData: dataUrl,
             fileName: file.name
           };
@@ -4113,8 +4128,8 @@
         if (els.chatEmojiBar) els.chatEmojiBar.classList.add('hidden');
         lastLocalChatSendMs = Date.now();
         await window.CloudSync.sendChatMessage(activeChatId, activeChatMeta, payload, myName);
-      } catch {
-        showToast('ფაილის გაგზავნა ვერ მოხერხდა');
+      } catch (err) {
+        showToast(`გაგზავნა ვერ მოხერხდა${err && err.code ? ` (${err.code})` : ''}`);
       }
     });
   }
