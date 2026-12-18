@@ -310,9 +310,7 @@
     chatEmojiBar: document.getElementById('chatEmojiBar'),
     chatEmojiToggleBtn: document.getElementById('chatEmojiToggleBtn'),
     chatGalleryBtn: document.getElementById('chatGalleryBtn'),
-    chatDocBtn: document.getElementById('chatDocBtn'),
     chatGalleryInput: document.getElementById('chatGalleryInput'),
-    chatFileInput: document.getElementById('chatFileInput'),
     chatSendForm: document.getElementById('chatSendForm'),
     chatMessageInput: document.getElementById('chatMessageInput'),
     chatVoiceCancelBtn: document.getElementById('chatVoiceCancelBtn'),
@@ -4442,10 +4440,6 @@
   if (els.chatGalleryBtn && els.chatGalleryInput) {
     els.chatGalleryBtn.addEventListener('click', () => els.chatGalleryInput.click());
     els.chatGalleryInput.addEventListener('change', handleChatFileSelected);
-  }
-  if (els.chatDocBtn && els.chatFileInput) {
-    els.chatDocBtn.addEventListener('click', () => els.chatFileInput.click());
-    els.chatFileInput.addEventListener('change', handleChatFileSelected);
   }
 
   // Voice Message Recording (🎤)
