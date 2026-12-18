@@ -354,6 +354,7 @@
     saveProfileBtn: document.getElementById('saveProfileBtn'),
     exportBackupBtn: document.getElementById('exportBackupBtn'),
     importBackupInput: document.getElementById('importBackupInput'),
+    resetBiblePlanBtn: document.getElementById('resetBiblePlanBtn'),
 
     entryModal: document.getElementById('entryModal'),
     entryModalTitle: document.getElementById('entryModalTitle'),
@@ -392,7 +393,7 @@
       returnVisits: [], // [{id, name, address, topic, nextDate, note, updatedAt}]
       serviceMeetings: [], // [{id, day, time, place, mapLink}]
       mutedChats: {}, // { [chatId]: true }
-      biblePlan: { years: 1, currentDay: 1, startDate: '', doneDays: {} },
+      biblePlan: { years: 1, currentDay: 1, startDate: '', startOffset: 0, doneDays: {}, planPicked: false },
       schedule: {
         midweekDay: 'ხუთშაბათი',
         midweekTime: '19:00',
@@ -1467,6 +1468,27 @@
     });
   }
 
+  if (els.resetBiblePlanBtn) {
+    els.resetBiblePlanBtn.addEventListener('click', () => {
+      if (!confirm('ნამდვილად გსურთ ბიბლიის კითხვის გეგმის განულება და ახლიდან არჩევა?')) return;
+      state.biblePlan = {
+        years: 1,
+        currentDay: 1,
+        startDate: getTodayIsoLocal(),
+        startOffset: 0,
+        doneDays: {},
+        planPicked: false
+      };
+      bpForceShowYears = true;
+      bpShowAllBooks = false;
+      bpSelectedBookIdx = null;
+      bpSelectedChapNum = null;
+      saveState();
+      renderProgram();
+      showToast('ბიბლიის კითხვის გეგმა განულდა 🔄');
+    });
+  }
+
   // Backup Export / Import
   els.exportBackupBtn.addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -2279,8 +2301,9 @@
         blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${brLines.join('<br>')}</div></div>`);
       }
 
-      const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', doneDays: {}, planPicked: false };
+      const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', startOffset: 0, doneDays: {}, planPicked: false };
       const years = [1, 2, 3, 4, 5].includes(bp.years) ? bp.years : 1;
+      const startOffset = Number.isInteger(bp.startOffset) ? bp.startOffset : 0;
       const showYearPicker = !bp.planPicked || bpForceShowYears;
       const totalDays = years * 365;
       if (!bp.startDate) {
@@ -2300,11 +2323,12 @@
         }
       }
 
-      const startChIdx = Math.floor(((curDay - 1) * 1189) / totalDays);
+      const startChIdx = (Math.floor(((curDay - 1) * 1189) / totalDays) + startOffset) % 1189;
       const curBookInfo = bookIndexAtChapter(startChIdx);
       const showBooks = Boolean(bpShowAllBooks);
       const selBookIdx = bpSelectedBookIdx !== null ? bpSelectedBookIdx : curBookInfo.bookIdx;
       const selBookCount = BIBLE_BOOKS_KA[selBookIdx][1];
+      const selChapNum = bpSelectedChapNum !== null ? Math.min(selBookCount, Math.max(1, bpSelectedChapNum)) : (selBookIdx === curBookInfo.bookIdx ? curBookInfo.ch : 1);
 
       const winStart = Math.max(1, curDay - 15);
       const winEnd = Math.min(totalDays, curDay + 45);
@@ -2327,8 +2351,8 @@
         const isToday = d === todayDay;
         const isBehind = !isDone && d < todayDay;
         const rowCls = isDone ? 'done' : (isToday ? 'today' : (isBehind ? 'behind' : 'future'));
-        const rText = getBibleReadingForDay(years, d);
-        const dStartCh = Math.floor(((d - 1) * 1189) / totalDays);
+        const rText = getBibleReadingForDay(years, d, startOffset);
+        const dStartCh = (Math.floor(((d - 1) * 1189) / totalDays) + startOffset) % 1189;
         const dBook = bookIndexAtChapter(dStartCh);
         const jwUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&bible=${String(dBook.bookIdx + 1).padStart(2, '0')}${String(dBook.ch).padStart(3, '0')}000&srcid=share`;
 
@@ -2373,30 +2397,30 @@
               <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
             </div>
             <button type="button" class="bp-foot-btn" data-bp-change-plan title="გეგმის შეცვლა (1–5 წელი)"><span>⚙️</span><small>წლები</small></button>
-            <button type="button" class="bp-foot-btn" data-bp-reset title="გეგმის განულება და ახლიდან არჩევა"><span>🔄</span><small>განულება</small></button>
           </div>
 
           ${showBooks ? `
             <div class="bp-books-browser" style="padding:10px;">
               <div class="bp-jump-row" style="margin-bottom:6px;">
                 <select class="bp-select" data-bp-book-select aria-label="ბიბლიის წიგნი">
-                  ${BIBLE_BOOKS_KA.map((b, bi) => `<option value="${bi}" ${bi === curBookInfo.bookIdx ? 'selected' : ''}>${bi + 1}. ${escapeHtml(b[0])}</option>`).join('')}
+                  ${BIBLE_BOOKS_KA.map((b, bi) => `<option value="${bi}" ${bi === selBookIdx ? 'selected' : ''}>${bi + 1}. ${escapeHtml(b[0])}</option>`).join('')}
                 </select>
                 <select class="bp-select bp-select-chap" data-bp-chap-select aria-label="თავი">
-                  ${Array.from({ length: BIBLE_BOOKS_KA[curBookInfo.bookIdx][1] }, (_, ci) => `<option value="${ci + 1}" ${ci + 1 === curBookInfo.ch ? 'selected' : ''}>თავი ${ci + 1}</option>`).join('')}
+                  ${Array.from({ length: selBookCount }, (_, ci) => `<option value="${ci + 1}" ${ci + 1 === selChapNum ? 'selected' : ''}>თავი ${ci + 1}</option>`).join('')}
                 </select>
+                <button type="button" class="btn btn-sm btn-primary" data-bp-start-from-pick>▶️ დაწყება</button>
               </div>
               <div class="bp-books-grid">
                 ${BIBLE_BOOKS_KA.map((b, bi) => `<button type="button" class="bp-book-chip ${bi === selBookIdx ? 'active' : ''}" data-bp-pick-book="${bi}">${escapeHtml(b[0])}</button>`).join('')}
               </div>
-              <div class="bp-chaps-title">${escapeHtml(BIBLE_BOOKS_KA[selBookIdx][0])} — აირჩიეთ თავი:</div>
+              <div class="bp-chaps-title">${escapeHtml(BIBLE_BOOKS_KA[selBookIdx][0])} — აირჩიეთ თავი და დააჭირეთ „დაწყება“-ს:</div>
               <div class="bp-chaps-grid">
                 ${Array.from({ length: selBookCount }, (_, ci) => {
                   const chNum = ci + 1;
-                  const chDay = chapterToDay(years, selBookIdx, chNum);
+                  const chDay = chapterToDay(years, selBookIdx, chNum, startOffset);
                   const chDone = Boolean(doneMap[chDay]);
-                  const isCurrent = chDay === curDay;
-                  return `<button type="button" class="bp-chap-chip ${chDone ? 'done' : ''} ${isCurrent ? 'current' : ''}" data-bp-pick-chap="${selBookIdx}:${chNum}">${chNum}</button>`;
+                  const isPicked = chNum === selChapNum;
+                  return `<button type="button" class="bp-chap-chip ${chDone ? 'done' : ''} ${isPicked ? 'current' : ''}" data-bp-pick-chap="${selBookIdx}:${chNum}">${chNum}</button>`;
                 }).join('')}
               </div>
             </div>` : ''}
@@ -2490,6 +2514,7 @@
 
   let bpShowAllBooks = false;
   let bpSelectedBookIdx = null;
+  let bpSelectedChapNum = null;
   let bpForceShowYears = false;
 
   function getTodayIsoLocal() {
@@ -2539,23 +2564,28 @@
     return bookIndexAtChapter(idx);
   }
 
-  function chapterToDay(years, bookIdx, chapNum) {
+  function getGlobalChapterIndex(bookIdx, chapNum) {
+    let idx = 0;
+    for (let i = 0; i < bookIdx; i++) idx += BIBLE_BOOKS_KA[i][1];
+    return idx + Math.max(0, chapNum - 1);
+  }
+
+  function chapterToDay(years, bookIdx, chapNum, startOffset = 0) {
     const totalDays = years * 365;
-    let globalIdx = 0;
-    for (let i = 0; i < bookIdx; i++) globalIdx += BIBLE_BOOKS_KA[i][1];
-    globalIdx += Math.max(0, chapNum - 1);
-    let day = Math.max(1, Math.min(totalDays, Math.floor((globalIdx * totalDays) / 1189) + 1));
-    while (day < totalDays && Math.floor((day * 1189) / totalDays) - 1 < globalIdx) {
+    const globalIdx = getGlobalChapterIndex(bookIdx, chapNum);
+    const relIdx = (globalIdx - startOffset + 1189) % 1189;
+    let day = Math.max(1, Math.min(totalDays, Math.floor((relIdx * totalDays) / 1189) + 1));
+    while (day < totalDays && Math.floor((day * 1189) / totalDays) - 1 < relIdx) {
       day++;
     }
     return day;
   }
 
-  function getBibleReadingForDay(years, day) {
+  function getBibleReadingForDay(years, day, startOffset = 0) {
     const totalDays = years * 365;
     const totalChapters = 1189;
-    const startIdx = Math.floor(((day - 1) * totalChapters) / totalDays);
-    const endIdx = Math.max(startIdx, Math.floor((day * totalChapters) / totalDays) - 1);
+    const startIdx = (Math.floor(((day - 1) * totalChapters) / totalDays) + startOffset) % totalChapters;
+    const endIdx = (Math.max(Math.floor(((day - 1) * totalChapters) / totalDays), Math.floor((day * totalChapters) / totalDays) - 1) + startOffset) % totalChapters;
     const s = chapterAtIndex(startIdx);
     const e = chapterAtIndex(endIdx);
     if (s.name === e.name) {
@@ -2669,22 +2699,40 @@
       renderProgram();
       return;
     }
+    if (e.target.closest('[data-bp-start-from-pick]')) {
+      const bookEl = els.programView.querySelector('[data-bp-book-select]');
+      const chapEl = els.programView.querySelector('[data-bp-chap-select]');
+      const bi = bookEl ? parseInt(bookEl.value, 10) : (bpSelectedBookIdx || 0);
+      const ch = chapEl ? parseInt(chapEl.value, 10) : (bpSelectedChapNum || 1);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), startOffset: 0, doneDays: {}, planPicked: true };
+      const y = state.biblePlan.years || 1;
+      state.biblePlan.startOffset = getGlobalChapterIndex(bi, ch);
+      state.biblePlan.startDate = getTodayIsoLocal();
+      state.biblePlan.currentDay = 1;
+      if (!state.biblePlan.doneDays) state.biblePlan.doneDays = {};
+      state.biblePlan.doneDays[y] = {};
+      state.biblePlan.planPicked = true;
+      bpForceShowYears = false;
+      bpShowAllBooks = false;
+      bpSelectedBookIdx = bi;
+      bpSelectedChapNum = ch;
+      saveState();
+      renderProgram();
+      showToast(`გეგმა დაიწყო: ${BIBLE_BOOKS_KA[bi][0]} ${ch}-დან 📖`);
+      return;
+    }
     const pickBookBtn = e.target.closest('[data-bp-pick-book]');
     if (pickBookBtn) {
       bpSelectedBookIdx = parseInt(pickBookBtn.dataset.bpPickBook, 10);
+      bpSelectedChapNum = 1;
       renderProgram();
       return;
     }
     const pickChapBtn = e.target.closest('[data-bp-pick-chap]');
     if (pickChapBtn) {
       const [bStr, cStr] = pickChapBtn.dataset.bpPickChap.split(':');
-      const bi = parseInt(bStr, 10);
-      const ch = parseInt(cStr, 10);
-      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
-      const y = state.biblePlan.years || 1;
-      state.biblePlan.currentDay = chapterToDay(y, bi, ch);
-      bpSelectedBookIdx = bi;
-      saveState();
+      bpSelectedBookIdx = parseInt(bStr, 10);
+      bpSelectedChapNum = parseInt(cStr, 10);
       renderProgram();
     }
   });
@@ -2692,7 +2740,7 @@
   els.programView.addEventListener('change', (e) => {
     const startInp = e.target.closest('[data-bp-start-date]');
     if (startInp && startInp.value) {
-      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: startInp.value, doneDays: {} };
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: startInp.value, startOffset: 0, doneDays: {} };
       state.biblePlan.startDate = startInp.value;
       const totalDays = (state.biblePlan.years || 1) * 365;
       state.biblePlan.currentDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
@@ -2702,25 +2750,16 @@
     }
     const bookSel = e.target.closest('[data-bp-book-select]');
     if (bookSel) {
-      const bi = parseInt(bookSel.value, 10);
-      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
-      const y = state.biblePlan.years || 1;
-      state.biblePlan.currentDay = chapterToDay(y, bi, 1);
-      bpSelectedBookIdx = bi;
-      saveState();
+      bpSelectedBookIdx = parseInt(bookSel.value, 10);
+      bpSelectedChapNum = 1;
       renderProgram();
       return;
     }
     const chapSel = e.target.closest('[data-bp-chap-select]');
     if (chapSel) {
       const bookEl = els.programView.querySelector('[data-bp-book-select]');
-      const bi = bookEl ? parseInt(bookEl.value, 10) : 0;
-      const ch = parseInt(chapSel.value, 10);
-      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
-      const y = state.biblePlan.years || 1;
-      state.biblePlan.currentDay = chapterToDay(y, bi, ch);
-      bpSelectedBookIdx = bi;
-      saveState();
+      bpSelectedBookIdx = bookEl ? parseInt(bookEl.value, 10) : (bpSelectedBookIdx || 0);
+      bpSelectedChapNum = parseInt(chapSel.value, 10);
       renderProgram();
     }
   });
