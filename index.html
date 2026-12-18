@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=106">
+  <link rel="stylesheet" href="./styles.css?v=107">
 </head>
 <body>
   <div class="app-shell">
@@ -686,6 +686,28 @@
     </div>
   </div>
 
+  <!-- Modal: Share App -->
+  <div id="shareAppModal" class="modal-backdrop hidden">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>📤 აპლიკაციის გაზიარება</h3>
+        <button id="closeShareAppModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="shareAppUrlInput">აპლიკაციის ბმული</label>
+        <div style="display:flex; gap:6px;">
+          <input id="shareAppUrlInput" type="text" readonly style="flex:1; font-size:0.84rem;">
+          <button id="copyShareAppUrlBtn" class="btn btn-primary" type="button">📋 კოპირება</button>
+        </div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+        <button id="nativeShareAppBtn" class="btn btn-secondary btn-full" type="button">📲 ტელეფონის მენიუთი გაზიარება</button>
+        <a id="shareAppWaLink" class="btn btn-secondary btn-full" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">💬 WhatsApp-ით გაგზავნა</a>
+        <a id="shareAppTgLink" class="btn btn-secondary btn-full" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">✈️ Telegram-ით გაგზავნა</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Add / Edit Territory Map -->
   <div id="mapModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
@@ -1191,6 +1213,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./firebase-sync.js"></script>
-  <script src="./app.js?v=106"></script>
+  <script src="./app.js?v=107"></script>
 </body>
 </html>

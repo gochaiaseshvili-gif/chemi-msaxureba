@@ -41,6 +41,13 @@
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     shareAppTopBtn: document.getElementById('shareAppTopBtn'),
     shareAppBtn: document.getElementById('shareAppBtn'),
+    shareAppModal: document.getElementById('shareAppModal'),
+    closeShareAppModalBtn: document.getElementById('closeShareAppModalBtn'),
+    shareAppUrlInput: document.getElementById('shareAppUrlInput'),
+    copyShareAppUrlBtn: document.getElementById('copyShareAppUrlBtn'),
+    nativeShareAppBtn: document.getElementById('nativeShareAppBtn'),
+    shareAppWaLink: document.getElementById('shareAppWaLink'),
+    shareAppTgLink: document.getElementById('shareAppTgLink'),
     userRoleBadge: document.getElementById('userRoleBadge'),
 
     greetingName: document.getElementById('greetingName'),
@@ -1407,27 +1414,57 @@
     applyTheme();
   });
 
-  async function shareWholeApp() {
-    const appUrl = window.location.origin + window.location.pathname;
+  function openShareAppModal() {
+    const appUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
     const shareText = 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: appUrl });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
+    if (els.shareAppUrlInput) els.shareAppUrlInput.value = appUrl;
+    if (els.shareAppWaLink) {
+      els.shareAppWaLink.href = `https://wa.me/?text=${encodeURIComponent(shareText + ' ' + appUrl)}`;
     }
-    try {
-      await navigator.clipboard.writeText(appUrl);
-      showToast('აპლიკაციის ბმული დაკოპირდა 📋');
-    } catch {
-      window.prompt('დააკოპირე აპლიკაციის ბმული:', appUrl);
+    if (els.shareAppTgLink) {
+      els.shareAppTgLink.href = `https://t.me/share/url?url=${encodeURIComponent(appUrl)}&text=${encodeURIComponent(shareText)}`;
     }
+    if (els.nativeShareAppBtn) {
+      els.nativeShareAppBtn.classList.toggle('hidden', !navigator.share);
+    }
+    if (els.shareAppModal) els.shareAppModal.classList.remove('hidden');
   }
 
-  if (els.shareAppTopBtn) els.shareAppTopBtn.addEventListener('click', shareWholeApp);
-  if (els.shareAppBtn) els.shareAppBtn.addEventListener('click', shareWholeApp);
+  if (els.shareAppTopBtn) els.shareAppTopBtn.addEventListener('click', openShareAppModal);
+  if (els.shareAppBtn) els.shareAppBtn.addEventListener('click', openShareAppModal);
+  if (els.closeShareAppModalBtn) {
+    els.closeShareAppModalBtn.addEventListener('click', () => els.shareAppModal.classList.add('hidden'));
+  }
+  if (els.shareAppModal) {
+    els.shareAppModal.addEventListener('click', (e) => {
+      if (e.target === els.shareAppModal) els.shareAppModal.classList.add('hidden');
+    });
+  }
+  if (els.copyShareAppUrlBtn) {
+    els.copyShareAppUrlBtn.addEventListener('click', async () => {
+      const appUrl = (els.shareAppUrlInput && els.shareAppUrlInput.value) || 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+      try {
+        await navigator.clipboard.writeText(appUrl);
+        showToast('აპლიკაციის ბმული დაკოპირდა 📋');
+      } catch {
+        if (els.shareAppUrlInput) {
+          els.shareAppUrlInput.select();
+          document.execCommand('copy');
+          showToast('აპლიკაციის ბმული დაკოპირდა 📋');
+        }
+      }
+    });
+  }
+  if (els.nativeShareAppBtn) {
+    els.nativeShareAppBtn.addEventListener('click', async () => {
+      const appUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+      const shareText = 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+      if (!navigator.share) return;
+      try {
+        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: appUrl });
+      } catch {}
+    });
+  }
 
   // Backup Export / Import
   els.exportBackupBtn.addEventListener('click', () => {
