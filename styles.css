@@ -1844,6 +1844,84 @@ body.dark .house-row.group-c5 .house-num { color: #bef264; }
   margin: 8px 0 6px;
 }
 
+/* Structured Midweek Meeting Schedule Table */
+.mw-table {
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+  font-size: 0.85rem;
+}
+
+.mw-header-blue {
+  background: #93c5fd;
+  color: #0f172a;
+  font-weight: 800;
+  text-align: center;
+  padding: 7px 10px;
+  border-bottom: 1.5px solid var(--border);
+}
+
+.mw-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+
+@media (min-width: 540px) {
+  .mw-grid {
+    grid-template-columns: 1fr 1.25fr;
+  }
+  .mw-col-left {
+    border-right: 1.5px solid var(--border);
+  }
+}
+
+.mw-row {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.35;
+}
+
+.mw-row:last-child {
+  border-bottom: none;
+}
+
+.mw-sec-gray {
+  background: #6b7280;
+  color: #fff;
+  font-weight: 800;
+  text-align: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mw-sec-orange {
+  background: #f59e0b;
+  color: #111827;
+  font-weight: 800;
+  text-align: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mw-sec-red {
+  background: #b91c1c;
+  color: #fff;
+  font-weight: 800;
+  text-align: center;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mw-purple {
+  color: #7e22ce;
+  font-weight: 600;
+}
+
+body.dark .mw-purple {
+  color: #c084fc;
+}
+
 /* Admin & Cloud Sync */
 .announcement-card {
   background: rgba(30, 58, 95, 0.08);
