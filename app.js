@@ -392,6 +392,7 @@
       returnVisits: [], // [{id, name, address, topic, nextDate, note, updatedAt}]
       serviceMeetings: [], // [{id, day, time, place, mapLink}]
       mutedChats: {}, // { [chatId]: true }
+      biblePlan: { years: 1, currentDay: 1, doneDays: {} },
       schedule: {
         midweekDay: 'ხუთშაბათი',
         midweekTime: '19:00',
@@ -2277,6 +2278,40 @@
         if (p.bibleReader) brLines.push(`👤 ვინ წაიკითხავს: <strong>${escapeHtml(p.bibleReader)}</strong>`);
         blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${brLines.join('<br>')}</div></div>`);
       }
+
+      const bp = state.biblePlan || { years: 1, currentDay: 1, doneDays: {} };
+      const years = [1, 2, 3, 4, 5].includes(bp.years) ? bp.years : 1;
+      const totalDays = years * 365;
+      const curDay = Math.max(1, Math.min(totalDays, bp.currentDay || 1));
+      const doneMap = (bp.doneDays && bp.doneDays[years]) || {};
+      const doneCount = Object.keys(doneMap).filter(k => doneMap[k]).length;
+      const pct = Math.min(100, Math.round((doneCount / totalDays) * 100));
+      const isDone = Boolean(doneMap[curDay]);
+      const readingText = getBibleReadingForDay(years, curDay);
+
+      blocks.push(`
+        <div class="bp-card">
+          <div class="bp-title">📅 ბიბლიის კითხვის გეგმა</div>
+          <div class="bp-years-row">
+            ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
+          </div>
+          <div class="bp-progress-wrap">
+            <div class="bp-progress-text">პროგრესი: <strong>${doneCount} / ${totalDays}</strong> დღე (${pct}%)</div>
+            <div class="bp-progress-bar"><div class="bp-progress-fill" style="width:${pct}%;"></div></div>
+          </div>
+          <div class="bp-day-bar">
+            <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="-1" ${curDay <= 1 ? 'disabled' : ''}>◀</button>
+            <span class="bp-day-label">დღე ${curDay} / ${totalDays}</span>
+            <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="1" ${curDay >= totalDays ? 'disabled' : ''}>▶</button>
+          </div>
+          <div class="bp-reading-box ${isDone ? 'done' : ''}">
+            <div class="bp-reading-text">📖 ${escapeHtml(readingText)}</div>
+            <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-bp-toggle="${curDay}">
+              ${isDone ? '✓ წაკითხულია' : '✅ წავიკითხე'}
+            </button>
+          </div>
+        </div>`);
+
       blocks.push(`<a class="btn btn-sm btn-secondary" style="margin-top:4px; align-self:flex-start;" href="https://www.jw.org/ka/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90%E1%83%A1-%E1%83%93%E1%83%90-%E1%83%97%E1%83%A5%E1%83%95%E1%83%94%E1%83%9C/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90/%E1%83%AC%E1%83%90%E1%83%98%E1%83%99%E1%83%98%E1%83%97%E1%83%AE%E1%83%94%E1%83%97/" target="_blank" rel="noopener">🌐 ბიბლიის გახსნა (JW.org)</a>`);
     } else {
       const sec = getProgramSections(p);
@@ -2345,6 +2380,84 @@
       renderProgram();
     });
   }
+
+  const BIBLE_BOOKS_KA = [
+    ['დაბადება', 50], ['გამოსვლა', 40], ['ლევიანები', 27], ['რიცხვები', 36], ['კანონი', 34],
+    ['იესო ნავეს ძე', 24], ['მსაჯულები', 21], ['რუთი', 4], ['1 სამუელი', 31], ['2 სამუელი', 24],
+    ['1 მეფეები', 22], ['2 მეფეები', 25], ['1 მატიანე', 29], ['2 მატიანე', 36], ['ეზრა', 10],
+    ['ნეემია', 13], ['ესთერი', 10], ['იობი', 42], ['ფსალმუნები', 150], ['იგავები', 31],
+    ['ეკლესიასტე', 12], ['ქებათა ქება', 8], ['ესაია', 66], ['იერემია', 52], ['გოდება', 5],
+    ['ეზეკიელი', 48], ['დანიელი', 12], ['ოსია', 14], ['იოელი', 3], ['ამოსი', 9],
+    ['აბდია', 1], ['იონა', 4], ['მიქა', 7], ['ნაუმი', 3], ['აბაკუმი', 3],
+    ['სოფონია', 3], ['ანგია', 2], ['ზაქარია', 14], ['მალაქია', 4],
+    ['მათე', 28], ['მარკოზი', 16], ['ლუკა', 24], ['იოანე', 21], ['საქმეები', 28],
+    ['რომაელები', 16], ['1 კორინთელები', 16], ['2 კორინთელები', 13], ['გალატელები', 6], ['ეფესოელები', 6],
+    ['ფილიპელები', 4], ['კოლოსელები', 4], ['1 თესალონიკელები', 5], ['2 თესალონიკელები', 3], ['1 ტიმოთე', 6],
+    ['2 ტიმოთე', 4], ['ტიტე', 3], ['ფილიმონი', 1], ['ებრაელები', 13], ['იაკობი', 5],
+    ['1 პეტრე', 5], ['2 პეტრე', 3], ['1 იოანე', 5], ['2 იოანე', 1], ['3 იოანე', 1],
+    ['იუდა', 1], ['გამოცხადება', 22]
+  ];
+
+  function chapterAtIndex(idx) {
+    let rem = idx;
+    for (const [name, count] of BIBLE_BOOKS_KA) {
+      if (rem < count) return { name, ch: rem + 1 };
+      rem -= count;
+    }
+    return { name: 'გამოცხადება', ch: 22 };
+  }
+
+  function getBibleReadingForDay(years, day) {
+    const totalDays = years * 365;
+    const totalChapters = 1189;
+    const startIdx = Math.floor(((day - 1) * totalChapters) / totalDays);
+    const endIdx = Math.max(startIdx, Math.floor((day * totalChapters) / totalDays) - 1);
+    const s = chapterAtIndex(startIdx);
+    const e = chapterAtIndex(endIdx);
+    if (s.name === e.name) {
+      return s.ch === e.ch ? `${s.name} ${s.ch}` : `${s.name} ${s.ch}–${e.ch}`;
+    }
+    return `${s.name} ${s.ch} – ${e.name} ${e.ch}`;
+  }
+
+  els.programView.addEventListener('click', (e) => {
+    const yBtn = e.target.closest('[data-bp-years]');
+    if (yBtn) {
+      const years = parseInt(yBtn.dataset.bpYears, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      state.biblePlan.years = years;
+      state.biblePlan.currentDay = 1;
+      saveState();
+      renderProgram();
+      return;
+    }
+    const navBtn = e.target.closest('[data-bp-nav]');
+    if (navBtn) {
+      const delta = parseInt(navBtn.dataset.bpNav, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const totalDays = (state.biblePlan.years || 1) * 365;
+      state.biblePlan.currentDay = Math.max(1, Math.min(totalDays, (state.biblePlan.currentDay || 1) + delta));
+      saveState();
+      renderProgram();
+      return;
+    }
+    const togBtn = e.target.closest('[data-bp-toggle]');
+    if (togBtn) {
+      const day = parseInt(togBtn.dataset.bpToggle, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const y = state.biblePlan.years || 1;
+      if (!state.biblePlan.doneDays) state.biblePlan.doneDays = {};
+      if (!state.biblePlan.doneDays[y]) state.biblePlan.doneDays[y] = {};
+      const nextVal = !state.biblePlan.doneDays[y][day];
+      state.biblePlan.doneDays[y][day] = nextVal;
+      const totalDays = y * 365;
+      if (nextVal && day < totalDays) {
+        state.biblePlan.currentDay = day + 1;
+      }
+      saveState();
+      renderProgram();
+    }
+  });
 
   function getProgramSections(p) {
     if (p && p.sections && typeof p.sections === 'object') {
