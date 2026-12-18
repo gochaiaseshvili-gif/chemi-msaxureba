@@ -2238,7 +2238,7 @@
             }
             i--;
             renderedRows.push(`<div class="wt-talk-group">${grp.join('')}</div>`);
-          } else if (curLbl.includes('საგუშაგო') && next && nextLbl.includes('წამკითხვ')) {
+          } else if (curLbl.includes('ჩამტარებელ') && next && nextLbl.includes('წამკითხვ')) {
             renderedRows.push(`
               <div class="wt-row">
                 <span><strong>${escapeHtml(curLbl)}</strong> ${escapeHtml(cur.value || '')}</span>
@@ -2293,7 +2293,7 @@
   function getProgramSections(p) {
     if (p && p.sections && typeof p.sections === 'object') {
       const wk = Array.isArray(p.sections.weekend) ? [...p.sections.weekend] : [];
-      if (!p.weekendLayoutV2) {
+      if (!p.weekendLayoutV3) {
         if (!wk.some(r => (r.label || '').includes('თავმჯდომარე'))) {
           const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
           const chairRow = { label: 'თავმჯდომარე:', value: '', purple: false };
@@ -2305,6 +2305,18 @@
           const speakerRow = { label: 'მომხსენებელი:', value: '', purple: false };
           if (ptIdx >= 0) wk.splice(ptIdx + 1, 0, speakerRow);
           else wk.push(speakerRow);
+        }
+        if (!wk.some(r => (r.label || '').includes('ჩამტარებელ'))) {
+          const wtIdx = wk.findIndex(r => (r.label || '').includes('საგუშაგო'));
+          const condRow = { label: 'ჩამტარებელი:', value: '', purple: false };
+          if (wtIdx >= 0) wk.splice(wtIdx + 1, 0, condRow);
+          else wk.push(condRow);
+        }
+        if (!wk.some(r => (r.label || '').includes('წამკითხვ'))) {
+          const cIdx = wk.findIndex(r => (r.label || '').includes('ჩამტარებელ'));
+          const rRow = { label: 'წამკითხველი:', value: '', purple: false };
+          if (cIdx >= 0) wk.splice(cIdx + 1, 0, rRow);
+          else wk.push(rRow);
         }
         if (wk.length > 0 && !(wk[wk.length - 1].label || '').includes('ლოცვა')) {
           wk.push({ label: 'ლოცვა:', value: '', purple: false });
@@ -2350,6 +2362,7 @@
         { label: 'საჯარო მოხსენება:', value: (p && p.publicTalk) || '', purple: false },
         { label: 'მომხსენებელი:', value: (p && p.publicSpeaker) || '', purple: false },
         { label: 'საგუშაგო კოშკის განხილვა:', value: (p && p.watchtower) || '', purple: false },
+        { label: 'ჩამტარებელი:', value: (p && p.wtConductor) || '', purple: false },
         { label: 'წამკითხველი:', value: (p && p.wtReader) || '', purple: false },
         { label: 'ლოცვა:', value: (p && p.weekendClosingPrayer) || '', purple: false }
       ]
@@ -2499,6 +2512,7 @@
       weekendChairMigrated: true,
       weekendSpeakerMigrated: true,
       weekendLayoutV2: true,
+      weekendLayoutV3: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
