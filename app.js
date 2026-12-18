@@ -4085,9 +4085,12 @@
   }
 
   async function handleChatFileSelected(e) {
-    const file = e.target.files[0];
-    e.target.value = '';
-    if (!file || !activeChatId || !activeChatMeta) return;
+    const inputEl = e.target;
+    const file = inputEl.files && inputEl.files[0];
+    if (!file || !activeChatId || !activeChatMeta) {
+      inputEl.value = '';
+      return;
+    }
     const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
     const caption = els.chatMessageInput.value.trim();
     showToast('იგზავნება... ⏳');
@@ -4098,7 +4101,7 @@
         payload = { text: caption, mediaType: 'image', mediaData: compressed, fileName: file.name };
       } else {
         if (file.size > 700 * 1024) {
-          showToast('ფაილი ძალიან დიდია (მაქს. 700 KB)');
+          alert(`ფაილი „${file.name}“ ძალიან დიდია (${Math.round(file.size / 1024)} KB). უფასო ბაზაში იგზავნება მაქსიმუმ 700 KB დოკუმენტი/ვიდეო (ფოტოები ავტომატურად იკუმშება).`);
           return;
         }
         const dataUrl = await new Promise((resolve, reject) => {
@@ -4108,7 +4111,7 @@
           reader.readAsDataURL(file);
         });
         if (String(dataUrl).length > 940000) {
-          showToast('ფაილი ძალიან დიდია (მაქს. 700 KB)');
+          alert('ფაილი ძალიან დიდია (მაქს. 700 KB).');
           return;
         }
         const isVid = file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(file.name);
@@ -4123,8 +4126,11 @@
       if (els.chatEmojiBar) els.chatEmojiBar.classList.add('hidden');
       lastLocalChatSendMs = Date.now();
       await window.CloudSync.sendChatMessage(activeChatId, activeChatMeta, payload, myName);
+      showToast('გაიგზავნა ✓');
     } catch (err) {
-      showToast(`გაგზავნა ვერ მოხერხდა${err && err.code ? ` (${err.code})` : ''}`);
+      alert(`გაგზავნა ვერ მოხერხდა: ${(err && (err.code || err.message)) || 'უცნობი შეცდომა'}`);
+    } finally {
+      inputEl.value = '';
     }
   }
 
