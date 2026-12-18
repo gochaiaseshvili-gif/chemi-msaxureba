@@ -77,6 +77,14 @@
       schedule: state.schedule,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
+
+    const dirName = (state.profile && state.profile.name) || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'მაუწყებელი');
+    await db.collection('directory').doc(currentUser.uid).set({
+      uid: currentUser.uid,
+      name: dirName,
+      email: currentUser.email || '',
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
   }
 
   async function loadSharedCongregation() {
@@ -118,11 +126,114 @@
   async function setUserBlocked(uid, blocked) {
     if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
     await db.collection('users').doc(uid).set({ blocked: Boolean(blocked) }, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, blocked: Boolean(blocked) }, { merge: true });
   }
 
   async function setUserAdminRole(uid, makeAdmin) {
     if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
-    await db.collection('users').doc(uid).set({ role: makeAdmin ? 'admin' : 'publisher' }, { merge: true });
+    const role = makeAdmin ? 'admin' : 'publisher';
+    await db.collection('users').doc(uid).set({ role }, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, role }, { merge: true });
+  }
+
+  // Messaging Directory, Groups & Real-Time Chat ("მისწერე")
+  async function fetchDirectory() {
+    if (!db || !currentUser) return [];
+    const snap = await db.collection('directory').get();
+    return snap.docs.map(d => ({ uid: d.id, ...d.data() })).filter(u => !u.blocked);
+  }
+
+  async function backfillDirectoryFromUsers(users) {
+    if (!db || !isAdminUser() || !Array.isArray(users)) return;
+    for (const u of users) {
+      const name = (u.profile && u.profile.name) || u.email || u.uid;
+      await db.collection('directory').doc(u.uid).set({
+        uid: u.uid,
+        name,
+        email: u.email || '',
+        blocked: Boolean(u.blocked),
+        role: u.role || 'publisher',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+  }
+
+  async function fetchMyGroups() {
+    if (!db || !currentUser) return [];
+    const snap = isAdminUser()
+      ? await db.collection('groups').get()
+      : await db.collection('groups').where('memberUids', 'array-contains', currentUser.uid).get();
+    return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+
+  async function saveGroup(data, id = null) {
+    if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    const members = Array.from(new Set([...(data.memberUids || []), currentUser.uid]));
+    const payload = {
+      name: String(data.name || '').trim().slice(0, 80),
+      memberUids: members,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (id) {
+      await db.collection('groups').doc(id).set(payload, { merge: true });
+      return id;
+    }
+    payload.createdByUid = currentUser.uid;
+    payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    const ref = await db.collection('groups').add(payload);
+    return ref.id;
+  }
+
+  async function deleteGroup(id) {
+    if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    await db.collection('groups').doc(id).delete();
+  }
+
+  async function ensureChatDoc(chatId, meta) {
+    if (!db || !currentUser) return;
+    const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
+    const payload = {
+      type: meta.type === 'group' ? 'group' : 'dm',
+      participants,
+      title: String(meta.title || '').slice(0, 120),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (meta.groupId) payload.groupId = meta.groupId;
+    await db.collection('chats').doc(chatId).set(payload, { merge: true });
+  }
+
+  function subscribeChatMessages(chatId, onMessages) {
+    if (!db || !currentUser || !chatId) return () => {};
+    return db.collection('chats').doc(chatId).collection('messages')
+      .orderBy('createdAt', 'asc')
+      .limitToLast(100)
+      .onSnapshot((snap) => {
+        const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        onMessages(msgs);
+      }, () => {});
+  }
+
+  async function sendChatMessage(chatId, meta, text, senderName) {
+    if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    const clean = String(text || '').trim().slice(0, 2000);
+    if (!clean) return;
+    const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
+    const chatPayload = {
+      type: meta.type === 'group' ? 'group' : 'dm',
+      participants,
+      title: String(meta.title || '').slice(0, 120),
+      lastText: clean.slice(0, 500),
+      lastSenderName: String(senderName || currentUser.displayName || 'მაუწყებელი').slice(0, 120),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (meta.groupId) chatPayload.groupId = meta.groupId;
+    await db.collection('chats').doc(chatId).set(chatPayload, { merge: true });
+    await db.collection('chats').doc(chatId).collection('messages').add({
+      senderUid: currentUser.uid,
+      senderName: chatPayload.lastSenderName,
+      text: clean,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
   }
 
   // Territories (Admin assign, visibility & return + Publisher self-claim)
@@ -210,6 +321,14 @@
     fetchAllUsers,
     setUserBlocked,
     setUserAdminRole,
+    fetchDirectory,
+    backfillDirectoryFromUsers,
+    fetchMyGroups,
+    saveGroup,
+    deleteGroup,
+    ensureChatDoc,
+    subscribeChatMessages,
+    sendChatMessage,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
     claimAvailableTerritory,

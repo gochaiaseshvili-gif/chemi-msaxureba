@@ -153,6 +153,16 @@
 
       <!-- TAB 2: CONGREGATION (კრება) -->
       <section id="tab-congregation" class="tab-panel">
+        <div class="territory-mode-bar" style="margin-bottom: 10px;">
+          <button id="showCongInfoBtn" class="terr-mode-btn active" type="button">
+            🏛️ კრება
+          </button>
+          <button id="showCongChatBtn" class="terr-mode-btn" type="button">
+            💬 მისწერე <span id="chatMembersBadge" class="count-pill">0</span>
+          </button>
+        </div>
+
+        <div id="congInfoPanel">
         <!-- Admin Announcement Banner -->
         <div id="announcementBanner" class="card announcement-card hidden">
           <div class="announcement-title">📢 კრების განცხადება</div>
@@ -193,6 +203,29 @@
           <div class="program-footer-actions">
             <a id="programLinkBtn" class="btn btn-sm btn-primary" href="https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407" target="_blank" rel="noopener">🌐 JW.org / JW Library</a>
             <button id="shareProgramBtn" class="btn btn-sm btn-ghost" type="button">📤 გაზიარება</button>
+          </div>
+        </div>
+        </div>
+
+        <!-- View 2: Messaging & Groups ("მისწერე") -->
+        <div id="congChatPanel" class="hidden">
+          <div class="card" style="margin-bottom: 12px;">
+            <div class="card-header-row">
+              <h2>👥 ჯგუფები</h2>
+              <button id="addGroupBtn" class="btn btn-sm btn-primary" type="button">+ ჯგუფი</button>
+            </div>
+            <div id="chatGroupsList" class="admin-list" style="max-height:none;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header-row">
+              <h2>👤 რეგისტრირებული წევრები</h2>
+              <button id="refreshChatDirBtn" class="btn btn-sm btn-secondary" type="button">🔄</button>
+            </div>
+            <div class="form-group" style="margin-bottom: 8px;">
+              <input id="chatMemberSearch" type="text" placeholder="🔍 ძებნა სახელით...">
+            </div>
+            <div id="chatDirectoryList" class="admin-list" style="max-height:none;"></div>
           </div>
         </div>
       </section>
@@ -1088,6 +1121,52 @@
       </form>
       <div class="admin-sub-heading">👥 ან აირჩიეთ რეგისტრირებული მაუწყებელი:</div>
       <div id="assignPublishersList" class="admin-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Create / Edit Chat Group -->
+  <div id="groupModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="groupModalTitle">👥 ახალი ჯგუფი</h3>
+        <button id="closeGroupModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="groupForm">
+        <input type="hidden" id="groupIdInput">
+        <div class="form-group">
+          <label for="groupNameInput">ჯგუფის სახელი</label>
+          <input id="groupNameInput" type="text" placeholder="მაგ: შაბათის ჯგუფი, უხუცესები..." required>
+        </div>
+        <div class="form-group">
+          <label>აირჩიეთ ჯგუფის წევრები:</label>
+          <div id="groupMembersChecklist" class="group-checklist"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="deleteGroupBtn" class="btn btn-danger hidden" type="button">წაშლა</button>
+          <button class="btn btn-primary" style="flex:1" type="submit">შენახვა</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Chat Conversation -->
+  <div id="chatModal" class="modal-backdrop hidden">
+    <div class="modal-sheet chat-modal-sheet">
+      <div class="modal-header">
+        <div style="min-width:0;">
+          <h3 id="chatModalTitle" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">💬 ჩატი</h3>
+          <div id="chatModalSub" class="muted-small"></div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button id="chatEditGroupBtn" class="btn btn-sm btn-secondary hidden" type="button">⚙️ წევრები</button>
+          <button id="closeChatModalBtn" class="icon-btn" type="button">✕</button>
+        </div>
+      </div>
+      <div id="chatMessagesList" class="chat-messages-list"></div>
+      <form id="chatSendForm" class="chat-send-bar">
+        <input id="chatMessageInput" type="text" placeholder="დაწერეთ შეტყობინება..." autocomplete="off" required>
+        <button class="btn btn-primary" type="submit">➤</button>
+      </form>
     </div>
   </div>
 

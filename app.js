@@ -278,6 +278,32 @@
     adminTerrAssignCnt: document.getElementById('adminTerrAssignCnt'),
     adminTerrDoneCnt: document.getElementById('adminTerrDoneCnt'),
     adminTerritoriesList: document.getElementById('adminTerritoriesList'),
+    showCongInfoBtn: document.getElementById('showCongInfoBtn'),
+    showCongChatBtn: document.getElementById('showCongChatBtn'),
+    chatMembersBadge: document.getElementById('chatMembersBadge'),
+    congInfoPanel: document.getElementById('congInfoPanel'),
+    congChatPanel: document.getElementById('congChatPanel'),
+    addGroupBtn: document.getElementById('addGroupBtn'),
+    chatGroupsList: document.getElementById('chatGroupsList'),
+    refreshChatDirBtn: document.getElementById('refreshChatDirBtn'),
+    chatMemberSearch: document.getElementById('chatMemberSearch'),
+    chatDirectoryList: document.getElementById('chatDirectoryList'),
+    groupModal: document.getElementById('groupModal'),
+    groupModalTitle: document.getElementById('groupModalTitle'),
+    closeGroupModalBtn: document.getElementById('closeGroupModalBtn'),
+    groupForm: document.getElementById('groupForm'),
+    groupIdInput: document.getElementById('groupIdInput'),
+    groupNameInput: document.getElementById('groupNameInput'),
+    groupMembersChecklist: document.getElementById('groupMembersChecklist'),
+    deleteGroupBtn: document.getElementById('deleteGroupBtn'),
+    chatModal: document.getElementById('chatModal'),
+    chatModalTitle: document.getElementById('chatModalTitle'),
+    chatModalSub: document.getElementById('chatModalSub'),
+    chatEditGroupBtn: document.getElementById('chatEditGroupBtn'),
+    closeChatModalBtn: document.getElementById('closeChatModalBtn'),
+    chatMessagesList: document.getElementById('chatMessagesList'),
+    chatSendForm: document.getElementById('chatSendForm'),
+    chatMessageInput: document.getElementById('chatMessageInput'),
     assignTerritoryModal: document.getElementById('assignTerritoryModal'),
     assignTerrModalTitle: document.getElementById('assignTerrModalTitle'),
     closeAssignTerrModalBtn: document.getElementById('closeAssignTerrModalBtn'),
@@ -2458,6 +2484,7 @@
       }
 
       await loadAssignedTerritories();
+      await loadChatHub();
       render();
     } catch {
       // Offline or rules fallback
@@ -2802,6 +2829,7 @@
   async function loadAdminUsers() {
     const users = await window.CloudSync.fetchAllUsers();
     cachedAdminUsers = users;
+    window.CloudSync.backfillDirectoryFromUsers(users).catch(() => {});
 
     // Populate territory assign dropdown
     const options = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
@@ -3605,6 +3633,294 @@
   }
 
   els.adminRefreshTerrBtn.addEventListener('click', loadAdminTerritories);
+
+  // Congregation Messaging & Groups ("მისწერე")
+  let chatDirectoryCache = [];
+  let chatGroupsCache = [];
+  let activeChatId = null;
+  let activeChatMeta = null;
+  let activeChatUnsub = null;
+
+  function setCongViewMode(mode) {
+    if (!els.congInfoPanel || !els.congChatPanel) return;
+    const isChat = mode === 'chat';
+    els.showCongInfoBtn.classList.toggle('active', !isChat);
+    els.showCongChatBtn.classList.toggle('active', isChat);
+    els.congInfoPanel.classList.toggle('hidden', isChat);
+    els.congChatPanel.classList.toggle('hidden', !isChat);
+    if (isChat) loadChatHub();
+  }
+
+  if (els.showCongInfoBtn) els.showCongInfoBtn.addEventListener('click', () => setCongViewMode('info'));
+  if (els.showCongChatBtn) els.showCongChatBtn.addEventListener('click', () => setCongViewMode('chat'));
+
+  async function loadChatHub() {
+    if (!window.CloudSync || !window.CloudSync.getUser()) {
+      if (els.chatDirectoryList) {
+        els.chatDirectoryList.innerHTML = '<p class="muted-small">მიწერ-მოწერისთვის შედით Google-ით (პარამეტრებში).</p>';
+      }
+      if (els.chatGroupsList) els.chatGroupsList.innerHTML = '';
+      return;
+    }
+    try {
+      const [dir, groups] = await Promise.all([
+        window.CloudSync.fetchDirectory(),
+        window.CloudSync.fetchMyGroups()
+      ]);
+      chatDirectoryCache = dir || [];
+      chatGroupsCache = groups || [];
+      renderChatHub();
+    } catch {
+      // Offline or rules fallback
+    }
+  }
+
+  function renderChatHub() {
+    const me = window.CloudSync ? window.CloudSync.getUser() : null;
+    const myUid = me ? me.uid : '';
+    const others = (chatDirectoryCache || []).filter(u => u.uid !== myUid);
+
+    if (els.chatMembersBadge) {
+      els.chatMembersBadge.textContent = String(others.length);
+    }
+
+    if (els.chatGroupsList) {
+      if (!chatGroupsCache.length) {
+        els.chatGroupsList.innerHTML = '<p class="muted-small">ჯგუფები ჯერ არ არის. დააჭირე „+ ჯგუფი“-ს.</p>';
+      } else {
+        els.chatGroupsList.innerHTML = chatGroupsCache.map(g => `
+          <div class="admin-row">
+            <div style="flex:1; min-width:0; cursor:pointer;" data-open-group="${escapeHtml(g.id)}">
+              <div class="admin-row-title">👥 ${escapeHtml(g.name)}</div>
+              <div class="admin-row-sub">${(g.memberUids || []).length} წევრი</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-sm btn-secondary" type="button" data-edit-group="${escapeHtml(g.id)}">⚙️</button>
+              <button class="btn btn-sm btn-primary" type="button" data-open-group="${escapeHtml(g.id)}">💬 გახსნა</button>
+            </div>
+          </div>
+        `).join('');
+
+        els.chatGroupsList.querySelectorAll('[data-open-group]').forEach(el => {
+          el.addEventListener('click', () => {
+            const g = chatGroupsCache.find(x => x.id === el.dataset.openGroup);
+            if (!g) return;
+            openChatModal(`grp_${g.id}`, {
+              type: 'group',
+              groupId: g.id,
+              participants: g.memberUids || [myUid],
+              title: `👥 ${g.name}`,
+              sub: `${(g.memberUids || []).length} წევრი`
+            });
+          });
+        });
+
+        els.chatGroupsList.querySelectorAll('[data-edit-group]').forEach(btn => {
+          btn.addEventListener('click', () => openGroupModal(btn.dataset.editGroup));
+        });
+      }
+    }
+
+    if (els.chatDirectoryList) {
+      const q = (els.chatMemberSearch ? els.chatMemberSearch.value : '').trim().toLowerCase();
+      const filtered = q
+        ? others.filter(u => (u.name || u.email || '').toLowerCase().includes(q))
+        : others;
+
+      if (filtered.length === 0) {
+        els.chatDirectoryList.innerHTML = '<p class="muted-small">რეგისტრირებული წევრები ვერ მოიძებნა.</p>';
+      } else {
+        els.chatDirectoryList.innerHTML = filtered.map(u => {
+          const uName = u.name || u.email || u.uid;
+          return `
+            <div class="admin-row">
+              <div style="min-width:0;">
+                <div class="admin-row-title">${escapeHtml(uName)}</div>
+                <div class="admin-row-sub">${u.role === 'admin' ? '🛡️ ადმინი' : 'მაუწყებელი'}</div>
+              </div>
+              <button class="btn btn-sm btn-primary" type="button" data-dm-uid="${escapeHtml(u.uid)}" data-dm-name="${escapeHtml(uName)}">💬 მიწერა</button>
+            </div>`;
+        }).join('');
+
+        els.chatDirectoryList.querySelectorAll('[data-dm-uid]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!myUid) return;
+            const otherUid = btn.dataset.dmUid;
+            const otherName = btn.dataset.dmName;
+            const chatId = [myUid, otherUid].sort().join('__');
+            openChatModal(chatId, {
+              type: 'dm',
+              participants: [myUid, otherUid],
+              title: `💬 ${otherName}`,
+              sub: 'პირადი მიწერ-მოწერა'
+            });
+          });
+        });
+      }
+    }
+  }
+
+  if (els.chatMemberSearch) els.chatMemberSearch.addEventListener('input', renderChatHub);
+  if (els.refreshChatDirBtn) els.refreshChatDirBtn.addEventListener('click', loadChatHub);
+
+  function openGroupModal(groupId = null) {
+    if (!els.groupModal) return;
+    const me = window.CloudSync ? window.CloudSync.getUser() : null;
+    if (!me) {
+      showToast('საჭიროა Google-ით შესვლა');
+      return;
+    }
+    const g = groupId ? chatGroupsCache.find(x => x.id === groupId) : null;
+    els.groupModalTitle.textContent = g ? '👥 ჯგუფის რედაქტირება' : '👥 ახალი ჯგუფი';
+    els.groupIdInput.value = g ? g.id : '';
+    els.groupNameInput.value = g ? g.name : '';
+    els.deleteGroupBtn.classList.toggle('hidden', !g);
+
+    const selectedSet = new Set(g ? (g.memberUids || []) : [me.uid]);
+    const allMembers = chatDirectoryCache.filter(u => u.uid !== me.uid);
+    if (allMembers.length === 0) {
+      els.groupMembersChecklist.innerHTML = '<p class="muted-small">სხვა რეგისტრირებული წევრები ჯერ არ ჩანს.</p>';
+    } else {
+      els.groupMembersChecklist.innerHTML = allMembers.map(u => {
+        const uName = u.name || u.email || u.uid;
+        const checked = selectedSet.has(u.uid) ? 'checked' : '';
+        return `
+          <label class="group-check-item">
+            <input type="checkbox" value="${escapeHtml(u.uid)}" ${checked}>
+            <span>${escapeHtml(uName)}</span>
+          </label>`;
+      }).join('');
+    }
+    els.groupModal.classList.remove('hidden');
+  }
+
+  function closeGroupModal() {
+    if (els.groupModal) els.groupModal.classList.add('hidden');
+  }
+
+  if (els.addGroupBtn) els.addGroupBtn.addEventListener('click', () => openGroupModal());
+  if (els.closeGroupModalBtn) els.closeGroupModalBtn.addEventListener('click', closeGroupModal);
+  if (els.groupModal) {
+    els.groupModal.addEventListener('click', (e) => {
+      if (e.target === els.groupModal) closeGroupModal();
+    });
+  }
+
+  if (els.groupForm) {
+    els.groupForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = els.groupIdInput.value || null;
+      const name = els.groupNameInput.value.trim();
+      if (!name) return;
+      const memberUids = Array.from(els.groupMembersChecklist.querySelectorAll('input:checked')).map(cb => cb.value);
+      try {
+        await window.CloudSync.saveGroup({ name, memberUids }, id);
+        closeGroupModal();
+        await loadChatHub();
+        showToast(id ? 'ჯგუფი განახლდა ✓' : 'ჯგუფი შეიქმნა 👥');
+      } catch {
+        showToast('ჯგუფის შენახვა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  if (els.deleteGroupBtn) {
+    els.deleteGroupBtn.addEventListener('click', async () => {
+      const id = els.groupIdInput.value;
+      if (!id) return;
+      try {
+        await window.CloudSync.deleteGroup(id);
+        closeGroupModal();
+        closeChatModal();
+        await loadChatHub();
+        showToast('ჯგუფი წაიშალა');
+      } catch {
+        showToast('ჯგუფის წაშლა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  function renderChatMessages(msgs) {
+    if (!els.chatMessagesList) return;
+    const me = window.CloudSync ? window.CloudSync.getUser() : null;
+    const myUid = me ? me.uid : '';
+    if (!msgs || msgs.length === 0) {
+      els.chatMessagesList.innerHTML = '<p class="muted-small" style="text-align:center; margin:auto;">შეტყობინებები ჯერ არ არის — დაიწყეთ საუბარი 👋</p>';
+      return;
+    }
+    els.chatMessagesList.innerHTML = msgs.map(m => {
+      const isMine = m.senderUid === myUid;
+      const dt = m.createdAt && typeof m.createdAt.toDate === 'function' ? m.createdAt.toDate() : null;
+      const timeStr = dt ? `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : '';
+      return `
+        <div class="chat-bubble ${isMine ? 'mine' : 'theirs'}">
+          ${!isMine ? `<div class="chat-bubble-sender">${escapeHtml(m.senderName || 'წევრი')}</div>` : ''}
+          <div>${escapeHtml(m.text || '')}</div>
+          ${timeStr ? `<div class="chat-bubble-time">${timeStr}</div>` : ''}
+        </div>`;
+    }).join('');
+    els.chatMessagesList.scrollTop = els.chatMessagesList.scrollHeight;
+  }
+
+  function openChatModal(chatId, meta) {
+    if (!els.chatModal) return;
+    if (activeChatUnsub) {
+      activeChatUnsub();
+      activeChatUnsub = null;
+    }
+    activeChatId = chatId;
+    activeChatMeta = meta;
+    els.chatModalTitle.textContent = meta.title || '💬 ჩატი';
+    els.chatModalSub.textContent = meta.sub || '';
+    if (els.chatEditGroupBtn) {
+      els.chatEditGroupBtn.classList.toggle('hidden', meta.type !== 'group');
+    }
+    els.chatMessagesList.innerHTML = '<p class="muted-small" style="text-align:center; margin:auto;">იტვირთება...</p>';
+    els.chatModal.classList.remove('hidden');
+
+    window.CloudSync.ensureChatDoc(chatId, meta).then(() => {
+      activeChatUnsub = window.CloudSync.subscribeChatMessages(chatId, renderChatMessages);
+    }).catch(() => {});
+  }
+
+  function closeChatModal() {
+    if (activeChatUnsub) {
+      activeChatUnsub();
+      activeChatUnsub = null;
+    }
+    activeChatId = null;
+    activeChatMeta = null;
+    if (els.chatModal) els.chatModal.classList.add('hidden');
+  }
+
+  if (els.closeChatModalBtn) els.closeChatModalBtn.addEventListener('click', closeChatModal);
+  if (els.chatModal) {
+    els.chatModal.addEventListener('click', (e) => {
+      if (e.target === els.chatModal) closeChatModal();
+    });
+  }
+  if (els.chatEditGroupBtn) {
+    els.chatEditGroupBtn.addEventListener('click', () => {
+      if (activeChatMeta && activeChatMeta.groupId) {
+        openGroupModal(activeChatMeta.groupId);
+      }
+    });
+  }
+
+  if (els.chatSendForm) {
+    els.chatSendForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = els.chatMessageInput.value.trim();
+      if (!text || !activeChatId || !activeChatMeta) return;
+      els.chatMessageInput.value = '';
+      const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
+      try {
+        await window.CloudSync.sendChatMessage(activeChatId, activeChatMeta, text, myName);
+      } catch {
+        showToast('გაგზავნა ვერ მოხერხდა');
+      }
+    });
+  }
 
   // Init
   render();
