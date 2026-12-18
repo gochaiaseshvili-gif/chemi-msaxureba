@@ -2275,17 +2275,17 @@
       const mName = MONTHS_KA[now.getMonth()] || '';
       const isDailyDone = Boolean(state.dailyTextDone && state.dailyTextDone[todayIso]);
       const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
-      const jwlUrl = `jwlibrary://`;
+      const jwlUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=es${String(y).slice(-2)}&srcid=share`;
       blocks.push(`
         <div class="bp-card" style="gap:10px;">
           <div class="bp-head-row">
             <div class="bp-title">☀️ წმინდა წერილების განხილვა</div>
             <span class="bp-plan-pill">${d} ${escapeHtml(mName)}, ${y}</span>
           </div>
-          <p class="muted-small" style="margin:0;">გახსენით დღევანდელი მუხლი და კომენტარი პირდაპირ JW Library-ში ან საგუშაგო კოშკის ონლაინ ბიბლიოთეკაში:</p>
+          <p class="muted-small" style="margin:0;">გახსენით დღევანდელი მუხლი და კომენტარი პირდაპირ:</p>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <a class="btn btn-primary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">📲 გახსნა JW Library-ში</a>
-            <a class="btn btn-secondary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">🌐 წაკითხვა (WOL.JW.org)</a>
+            <a class="btn btn-primary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
+            <a class="btn btn-secondary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">📲 JW Library</a>
           </div>
           <button type="button" class="btn btn-sm ${isDailyDone ? 'btn-secondary' : 'btn-primary'}" data-daily-toggle="${todayIso}" style="align-self:flex-start;">
             ${isDailyDone ? '✅ დღევანდელი წაკითხულია' : '☑️ დღევანდელი წავიკითხე'}
