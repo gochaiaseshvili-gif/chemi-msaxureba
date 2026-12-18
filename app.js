@@ -1447,8 +1447,11 @@
   });
 
   // Register Service Worker
+  let swRegistration = null;
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      swRegistration = reg;
+    }).catch(() => {});
   }
 
   function escapeHtml(str) {
@@ -2485,6 +2488,7 @@
 
       await loadAssignedTerritories();
       await loadChatHub();
+      startRealtimeNotifications();
       render();
     } catch {
       // Offline or rules fallback
@@ -2515,6 +2519,7 @@
   els.googleSignOutBtn.addEventListener('click', async () => {
     await window.CloudSync.signOut();
     els.announcementBanner.classList.add('hidden');
+    stopRealtimeNotifications();
     showToast('გამოხვედით ანგარიშიდან');
   });
 
@@ -2636,6 +2641,7 @@
 
   els.adminSharedForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    lastLocalSharedSaveMs = Date.now();
     try {
       await window.CloudSync.saveSharedCongregation({
         announcement: els.adminAnnouncementInput.value.trim(),
@@ -3922,12 +3928,127 @@
     });
   }
 
+  // Loud Notification Sound, Vibration & System Notifications
+  let notifAudioCtx = null;
+  let lastLocalChatSendMs = 0;
+  let lastLocalSharedSaveMs = 0;
+  let unsubMyChatsNotif = null;
+  let unsubSharedNotif = null;
+
+  function unlockNotifAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!notifAudioCtx) notifAudioCtx = new AC();
+      if (notifAudioCtx.state === 'suspended') notifAudioCtx.resume();
+    } catch {}
+  }
+
+  document.addEventListener('pointerdown', unlockNotifAudio, { passive: true });
+
+  function playMessageNotificationSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!notifAudioCtx) notifAudioCtx = new AC();
+      if (notifAudioCtx.state === 'suspended') notifAudioCtx.resume();
+
+      const now = notifAudioCtx.currentTime;
+      const notes = [880, 1174.66]; // Clear loud two-tone chime (A5 -> D6)
+      notes.forEach((freq, i) => {
+        const osc = notifAudioCtx.createOscillator();
+        const gain = notifAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.14);
+        gain.gain.setValueAtTime(0.001, now + i * 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.85, now + i * 0.14 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
+        osc.connect(gain);
+        gain.connect(notifAudioCtx.destination);
+        osc.start(now + i * 0.14);
+        osc.stop(now + i * 0.14 + 0.36);
+      });
+      if (navigator.vibrate) navigator.vibrate([220, 100, 220]);
+    } catch {}
+  }
+
+  function showSystemNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = {
+      body: body || '',
+      icon: './icons/icon-192.png',
+      badge: './icons/icon-192.png',
+      vibrate: [220, 100, 220],
+      tag: tag || 'chemi-msaxureba-msg',
+      renotify: true
+    };
+    try {
+      if (swRegistration && swRegistration.showNotification) {
+        swRegistration.showNotification(title, opts);
+      } else {
+        new Notification(title, opts);
+      }
+    } catch {}
+  }
+
+  function stopRealtimeNotifications() {
+    if (unsubMyChatsNotif) { unsubMyChatsNotif(); unsubMyChatsNotif = null; }
+    if (unsubSharedNotif) { unsubSharedNotif(); unsubSharedNotif = null; }
+  }
+
+  function startRealtimeNotifications() {
+    stopRealtimeNotifications();
+    if (!window.CloudSync || !window.CloudSync.getUser()) return;
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission().catch(() => {});
+    }
+
+    unsubMyChatsNotif = window.CloudSync.subscribeMyChats((chat) => {
+      if (Date.now() - lastLocalChatSendMs < 4000) return;
+      if (!chat.lastText) return;
+      const sender = chat.lastSenderName || 'ახალი შეტყობინება';
+      const title = chat.type === 'group' && chat.title ? `${chat.title} — ${sender}` : `💬 ${sender}`;
+      playMessageNotificationSound();
+      showToast(`${title}: ${chat.lastText.slice(0, 45)}`);
+      showSystemNotification(title, chat.lastText, `chat_${chat.id}`);
+    });
+
+    unsubSharedNotif = window.CloudSync.subscribeSharedCongregation((shared) => {
+      if (Date.now() - lastLocalSharedSaveMs < 4000) return;
+      const text = (shared.announcement || '').trim();
+      if (text || shared.announcementImage) {
+        els.announcementText.textContent = text;
+        els.announcementText.classList.toggle('hidden', !text);
+        if (shared.announcementImage) {
+          els.announcementImage.src = shared.announcementImage;
+          els.announcementImage.classList.remove('hidden');
+        } else {
+          els.announcementImage.src = '';
+          els.announcementImage.classList.add('hidden');
+        }
+        els.announcementBanner.classList.remove('hidden');
+      } else {
+        els.announcementBanner.classList.add('hidden');
+      }
+      if (Array.isArray(shared.serviceMeetings)) {
+        state.serviceMeetings = shared.serviceMeetings;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderServiceMeetings();
+      }
+      const notifBody = text || 'ახალი განცხადება / ფოტო კრებისთვის';
+      playMessageNotificationSound();
+      showToast(`📢 კრების განცხადება: ${notifBody.slice(0, 45)}`);
+      showSystemNotification('📢 კრების განცხადება', notifBody, 'cong_shared');
+    });
+  }
+
   if (els.chatSendForm) {
     els.chatSendForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = els.chatMessageInput.value.trim();
       if (!text || !activeChatId || !activeChatMeta) return;
       els.chatMessageInput.value = '';
+      lastLocalChatSendMs = Date.now();
       const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
       try {
         await window.CloudSync.sendChatMessage(activeChatId, activeChatMeta, text, myName);

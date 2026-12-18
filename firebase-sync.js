@@ -213,6 +213,39 @@
       }, () => {});
   }
 
+  function subscribeMyChats(onChatUpdate) {
+    if (!db || !currentUser) return () => {};
+    let isFirst = true;
+    return db.collection('chats')
+      .where('participants', 'array-contains', currentUser.uid)
+      .onSnapshot((snap) => {
+        if (isFirst) {
+          isFirst = false;
+          return;
+        }
+        snap.docChanges().forEach((change) => {
+          if (change.type === 'added' || change.type === 'modified') {
+            onChatUpdate({ id: change.doc.id, ...change.doc.data() });
+          }
+        });
+      }, () => {});
+  }
+
+  function subscribeSharedCongregation(onSharedUpdate) {
+    if (!db || !currentUser) return () => {};
+    let isFirst = true;
+    return db.collection('congregation').doc('shared')
+      .onSnapshot((doc) => {
+        if (isFirst) {
+          isFirst = false;
+          return;
+        }
+        if (doc.exists) {
+          onSharedUpdate(doc.data());
+        }
+      }, () => {});
+  }
+
   async function sendChatMessage(chatId, meta, text, senderName) {
     if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
     const clean = String(text || '').trim().slice(0, 2000);
@@ -328,6 +361,8 @@
     deleteGroup,
     ensureChatDoc,
     subscribeChatMessages,
+    subscribeMyChats,
+    subscribeSharedCongregation,
     sendChatMessage,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
