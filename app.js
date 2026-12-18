@@ -2354,7 +2354,7 @@
           </div>
 
           ${showYearPicker ? `
-            <div class="bp-years-row" style="padding:8px 10px 0;">
+            <div class="bp-years-row" style="padding:8px 10px 6px;">
               ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
             </div>` : ''}
 
@@ -2373,6 +2373,7 @@
               <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
             </div>
             <button type="button" class="bp-foot-btn" data-bp-change-plan title="გეგმის შეცვლა (1–5 წელი)"><span>⚙️</span><small>წლები</small></button>
+            <button type="button" class="bp-foot-btn" data-bp-reset title="გეგმის განულება და ახლიდან არჩევა"><span>🔄</span><small>განულება</small></button>
           </div>
 
           ${showBooks ? `
@@ -2579,6 +2580,23 @@
     if (e.target.closest('[data-bp-change-plan]')) {
       bpForceShowYears = !bpForceShowYears;
       renderProgram();
+      return;
+    }
+    if (e.target.closest('[data-bp-reset]')) {
+      if (!confirm('ნამდვილად გსურთ ბიბლიის კითხვის გეგმის განულება და ახლიდან არჩევა?')) return;
+      state.biblePlan = {
+        years: 1,
+        currentDay: 1,
+        startDate: getTodayIsoLocal(),
+        doneDays: {},
+        planPicked: false
+      };
+      bpForceShowYears = true;
+      bpShowAllBooks = false;
+      bpSelectedBookIdx = null;
+      saveState();
+      renderProgram();
+      showToast('გეგმა განულდა — აირჩიეთ სასურველი წელი 🔄');
       return;
     }
     const navBtn = e.target.closest('[data-bp-nav]');
