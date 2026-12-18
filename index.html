@@ -221,15 +221,6 @@
           <div id="serviceMeetingsList" class="schedule-summary"></div>
         </div>
 
-        <!-- Weekly Schedule (Congregation Meetings & Ministry) -->
-        <div class="card schedule-card">
-          <div class="card-header-row">
-            <h2>📅 კვირის გეგმა</h2>
-            <button id="editScheduleBtn" class="btn btn-sm btn-secondary" type="button">✏️ შეცვლა</button>
-          </div>
-          <div id="scheduleSummary" class="schedule-summary"></div>
-        </div>
-
         <!-- Congregation Meeting Program -->
         <div class="card program-card">
           <div class="card-header-row">
@@ -683,68 +674,6 @@
         </div>
 
         <button class="btn btn-primary btn-full" type="submit">პროგრამის შენახვა</button>
-      </form>
-    </div>
-  </div>
-
-  <!-- Modal: Weekly Schedule -->
-  <div id="scheduleModal" class="modal-backdrop hidden">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h3>📅 კვირის გეგმა</h3>
-        <button id="closeScheduleModalBtn" class="icon-btn" type="button">✕</button>
-      </div>
-      <form id="scheduleForm">
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="midweekDaySelect">შუა კვირის შეხვედრა</label>
-            <select id="midweekDaySelect">
-              <option value="ორშაბათი">ორშაბათი</option>
-              <option value="სამშაბათი">სამშაბათი</option>
-              <option value="ოთხშაბათი">ოთხშაბათი</option>
-              <option value="ხუთშაბათი">ხუთშაბათი</option>
-              <option value="პარასკევი">პარასკევი</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="midweekTimeInput">დრო</label>
-            <input id="midweekTimeInput" type="time" value="19:00">
-          </div>
-        </div>
-
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="weekendDaySelect">შაბათ-კვირის შეხვედრა</label>
-            <select id="weekendDaySelect">
-              <option value="შაბათი">შაბათი</option>
-              <option value="კვირა">კვირა</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="weekendTimeInput">დრო</label>
-            <input id="weekendTimeInput" type="time" value="10:00">
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>ქადაგების დაგეგმილი დღეები</label>
-          <div id="preachDaysPicker" class="days-picker">
-            <button type="button" class="day-chip" data-day="ორშ">ორშ</button>
-            <button type="button" class="day-chip" data-day="სამ">სამ</button>
-            <button type="button" class="day-chip" data-day="ოთხ">ოთხ</button>
-            <button type="button" class="day-chip" data-day="ხუთ">ხუთ</button>
-            <button type="button" class="day-chip" data-day="პარ">პარ</button>
-            <button type="button" class="day-chip" data-day="შაბ">შაბ</button>
-            <button type="button" class="day-chip" data-day="კვი">კვი</button>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="scheduleNoteInput">მსახურების დრო / შენიშვნა (სურვილისამებრ)</label>
-          <input id="scheduleNoteInput" type="text" placeholder="მაგ: სამქადაგებლო შეხვედრა 10:30, სტენდი...">
-        </div>
-
-        <button class="btn btn-primary btn-full" type="submit">გეგმის შენახვა</button>
       </form>
     </div>
   </div>

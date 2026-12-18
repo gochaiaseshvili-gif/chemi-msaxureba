@@ -95,17 +95,6 @@
     noteColorPicker: document.getElementById('noteColorPicker'),
     notePinnedCheckbox: document.getElementById('notePinnedCheckbox'),
     deleteNoteBtn: document.getElementById('deleteNoteBtn'),
-    editScheduleBtn: document.getElementById('editScheduleBtn'),
-    scheduleSummary: document.getElementById('scheduleSummary'),
-    scheduleModal: document.getElementById('scheduleModal'),
-    closeScheduleModalBtn: document.getElementById('closeScheduleModalBtn'),
-    scheduleForm: document.getElementById('scheduleForm'),
-    midweekDaySelect: document.getElementById('midweekDaySelect'),
-    midweekTimeInput: document.getElementById('midweekTimeInput'),
-    weekendDaySelect: document.getElementById('weekendDaySelect'),
-    weekendTimeInput: document.getElementById('weekendTimeInput'),
-    preachDaysPicker: document.getElementById('preachDaysPicker'),
-    scheduleNoteInput: document.getElementById('scheduleNoteInput'),
 
     editProgramBtn: document.getElementById('editProgramBtn'),
     progTabMidweek: document.getElementById('progTabMidweek'),
@@ -639,7 +628,6 @@
     renderReturnVisits();
     renderServiceMeetings();
     renderMaps();
-    renderSchedule();
     renderProgram();
     renderReport();
     renderSettings();
@@ -2191,81 +2179,6 @@
         showToast('ნომერი წაიშალა');
       }
     });
-  });
-
-  // Weekly Schedule
-  function renderSchedule() {
-    const s = state.schedule || defaultState().schedule;
-    const preachText = (s.preachDays && s.preachDays.length > 0)
-      ? s.preachDays.join(', ')
-      : 'არ არის მონიშნული';
-    const noteRow = s.note
-      ? `<div class="schedule-row">
-           <span class="schedule-row-label">შენიშვნა</span>
-           <span class="schedule-row-val">${escapeHtml(s.note)}</span>
-         </div>`
-      : '';
-
-    els.scheduleSummary.innerHTML = `
-      <div class="schedule-row">
-        <span class="schedule-row-label">შუა კვირა</span>
-        <span class="schedule-row-val">${escapeHtml(s.midweekDay)} • ${escapeHtml(s.midweekTime)}</span>
-      </div>
-      <div class="schedule-row">
-        <span class="schedule-row-label">შაბათ-კვირა</span>
-        <span class="schedule-row-val">${escapeHtml(s.weekendDay)} • ${escapeHtml(s.weekendTime)}</span>
-      </div>
-      <div class="schedule-row">
-        <span class="schedule-row-label">ქადაგების დღეები</span>
-        <span class="schedule-row-val">${escapeHtml(preachText)}</span>
-      </div>
-      ${noteRow}
-    `;
-  }
-
-  function openScheduleModal() {
-    const s = state.schedule || defaultState().schedule;
-    els.midweekDaySelect.value = s.midweekDay || 'ხუთშაბათი';
-    els.midweekTimeInput.value = s.midweekTime || '19:00';
-    els.weekendDaySelect.value = s.weekendDay || 'კვირა';
-    els.weekendTimeInput.value = s.weekendTime || '10:00';
-    els.scheduleNoteInput.value = s.note || '';
-
-    const activeDays = new Set(s.preachDays || []);
-    els.preachDaysPicker.querySelectorAll('.day-chip').forEach(btn => {
-      btn.classList.toggle('active', activeDays.has(btn.dataset.day));
-    });
-    els.scheduleModal.classList.remove('hidden');
-  }
-
-  els.preachDaysPicker.querySelectorAll('.day-chip').forEach(btn => {
-    btn.addEventListener('click', () => btn.classList.toggle('active'));
-  });
-
-  els.editScheduleBtn.addEventListener('click', openScheduleModal);
-  els.closeScheduleModalBtn.addEventListener('click', () => els.scheduleModal.classList.add('hidden'));
-  els.scheduleModal.addEventListener('click', (e) => {
-    if (e.target === els.scheduleModal) els.scheduleModal.classList.add('hidden');
-  });
-
-  els.scheduleForm.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const preachDays = [];
-    els.preachDaysPicker.querySelectorAll('.day-chip.active').forEach(btn => {
-      preachDays.push(btn.dataset.day);
-    });
-    state.schedule = {
-      midweekDay: els.midweekDaySelect.value,
-      midweekTime: els.midweekTimeInput.value || '19:00',
-      weekendDay: els.weekendDaySelect.value,
-      weekendTime: els.weekendTimeInput.value || '10:00',
-      preachDays,
-      note: els.scheduleNoteInput.value.trim()
-    };
-    saveState();
-    els.scheduleModal.classList.add('hidden');
-    renderSchedule();
-    showToast('კვირის გეგმა შენახულია 📅');
   });
 
   // Congregation Meeting Program
