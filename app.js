@@ -2225,9 +2225,7 @@
         const isTalkRow = (lbl) => lbl.includes('თავმჯდომარე') || lbl.includes('საჯარო') || lbl.includes('მომხსენებელი');
         for (let i = 0; i < wRows.length; i++) {
           const cur = wRows[i];
-          const next = wRows[i + 1];
           const curLbl = cur.label || '';
-          const nextLbl = (next && next.label) || '';
           if (isTalkRow(curLbl)) {
             const grp = [];
             while (i < wRows.length && isTalkRow(wRows[i].label || '')) {
@@ -2237,7 +2235,11 @@
               i++;
             }
             i--;
+            renderedRows.push(`<div class="wt-sec-center wt-sec-public">საჯარო</div>`);
             renderedRows.push(`<div class="wt-talk-group">${grp.join('')}</div>`);
+          } else if (curLbl.includes('საგუშაგო')) {
+            const valPart = cur.value ? `: ${escapeHtml(cur.value)}` : '';
+            renderedRows.push(`<div class="wt-row wt-sec-center"><strong>საგუშაგო კოშკის შესწავლა</strong>${valPart}</div>`);
           } else {
             const lbl = curLbl ? `<strong>${escapeHtml(curLbl)}</strong> ` : '';
             renderedRows.push(`<div class="wt-row"><span>${lbl}${escapeHtml(cur.value || '')}</span></div>`);

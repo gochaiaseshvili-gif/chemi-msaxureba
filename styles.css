@@ -1962,9 +1962,26 @@ body.dark .mw-purple {
 }
 
 .wt-talk-group {
-  border-bottom: 1.5px solid #1e293b;
+  border-bottom: 3px solid #1e293b;
   display: flex;
   flex-direction: column;
+}
+
+.wt-sec-center {
+  justify-content: center;
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  padding: 7px 10px;
+  background: #e0f2fe;
+  color: #0f172a;
+  border-bottom: 1.5px solid #1e293b;
+}
+
+body.dark .wt-sec-center {
+  background: #1e3a5f;
+  color: #f8fafc;
+  border-color: var(--border);
 }
 
 .wt-talk-line {
