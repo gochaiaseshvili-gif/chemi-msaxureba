@@ -2288,6 +2288,12 @@
         if (ptIdx >= 0) wk.splice(ptIdx, 0, chairRow);
         else wk.unshift(chairRow);
       }
+      if (!p.weekendSpeakerMigrated && !wk.some(r => (r.label || '').includes('მომხსენებელი'))) {
+        const ptIdx = wk.findIndex(r => (r.label || '').includes('საჯარო'));
+        const speakerRow = { label: 'მომხსენებელი:', value: '', purple: false };
+        if (ptIdx >= 0) wk.splice(ptIdx + 1, 0, speakerRow);
+        else wk.push(speakerRow);
+      }
       return {
         top: Array.isArray(p.sections.top) ? p.sections.top : [],
         treasures: Array.isArray(p.sections.treasures) ? p.sections.treasures : [],
@@ -2326,6 +2332,7 @@
         { label: 'ლოცვა:', value: (p && p.weekendOpeningPrayer) || '', purple: false },
         { label: 'თავმჯდომარე:', value: (p && p.weekendChairman) || '', purple: false },
         { label: 'საჯარო მოხსენება:', value: (p && p.publicTalk) || '', purple: false },
+        { label: 'მომხსენებელი:', value: (p && p.publicSpeaker) || '', purple: false },
         { label: 'საგუშაგო კოშკის განხილვა:', value: (p && p.watchtower) || '', purple: false },
         { label: 'წამკითხველი:', value: (p && p.wtReader) || '', purple: false },
         { label: 'ლოცვა:', value: (p && p.weekendClosingPrayer) || '', purple: false }
@@ -2474,6 +2481,7 @@
       weekTitle: els.progWeekTitle.value.trim(),
       weekendDate: els.progWeekendDate ? els.progWeekendDate.value.trim() : '',
       weekendChairMigrated: true,
+      weekendSpeakerMigrated: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
