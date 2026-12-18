@@ -2288,6 +2288,11 @@
       const pct = Math.min(100, Math.round((doneCount / totalDays) * 100));
       const isDone = Boolean(doneMap[curDay]);
       const readingText = getBibleReadingForDay(years, curDay);
+      const startChIdx = Math.floor(((curDay - 1) * 1189) / totalDays);
+      const curBookInfo = bookIndexAtChapter(startChIdx);
+      const showBooks = Boolean(bpShowAllBooks);
+      const selBookIdx = bpSelectedBookIdx !== null ? bpSelectedBookIdx : curBookInfo.bookIdx;
+      const selBookCount = BIBLE_BOOKS_KA[selBookIdx][1];
 
       blocks.push(`
         <div class="bp-card">
@@ -2310,6 +2315,31 @@
               ${isDone ? '✓ წაკითხულია' : '✅ წავიკითხე'}
             </button>
           </div>
+          <div class="bp-jump-row">
+            <select class="bp-select" data-bp-book-select aria-label="ბიბლიის წიგნი">
+              ${BIBLE_BOOKS_KA.map((b, bi) => `<option value="${bi}" ${bi === curBookInfo.bookIdx ? 'selected' : ''}>${bi + 1}. ${escapeHtml(b[0])}</option>`).join('')}
+            </select>
+            <select class="bp-select bp-select-chap" data-bp-chap-select aria-label="თავი">
+              ${Array.from({ length: BIBLE_BOOKS_KA[curBookInfo.bookIdx][1] }, (_, ci) => `<option value="${ci + 1}" ${ci + 1 === curBookInfo.ch ? 'selected' : ''}>თავი ${ci + 1}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-sm btn-secondary" data-bp-toggle-books>📚 ${showBooks ? 'დამალვა' : 'ყველა თავი'}</button>
+          </div>
+          ${showBooks ? `
+            <div class="bp-books-browser">
+              <div class="bp-books-grid">
+                ${BIBLE_BOOKS_KA.map((b, bi) => `<button type="button" class="bp-book-chip ${bi === selBookIdx ? 'active' : ''}" data-bp-pick-book="${bi}">${escapeHtml(b[0])}</button>`).join('')}
+              </div>
+              <div class="bp-chaps-title">${escapeHtml(BIBLE_BOOKS_KA[selBookIdx][0])} — აირჩიეთ თავი:</div>
+              <div class="bp-chaps-grid">
+                ${Array.from({ length: selBookCount }, (_, ci) => {
+                  const chNum = ci + 1;
+                  const chDay = chapterToDay(years, selBookIdx, chNum);
+                  const chDone = Boolean(doneMap[chDay]);
+                  const isCurrent = chDay === curDay;
+                  return `<button type="button" class="bp-chap-chip ${chDone ? 'done' : ''} ${isCurrent ? 'current' : ''}" data-bp-pick-chap="${selBookIdx}:${chNum}">${chNum}</button>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
         </div>`);
 
       blocks.push(`<a class="btn btn-sm btn-secondary" style="margin-top:4px; align-self:flex-start;" href="https://www.jw.org/ka/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90%E1%83%A1-%E1%83%93%E1%83%90-%E1%83%97%E1%83%A5%E1%83%95%E1%83%94%E1%83%9C/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90/%E1%83%AC%E1%83%90%E1%83%98%E1%83%99%E1%83%98%E1%83%97%E1%83%AE%E1%83%94%E1%83%97/" target="_blank" rel="noopener">🌐 ბიბლიის გახსნა (JW.org)</a>`);
@@ -2398,13 +2428,33 @@
     ['იუდა', 1], ['გამოცხადება', 22]
   ];
 
-  function chapterAtIndex(idx) {
+  let bpShowAllBooks = false;
+  let bpSelectedBookIdx = null;
+
+  function bookIndexAtChapter(idx) {
     let rem = idx;
-    for (const [name, count] of BIBLE_BOOKS_KA) {
-      if (rem < count) return { name, ch: rem + 1 };
+    for (let bi = 0; bi < BIBLE_BOOKS_KA.length; bi++) {
+      const [name, count] = BIBLE_BOOKS_KA[bi];
+      if (rem < count) return { bookIdx: bi, name, ch: rem + 1 };
       rem -= count;
     }
-    return { name: 'გამოცხადება', ch: 22 };
+    return { bookIdx: 65, name: 'გამოცხადება', ch: 22 };
+  }
+
+  function chapterAtIndex(idx) {
+    return bookIndexAtChapter(idx);
+  }
+
+  function chapterToDay(years, bookIdx, chapNum) {
+    const totalDays = years * 365;
+    let globalIdx = 0;
+    for (let i = 0; i < bookIdx; i++) globalIdx += BIBLE_BOOKS_KA[i][1];
+    globalIdx += Math.max(0, chapNum - 1);
+    let day = Math.max(1, Math.min(totalDays, Math.floor((globalIdx * totalDays) / 1189) + 1));
+    while (day < totalDays && Math.floor((day * 1189) / totalDays) - 1 < globalIdx) {
+      day++;
+    }
+    return day;
   }
 
   function getBibleReadingForDay(years, day) {
@@ -2454,6 +2504,56 @@
       if (nextVal && day < totalDays) {
         state.biblePlan.currentDay = day + 1;
       }
+      saveState();
+      renderProgram();
+      return;
+    }
+    if (e.target.closest('[data-bp-toggle-books]')) {
+      bpShowAllBooks = !bpShowAllBooks;
+      renderProgram();
+      return;
+    }
+    const pickBookBtn = e.target.closest('[data-bp-pick-book]');
+    if (pickBookBtn) {
+      bpSelectedBookIdx = parseInt(pickBookBtn.dataset.bpPickBook, 10);
+      renderProgram();
+      return;
+    }
+    const pickChapBtn = e.target.closest('[data-bp-pick-chap]');
+    if (pickChapBtn) {
+      const [bStr, cStr] = pickChapBtn.dataset.bpPickChap.split(':');
+      const bi = parseInt(bStr, 10);
+      const ch = parseInt(cStr, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const y = state.biblePlan.years || 1;
+      state.biblePlan.currentDay = chapterToDay(y, bi, ch);
+      bpSelectedBookIdx = bi;
+      saveState();
+      renderProgram();
+    }
+  });
+
+  els.programView.addEventListener('change', (e) => {
+    const bookSel = e.target.closest('[data-bp-book-select]');
+    if (bookSel) {
+      const bi = parseInt(bookSel.value, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const y = state.biblePlan.years || 1;
+      state.biblePlan.currentDay = chapterToDay(y, bi, 1);
+      bpSelectedBookIdx = bi;
+      saveState();
+      renderProgram();
+      return;
+    }
+    const chapSel = e.target.closest('[data-bp-chap-select]');
+    if (chapSel) {
+      const bookEl = els.programView.querySelector('[data-bp-book-select]');
+      const bi = bookEl ? parseInt(bookEl.value, 10) : 0;
+      const ch = parseInt(chapSel.value, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, doneDays: {} };
+      const y = state.biblePlan.years || 1;
+      state.biblePlan.currentDay = chapterToDay(y, bi, ch);
+      bpSelectedBookIdx = bi;
       saveState();
       renderProgram();
     }
