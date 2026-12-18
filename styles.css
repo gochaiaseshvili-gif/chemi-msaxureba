@@ -1962,12 +1962,19 @@ body.dark .mw-purple {
 }
 
 .wt-talk-group {
-  padding: 7px 10px;
   border-bottom: 1.5px solid #1e293b;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+}
+
+.wt-talk-line {
+  padding: 7px 10px;
+  border-bottom: 1px solid #93c5fd;
   line-height: 1.4;
+}
+
+.wt-talk-line:last-child {
+  border-bottom: none;
 }
 
 body.dark .wt-table,
