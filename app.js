@@ -233,6 +233,10 @@
     adminMeetingsList: document.getElementById('adminMeetingsList'),
     serviceMeetingsCard: document.getElementById('serviceMeetingsCard'),
     serviceMeetingsList: document.getElementById('serviceMeetingsList'),
+    showPersonalServiceBtn: document.getElementById('showPersonalServiceBtn'),
+    showPersonalNotesBtn: document.getElementById('showPersonalNotesBtn'),
+    personalServicePanel: document.getElementById('personalServicePanel'),
+    personalNotesPanel: document.getElementById('personalNotesPanel'),
     showNotesTabBtn: document.getElementById('showNotesTabBtn'),
     showRvTabBtn: document.getElementById('showRvTabBtn'),
     rvCountBadge: document.getElementById('rvCountBadge'),
@@ -517,7 +521,10 @@
     const btn = document.querySelector(`.nav-item[data-tab="${tabId}"]`);
     if (btn) btn.classList.add('active');
     if (tabId === 'tab-settings') renderReport();
-    if (tabId === 'tab-logs') renderNotes();
+    if (tabId === 'tab-home') {
+      renderNotes();
+      renderReturnVisits();
+    }
     if (tabId === 'tab-maps') renderMaps();
   }
 
@@ -803,6 +810,22 @@
     renderNotes();
     showToast('ჩანაწერი წაიშალა');
   });
+
+  // Personal Space switcher (⏱️ მსახურება | 📝 ჩანაწერები)
+  function setPersonalViewMode(mode) {
+    if (!els.personalServicePanel || !els.personalNotesPanel) return;
+    const isNotes = mode === 'notes';
+    if (els.showPersonalServiceBtn) els.showPersonalServiceBtn.classList.toggle('active', !isNotes);
+    if (els.showPersonalNotesBtn) els.showPersonalNotesBtn.classList.toggle('active', isNotes);
+    els.personalServicePanel.classList.toggle('hidden', isNotes);
+    els.personalNotesPanel.classList.toggle('hidden', !isNotes);
+    if (isNotes) {
+      renderNotes();
+      renderReturnVisits();
+    }
+  }
+  if (els.showPersonalServiceBtn) els.showPersonalServiceBtn.addEventListener('click', () => setPersonalViewMode('service'));
+  if (els.showPersonalNotesBtn) els.showPersonalNotesBtn.addEventListener('click', () => setPersonalViewMode('notes'));
 
   // Return Visits (განმეორებითი მონახულებები)
   let logsViewMode = 'notes'; // 'notes' | 'rv'

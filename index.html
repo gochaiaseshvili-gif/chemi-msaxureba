@@ -48,8 +48,18 @@
 
     <!-- Main Content -->
     <main class="app-main">
-      <!-- TAB 1: HOME / DASHBOARD -->
-      <section id="tab-home" class="tab-panel active">
+      <!-- TAB 1: PERSONAL SPACE (პირადი სივრცე) -->
+      <section id="tab-home" class="tab-panel">
+        <div class="territory-mode-bar" style="margin-bottom: 10px;">
+          <button id="showPersonalServiceBtn" class="terr-mode-btn active" type="button">
+            ⏱️ მსახურება
+          </button>
+          <button id="showPersonalNotesBtn" class="terr-mode-btn" type="button">
+            📝 ჩანაწერები
+          </button>
+        </div>
+
+        <div id="personalServicePanel">
         <!-- Summary / Progress Card -->
         <div class="card hero-card">
           <div class="hero-top">
@@ -149,10 +159,42 @@
             <span class="action-sub">გაზიარება უხუცესთან</span>
           </button>
         </div>
+        </div>
+
+        <div id="personalNotesPanel" class="hidden">
+          <div class="territory-mode-bar" style="margin-bottom: 10px;">
+            <button id="showNotesTabBtn" class="terr-mode-btn active" type="button">
+              📝 ჩანაწერები
+            </button>
+            <button id="showRvTabBtn" class="terr-mode-btn" type="button">
+              🔄 განმეორებითი <span id="rvCountBadge" class="count-pill">0</span>
+            </button>
+          </div>
+
+          <div id="notesPanel">
+            <div class="section-header">
+              <h2>📝 ჩანაწერების რვეული</h2>
+              <button id="addNoteBtn" class="btn btn-sm btn-primary" type="button">+ ახალი</button>
+            </div>
+            <div id="notesList" class="logs-list"></div>
+          </div>
+
+          <div id="returnVisitsPanel" class="hidden">
+            <div class="section-header">
+              <h2>🔄 განმეორებითი მონახულებები</h2>
+              <button id="addRvBtn" class="btn btn-sm btn-primary" type="button">+ დამატება</button>
+            </div>
+            <div id="returnVisitsList" class="logs-list"></div>
+            <div id="territoryRvWrap" class="hidden" style="margin-top: 14px;">
+              <div class="admin-sub-heading">🗺️ უბნებიდან (⭐ განმეორებითი)</div>
+              <div id="territoryRvList" class="logs-list"></div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 2: CONGREGATION (კრება) -->
-      <section id="tab-congregation" class="tab-panel">
+      <section id="tab-congregation" class="tab-panel active">
         <div class="territory-mode-bar" style="margin-bottom: 10px;">
           <button id="showCongInfoBtn" class="terr-mode-btn active" type="button">
             🏛️ კრება
@@ -226,38 +268,6 @@
               <input id="chatMemberSearch" type="text" placeholder="🔍 ძებნა სახელით...">
             </div>
             <div id="chatDirectoryList" class="admin-list" style="max-height:none;"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TAB 2: NOTEBOOK / NOTES & RETURN VISITS -->
-      <section id="tab-logs" class="tab-panel">
-        <div class="territory-mode-bar" style="margin-bottom: 10px;">
-          <button id="showNotesTabBtn" class="terr-mode-btn active" type="button">
-            📝 ჩანაწერები
-          </button>
-          <button id="showRvTabBtn" class="terr-mode-btn" type="button">
-            🔄 განმეორებითი <span id="rvCountBadge" class="count-pill">0</span>
-          </button>
-        </div>
-
-        <div id="notesPanel">
-          <div class="section-header">
-            <h2>📝 ჩანაწერების რვეული</h2>
-            <button id="addNoteBtn" class="btn btn-sm btn-primary" type="button">+ ახალი</button>
-          </div>
-          <div id="notesList" class="logs-list"></div>
-        </div>
-
-        <div id="returnVisitsPanel" class="hidden">
-          <div class="section-header">
-            <h2>🔄 განმეორებითი მონახულებები</h2>
-            <button id="addRvBtn" class="btn btn-sm btn-primary" type="button">+ დამატება</button>
-          </div>
-          <div id="returnVisitsList" class="logs-list"></div>
-          <div id="territoryRvWrap" class="hidden" style="margin-top: 14px;">
-            <div class="admin-sub-heading">🗺️ უბნებიდან (⭐ განმეორებითი)</div>
-            <div id="territoryRvList" class="logs-list"></div>
           </div>
         </div>
       </section>
@@ -442,11 +452,7 @@
 
     <!-- Bottom Navigation -->
     <nav class="bottom-nav">
-      <button class="nav-item active" data-tab="tab-home" type="button">
-        <span class="nav-icon">🏠</span>
-        <span class="nav-label">მთავარი</span>
-      </button>
-      <button class="nav-item" data-tab="tab-congregation" type="button">
+      <button class="nav-item active" data-tab="tab-congregation" type="button">
         <span class="nav-icon">🏛️</span>
         <span class="nav-label">კრება</span>
       </button>
@@ -454,9 +460,9 @@
         <span class="nav-icon">🗺️</span>
         <span class="nav-label">უბანი</span>
       </button>
-      <button class="nav-item" data-tab="tab-logs" type="button">
-        <span class="nav-icon">📝</span>
-        <span class="nav-label">ჩანაწერები</span>
+      <button class="nav-item" data-tab="tab-home" type="button">
+        <span class="nav-icon">👤</span>
+        <span class="nav-label">პირადი სივრცე</span>
       </button>
       <button class="nav-item" data-tab="tab-settings" type="button">
         <span class="nav-icon">⚙️</span>
