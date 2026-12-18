@@ -37,6 +37,7 @@
     announcementBanner: document.getElementById('announcementBanner'),
     announcementText: document.getElementById('announcementText'),
     announcementImage: document.getElementById('announcementImage'),
+    announcementImgDeleteBtn: document.getElementById('announcementImgDeleteBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     prevMonthBtn: document.getElementById('prevMonthBtn'),
     nextMonthBtn: document.getElementById('nextMonthBtn'),
@@ -2549,9 +2550,13 @@
           if (img) {
             els.announcementImage.src = img;
             els.announcementImage.classList.remove('hidden');
+            if (els.announcementImgDeleteBtn) {
+              els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.isAdmin()));
+            }
           } else {
             els.announcementImage.src = '';
             els.announcementImage.classList.add('hidden');
+            if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
           }
           els.announcementBanner.classList.remove('hidden');
         } else {
@@ -2712,6 +2717,25 @@
   if (els.adminAnnouncementImgClearBtn) {
     els.adminAnnouncementImgClearBtn.addEventListener('click', () => {
       setAdminAnnouncementImgUI('');
+    });
+  }
+
+  if (els.announcementImgDeleteBtn) {
+    els.announcementImgDeleteBtn.addEventListener('click', async () => {
+      lastLocalSharedSaveMs = Date.now();
+      try {
+        await window.CloudSync.saveSharedCongregation({ announcementImage: '' });
+        setAdminAnnouncementImgUI('');
+        els.announcementImage.src = '';
+        els.announcementImage.classList.add('hidden');
+        els.announcementImgDeleteBtn.classList.add('hidden');
+        if (!els.announcementText.textContent.trim()) {
+          els.announcementBanner.classList.add('hidden');
+        }
+        showToast('განცხადების ფოტო წაიშალა 🗑️');
+      } catch {
+        showToast('წაშლა ვერ მოხერხდა');
+      }
     });
   }
 
@@ -4394,9 +4418,13 @@
         if (shared.announcementImage) {
           els.announcementImage.src = shared.announcementImage;
           els.announcementImage.classList.remove('hidden');
+          if (els.announcementImgDeleteBtn) {
+            els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.isAdmin()));
+          }
         } else {
           els.announcementImage.src = '';
           els.announcementImage.classList.add('hidden');
+          if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
         }
         els.announcementBanner.classList.remove('hidden');
       } else {
