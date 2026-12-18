@@ -2286,66 +2286,104 @@
       if (!bp.startDate) {
         bp.startDate = getTodayIsoLocal();
       }
-      const curDay = Math.max(1, Math.min(totalDays, bp.currentDay || 1));
       const todayDay = getBibleDayForToday(bp.startDate, totalDays);
-      const curDateLabel = formatBibleDayDate(bp.startDate, curDay);
+      const curDay = Math.max(1, Math.min(totalDays, bp.currentDay || todayDay));
       const doneMap = (bp.doneDays && bp.doneDays[years]) || {};
       const doneCount = Object.keys(doneMap).filter(k => doneMap[k]).length;
-      const pct = Math.min(100, Math.round((doneCount / totalDays) * 100));
-      const isDone = Boolean(doneMap[curDay]);
-      const readingText = getBibleReadingForDay(years, curDay);
+
+      let behindCount = 0;
+      let firstBehindDay = null;
+      for (let d = 1; d < todayDay; d++) {
+        if (!doneMap[d]) {
+          behindCount++;
+          if (firstBehindDay === null) firstBehindDay = d;
+        }
+      }
+
       const startChIdx = Math.floor(((curDay - 1) * 1189) / totalDays);
       const curBookInfo = bookIndexAtChapter(startChIdx);
       const showBooks = Boolean(bpShowAllBooks);
       const selBookIdx = bpSelectedBookIdx !== null ? bpSelectedBookIdx : curBookInfo.bookIdx;
       const selBookCount = BIBLE_BOOKS_KA[selBookIdx][1];
 
+      const winStart = Math.max(1, curDay - 15);
+      const winEnd = Math.min(totalDays, curDay + 45);
+      const WEEKDAYS_SHORT_KA = ['კვ.', 'ორშ.', 'სამ.', 'ოთხ.', 'ხუთ.', 'პარ.', 'შაბ.'];
+
+      const rowsHtml = [];
+      let prevMonth = -1;
+      for (let d = winStart; d <= winEnd; d++) {
+        const dt = getBibleDayDateObj(bp.startDate, d);
+        const wdIdx = dt.getDay();
+        const wdName = WEEKDAYS_SHORT_KA[wdIdx];
+        const dayNumStr = String(dt.getDate()).padStart(2, '0');
+        const mIdx = dt.getMonth();
+        if (mIdx !== prevMonth) {
+          rowsHtml.push(`<div class="bp-month-sep">${escapeHtml(MONTHS_KA[mIdx] || '')} ${dt.getFullYear()}</div>`);
+          prevMonth = mIdx;
+        }
+        const isWeekStart = wdIdx === 1 && d > winStart;
+        const isDone = Boolean(doneMap[d]);
+        const isToday = d === todayDay;
+        const isBehind = !isDone && d < todayDay;
+        const rowCls = isDone ? 'done' : (isToday ? 'today' : (isBehind ? 'behind' : 'future'));
+        const rText = getBibleReadingForDay(years, d);
+        const dStartCh = Math.floor(((d - 1) * 1189) / totalDays);
+        const dBook = bookIndexAtChapter(dStartCh);
+        const jwUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&bible=${String(dBook.bookIdx + 1).padStart(2, '0')}${String(dBook.ch).padStart(3, '0')}000&srcid=share`;
+
+        rowsHtml.push(`
+          <div class="bp-list-row ${rowCls} ${isWeekStart ? 'week-gap' : ''}" data-bp-row="${d}">
+            <span class="bp-row-wd">${wdName}</span>
+            <span class="bp-row-num">${dayNumStr}</span>
+            <a class="bp-row-text" href="${jwUrl}" target="_blank" rel="noopener" title="გახსნა JW Library-ში">${escapeHtml(rText)}</a>
+            <button type="button" class="bp-row-check" data-bp-toggle="${d}" aria-label="მონიშვნა">${isDone ? '☑' : '☐'}</button>
+          </div>`);
+      }
+
+      const subtitleText = behindCount > 0
+        ? `ჩამორჩენა გაქვთ <strong>${behindCount} დღე</strong>`
+        : (doneCount > 0 ? 'გეგმას მიჰყვებით ✅' : `დღე ${todayDay} / ${totalDays}`);
+
       blocks.push(`
-        <div class="bp-card">
-          <div class="bp-head-row">
-            <div class="bp-title">📅 ბიბლიის კითხვის გეგმა ${bp.planPicked ? `<span class="bp-plan-pill">${years}-წლიანი</span>` : ''}</div>
-            <div class="bp-start-wrap">
-              ${bp.planPicked ? `<button type="button" class="btn btn-sm btn-secondary" data-bp-change-plan style="padding:4px 8px; font-size:0.75rem;">${showYearPicker ? 'დამალვა' : 'გეგმის შეცვლა'}</button>` : ''}
-              ${curDay !== todayDay ? `<button type="button" class="btn btn-sm btn-secondary" data-bp-today style="padding:4px 8px; font-size:0.75rem;">დღეს</button>` : ''}
-              <div style="position:relative; display:inline-flex;">
-                <button type="button" class="btn btn-sm btn-secondary" title="დაწყების თარიღის შეცვლა" style="padding:4px 8px; font-size:0.75rem;">🗓️ ${escapeHtml(formatBibleDayDate(bp.startDate, 1))}</button>
-                <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
-              </div>
-            </div>
+        <div class="bp-shell">
+          <div class="bp-banner">
+            <div class="bp-banner-title">თანმიმდევრული (${years} წელი)</div>
+            <div class="bp-banner-sub">${subtitleText}</div>
           </div>
+
           ${showYearPicker ? `
-            <div class="bp-years-row">
+            <div class="bp-years-row" style="padding:8px 10px 0;">
               ${[1, 2, 3, 4, 5].map(y => `<button type="button" class="bp-year-btn ${y === years ? 'active' : ''}" data-bp-years="${y}">${y}-წლიანი</button>`).join('')}
             </div>` : ''}
-          <div class="bp-progress-wrap">
-            <div class="bp-progress-text">პროგრესი: <strong>${doneCount} / ${totalDays}</strong> დღე (${pct}%)</div>
-            <div class="bp-progress-bar"><div class="bp-progress-fill" style="width:${pct}%;"></div></div>
+
+          <div class="bp-list-wrap">
+            ${winStart > 1 ? `<button type="button" class="btn btn-sm btn-secondary bp-more-btn" data-bp-shift="-30">▲ წინა დღეები</button>` : ''}
+            ${rowsHtml.join('')}
+            ${winEnd < totalDays ? `<button type="button" class="btn btn-sm btn-secondary bp-more-btn" data-bp-shift="30">▼ შემდეგი დღეები</button>` : ''}
           </div>
-          <div class="bp-day-bar">
-            <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="-1" ${curDay <= 1 ? 'disabled' : ''}>◀</button>
-            <span class="bp-day-label">📅 ${escapeHtml(curDateLabel)} <span class="bp-day-sub">(დღე ${curDay}/${totalDays})</span></span>
-            <button type="button" class="btn btn-sm btn-secondary" data-bp-nav="1" ${curDay >= totalDays ? 'disabled' : ''}>▶</button>
-          </div>
-          <div class="bp-reading-box ${isDone ? 'done' : ''}">
-            <div class="bp-reading-text">${isDone ? '✅' : '📖'} ${escapeHtml(readingText)}</div>
-            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-              <a class="btn btn-sm btn-secondary" href="https://www.jw.org/finder?wtlocale=GE&prefer=lang&bible=${String(curBookInfo.bookIdx + 1).padStart(2, '0')}${String(curBookInfo.ch).padStart(3, '0')}000&srcid=share" target="_blank" rel="noopener" style="text-decoration:none;">📲 JW Library</a>
-              <button type="button" class="btn btn-sm ${isDone ? 'btn-secondary' : 'btn-primary'}" data-bp-toggle="${curDay}">
-                ${isDone ? '✅ წაკითხულია' : '☑️ წავიკითხე'}
-              </button>
+
+          <div class="bp-footer-bar">
+            <button type="button" class="bp-foot-btn" data-bp-first-behind title="პირველ ჩამორჩენილზე გადასვლა" ${firstBehindDay === null ? 'disabled' : ''}>➡️🟥</button>
+            <button type="button" class="bp-foot-btn" data-bp-today title="დღევანდელზე გადასვლა">➡️🟩</button>
+            <button type="button" class="bp-foot-btn" data-bp-toggle-books title="წიგნის / თავის არჩევა">📚</button>
+            <div style="position:relative; display:inline-flex;">
+              <button type="button" class="bp-foot-btn" title="დაწყების თარიღის შეცვლა">🗓️</button>
+              <input type="date" data-bp-start-date value="${escapeHtml(bp.startDate)}" aria-label="დაწყების თარიღი" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
             </div>
+            <button type="button" class="bp-foot-btn" data-bp-change-plan title="გეგმის შეცვლა (1–5 წელი)">⚙️</button>
           </div>
-          <div class="bp-jump-row">
-            <select class="bp-select" data-bp-book-select aria-label="ბიბლიის წიგნი">
-              ${BIBLE_BOOKS_KA.map((b, bi) => `<option value="${bi}" ${bi === curBookInfo.bookIdx ? 'selected' : ''}>${bi + 1}. ${escapeHtml(b[0])}</option>`).join('')}
-            </select>
-            <select class="bp-select bp-select-chap" data-bp-chap-select aria-label="თავი">
-              ${Array.from({ length: BIBLE_BOOKS_KA[curBookInfo.bookIdx][1] }, (_, ci) => `<option value="${ci + 1}" ${ci + 1 === curBookInfo.ch ? 'selected' : ''}>თავი ${ci + 1}</option>`).join('')}
-            </select>
-            <button type="button" class="btn btn-sm btn-secondary" data-bp-toggle-books>📚 ${showBooks ? 'დამალვა' : 'ყველა თავი'}</button>
-          </div>
+
           ${showBooks ? `
-            <div class="bp-books-browser">
+            <div class="bp-books-browser" style="padding:10px;">
+              <div class="bp-jump-row" style="margin-bottom:6px;">
+                <select class="bp-select" data-bp-book-select aria-label="ბიბლიის წიგნი">
+                  ${BIBLE_BOOKS_KA.map((b, bi) => `<option value="${bi}" ${bi === curBookInfo.bookIdx ? 'selected' : ''}>${bi + 1}. ${escapeHtml(b[0])}</option>`).join('')}
+                </select>
+                <select class="bp-select bp-select-chap" data-bp-chap-select aria-label="თავი">
+                  ${Array.from({ length: BIBLE_BOOKS_KA[curBookInfo.bookIdx][1] }, (_, ci) => `<option value="${ci + 1}" ${ci + 1 === curBookInfo.ch ? 'selected' : ''}>თავი ${ci + 1}</option>`).join('')}
+                </select>
+              </div>
               <div class="bp-books-grid">
                 ${BIBLE_BOOKS_KA.map((b, bi) => `<button type="button" class="bp-book-chip ${bi === selBookIdx ? 'active' : ''}" data-bp-pick-book="${bi}">${escapeHtml(b[0])}</button>`).join('')}
               </div>
@@ -2466,9 +2504,14 @@
     return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
   }
 
-  function formatBibleDayDate(startIso, dayNum) {
+  function getBibleDayDateObj(startIso, dayNum) {
     const base = parseIsoLocal(startIso || getTodayIsoLocal());
     base.setDate(base.getDate() + (dayNum - 1));
+    return base;
+  }
+
+  function formatBibleDayDate(startIso, dayNum) {
+    const base = getBibleDayDateObj(startIso, dayNum);
     const mName = MONTHS_KA[base.getMonth()] || '';
     return `${base.getDate()} ${mName}`;
   }
@@ -2560,6 +2603,32 @@
       if (nextVal && day < totalDays) {
         state.biblePlan.currentDay = day + 1;
       }
+      saveState();
+      renderProgram();
+      return;
+    }
+    if (e.target.closest('[data-bp-first-behind]')) {
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), doneDays: {} };
+      const y = state.biblePlan.years || 1;
+      const totalDays = y * 365;
+      const todayDay = getBibleDayForToday(state.biblePlan.startDate, totalDays);
+      const dm = (state.biblePlan.doneDays && state.biblePlan.doneDays[y]) || {};
+      for (let d = 1; d < todayDay; d++) {
+        if (!dm[d]) {
+          state.biblePlan.currentDay = d;
+          saveState();
+          renderProgram();
+          return;
+        }
+      }
+      return;
+    }
+    const shiftBtn = e.target.closest('[data-bp-shift]');
+    if (shiftBtn) {
+      const delta = parseInt(shiftBtn.dataset.bpShift, 10);
+      if (!state.biblePlan) state.biblePlan = { years: 1, currentDay: 1, startDate: getTodayIsoLocal(), doneDays: {} };
+      const totalDays = (state.biblePlan.years || 1) * 365;
+      state.biblePlan.currentDay = Math.max(1, Math.min(totalDays, (state.biblePlan.currentDay || 1) + delta));
       saveState();
       renderProgram();
       return;

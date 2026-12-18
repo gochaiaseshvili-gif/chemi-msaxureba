@@ -2252,6 +2252,199 @@ body.dark .bp-chap-chip.done {
   border-color: var(--primary);
 }
 
+/* Sequential Bible Checklist (Screenshot Style) */
+.bp-shell {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  background: #fef3c7;
+  display: flex;
+  flex-direction: column;
+}
+
+.bp-banner {
+  background: linear-gradient(180deg, #365314 0%, #1a2e05 100%);
+  color: #fff;
+  text-align: center;
+  padding: 10px 12px;
+}
+
+.bp-banner-title {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.bp-banner-sub {
+  font-size: 0.84rem;
+  color: #fef08a;
+  margin-top: 2px;
+}
+
+.bp-list-wrap {
+  max-height: 410px;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+}
+
+.bp-month-sep {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: #78350f;
+  padding: 6px 4px 3px;
+  text-transform: uppercase;
+}
+
+.bp-list-row {
+  display: grid;
+  grid-template-columns: 36px 26px 1fr 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 0.9rem;
+}
+
+.bp-list-row.week-gap {
+  margin-top: 8px;
+  border-top: 1px solid #cbd5e1;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+
+.bp-list-row.done {
+  background: #e5e7eb;
+  color: #9ca3af;
+}
+
+.bp-list-row.done .bp-row-text {
+  color: #9ca3af;
+}
+
+.bp-list-row.behind {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.bp-list-row.behind .bp-row-text {
+  color: #991b1b;
+  font-weight: 800;
+}
+
+.bp-list-row.today {
+  background: #bbf7d0;
+  color: #14532d;
+}
+
+.bp-list-row.today .bp-row-text {
+  color: #14532d;
+  font-weight: 800;
+}
+
+.bp-list-row.future .bp-row-text {
+  color: #7f1d1d;
+  font-weight: 700;
+}
+
+.bp-row-wd {
+  font-size: 0.76rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.bp-row-num {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.bp-row-text {
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bp-row-check {
+  background: transparent;
+  border: none;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  color: inherit;
+  padding: 2px;
+}
+
+.bp-more-btn {
+  margin: 6px auto;
+}
+
+.bp-footer-bar {
+  background: #1c1917;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 6px 8px;
+}
+
+.bp-foot-btn {
+  background: transparent;
+  border: none;
+  color: #e7e5e4;
+  font-size: 1.15rem;
+  padding: 6px 12px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.bp-foot-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+body.dark .bp-shell {
+  background: #1e293b;
+  border-color: var(--border);
+}
+
+body.dark .bp-month-sep {
+  color: #fde68a;
+}
+
+body.dark .bp-list-row {
+  background: var(--surface);
+  border-bottom-color: var(--border);
+}
+
+body.dark .bp-list-row.done {
+  background: #1f2937;
+  color: #6b7280;
+}
+
+body.dark .bp-list-row.behind {
+  background: #450a0a;
+  color: #fecaca;
+}
+
+body.dark .bp-list-row.behind .bp-row-text {
+  color: #fecaca;
+}
+
+body.dark .bp-list-row.today {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+body.dark .bp-list-row.today .bp-row-text {
+  color: #bbf7d0;
+}
+
+body.dark .bp-list-row.future .bp-row-text {
+  color: #fca5a5;
+}
+
 .wt-talk-line {
   padding: 7px 10px;
   border-bottom: 1px solid #93c5fd;
