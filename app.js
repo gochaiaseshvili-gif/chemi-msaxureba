@@ -117,6 +117,8 @@
     closeProgramModalBtn: document.getElementById('closeProgramModalBtn'),
     programForm: document.getElementById('programForm'),
     progWeekTitle: document.getElementById('progWeekTitle'),
+    progCalendarBtn: document.getElementById('progCalendarBtn'),
+    progWeekDatePicker: document.getElementById('progWeekDatePicker'),
     progTopList: document.getElementById('progTopList'),
     progTreasuresList: document.getElementById('progTreasuresList'),
     progMinistryList: document.getElementById('progMinistryList'),
@@ -2451,6 +2453,27 @@
       renderProgDynSection(secKey);
     });
   });
+
+  if (els.progCalendarBtn && els.progWeekDatePicker) {
+    els.progCalendarBtn.addEventListener('click', () => {
+      if (typeof els.progWeekDatePicker.showPicker === 'function') {
+        try { els.progWeekDatePicker.showPicker(); return; } catch {}
+      }
+      els.progWeekDatePicker.click();
+    });
+    els.progWeekDatePicker.addEventListener('change', () => {
+      const val = els.progWeekDatePicker.value;
+      if (!val) return;
+      const parts = val.split('-');
+      if (parts.length === 3) {
+        const mIdx = parseInt(parts[1], 10) - 1;
+        const day = parseInt(parts[2], 10);
+        if (MONTHS_KA[mIdx]) {
+          els.progWeekTitle.value = `${day} ${MONTHS_KA[mIdx]}`;
+        }
+      }
+    });
+  }
 
   function openProgramModal() {
     const p = state.program || defaultState().program;

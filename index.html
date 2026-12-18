@@ -634,9 +634,11 @@
   <!-- Modal: Congregation Meeting Program -->
   <div id="programModal" class="modal-backdrop hidden">
     <div class="modal-sheet modal-sheet-scroll">
-      <div class="modal-header" style="gap:8px;">
-        <h3 style="white-space:nowrap;">📖 კრების პროგრამა</h3>
-        <input id="progWeekTitle" type="text" placeholder="თვე და რიცხვი" style="flex:1; min-width:110px; padding:6px 10px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.86rem; font-weight:700;">
+      <div class="modal-header" style="gap:6px;">
+        <h3 style="white-space:nowrap; font-size:0.98rem;">📖 კრების პროგრამა</h3>
+        <input id="progWeekTitle" type="text" placeholder="თვე და რიცხვი" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.84rem; font-weight:700;">
+        <button id="progCalendarBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა">📅</button>
+        <input id="progWeekDatePicker" type="date" style="position:fixed; left:-9999px; opacity:0; width:1px; height:1px;">
         <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="programForm">
