@@ -2238,13 +2238,6 @@
             }
             i--;
             renderedRows.push(`<div class="wt-talk-group">${grp.join('')}</div>`);
-          } else if (curLbl.includes('ჩამტარებელ') && next && nextLbl.includes('წამკითხვ')) {
-            renderedRows.push(`
-              <div class="wt-row">
-                <span><strong>${escapeHtml(curLbl)}</strong> ${escapeHtml(cur.value || '')}</span>
-                <span><strong>${escapeHtml(nextLbl)}</strong> ${escapeHtml(next.value || '')}</span>
-              </div>`);
-            i++;
           } else {
             const lbl = curLbl ? `<strong>${escapeHtml(curLbl)}</strong> ` : '';
             renderedRows.push(`<div class="wt-row"><span>${lbl}${escapeHtml(cur.value || '')}</span></div>`);
