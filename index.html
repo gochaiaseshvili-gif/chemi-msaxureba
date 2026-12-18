@@ -640,78 +640,35 @@
         <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="programForm">
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="progChairman">• თავმჯდომარე</label>
-            <input id="progChairman" type="text" placeholder="სახელი და გვარი">
-          </div>
-          <div class="form-group">
-            <label for="progOpeningPrayer">• ლოცვა (დასაწყისი)</label>
-            <input id="progOpeningPrayer" type="text" placeholder="სახელი და გვარი">
-          </div>
+        <div class="prog-sec-head">
+          <span class="prog-section-label" style="margin:0;">📋 დასაწყისი (თავმჯდომარე / ლოცვა)</span>
+          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="top">+ დამატება</button>
         </div>
+        <div id="progTopList" class="prog-dyn-list"></div>
 
-        <div class="prog-section-label" style="color:#4b5563;">💎 ღვთის სიტყვის საუნჯე</div>
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="progTreasures">• მოხსენება (10 წთ)</label>
-            <input id="progTreasures" type="text" placeholder="თემა / მომხსენებელი">
-          </div>
-          <div class="form-group">
-            <label for="progGems">• სიღრმეები (10 წთ)</label>
-            <input id="progGems" type="text" placeholder="წამყვანი">
-          </div>
+        <div class="prog-sec-head">
+          <span class="prog-section-label" style="margin:0; color:#4b5563;">💎 ღვთის სიტყვის საუნჯე</span>
+          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="treasures">+ დამატება</button>
         </div>
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="progBibleReading">📖 ბიბლიის კითხვა</label>
-            <input id="progBibleReading" type="text" placeholder="მაგ: ფსალმუნი 119">
-          </div>
-          <div class="form-group">
-            <label for="progBibleReader">👤 ვინ წაიკითხავს</label>
-            <input id="progBibleReader" type="text" placeholder="მთავარი დარბაზი">
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="progBibleReader2" style="color:#7e22ce;">• ბიბლიის კითხვა (მე-2 დარბაზი)</label>
-          <input id="progBibleReader2" type="text" placeholder="მე-2 დარბაზის მკითხველი (არასავალდებულო)">
-        </div>
+        <div id="progTreasuresList" class="prog-dyn-list"></div>
 
-        <div class="prog-section-label" style="color:#d97706;">🗣️ ქრისტიანული მსახურება</div>
-        <div class="form-group">
-          <label for="progMinistry">დავალებები (თითო ხაზზე თითო; მე-2 დარბაზის ხაზს წინ დაუწერე „2:“)</label>
-          <textarea id="progMinistry" rows="4" placeholder="საუბრის წამოწყება: ნინო / მარი&#10;2: საუბრის წამოწყება: ეკა / ნატო"></textarea>
+        <div class="prog-sec-head">
+          <span class="prog-section-label" style="margin:0; color:#d97706;">🗣️ ქრისტიანული მსახურება</span>
+          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="ministry">+ დამატება</button>
         </div>
+        <div id="progMinistryList" class="prog-dyn-list"></div>
 
-        <div class="prog-section-label" style="color:#b91c1c;">❤️ ქრისტიანული ცხოვრება</div>
-        <div class="form-group">
-          <label for="progLiving">თემები</label>
-          <textarea id="progLiving" rows="2" placeholder="მაგ: იეჰოვა „ქვრივის ქომაგია“"></textarea>
+        <div class="prog-sec-head">
+          <span class="prog-section-label" style="margin:0; color:#b91c1c;">❤️ ქრისტიანული ცხოვრება</span>
+          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="living">+ დამატება</button>
         </div>
-        <div class="time-inputs-row">
-          <div class="form-group">
-            <label for="progCongStudy">• კრების ბიბლიის შესწავლა</label>
-            <input id="progCongStudy" type="text" placeholder="წამყვანი">
-          </div>
-          <div class="form-group">
-            <label for="progStudyReader">• წამკითხველი</label>
-            <input id="progStudyReader" type="text" placeholder="სახელი და გვარი">
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="progClosingPrayer">• ლოცვა (ბოლო)</label>
-          <input id="progClosingPrayer" type="text" placeholder="სახელი და გვარი">
-        </div>
+        <div id="progLivingList" class="prog-dyn-list"></div>
 
-        <div class="prog-section-label">🎙️ საჯარო - საგუშაგო</div>
-        <div class="form-group">
-          <label for="progPublicTalk">საჯარო მოხსენება</label>
-          <input id="progPublicTalk" type="text" placeholder="თემა და მომხსენებელი">
+        <div class="prog-sec-head">
+          <span class="prog-section-label" style="margin:0;">🎙️ საჯარო - საგუშაგო</span>
+          <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="weekend">+ დამატება</button>
         </div>
-        <div class="form-group">
-          <label for="progWatchtower">„საგუშაგო კოშკის“ შესწავლა</label>
-          <input id="progWatchtower" type="text" placeholder="სტატიის თემა და წამყვანი">
-        </div>
+        <div id="progWeekendList" class="prog-dyn-list"></div>
 
         <div class="form-group">
           <label for="progMyAssignment">⭐ ჩემი დავალება ამ კვირაში (სურვილისამებრ)</label>

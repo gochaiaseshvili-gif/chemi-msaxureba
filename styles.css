@@ -1922,6 +1922,68 @@ body.dark .mw-purple {
   color: #c084fc;
 }
 
+.prog-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.prog-dyn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.prog-dyn-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.prog-dyn-label {
+  width: 38%;
+  min-width: 95px;
+  padding: 8px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.prog-dyn-val {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-family: inherit;
+}
+
+.prog-dyn-purple-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  border-radius: 8px;
+  padding: 6px 7px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.prog-dyn-purple-btn.active {
+  background: #7e22ce;
+  color: #fff;
+  border-color: #7e22ce;
+}
+
 /* Admin & Cloud Sync */
 .announcement-card {
   background: rgba(30, 58, 95, 0.08);

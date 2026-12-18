@@ -117,20 +117,11 @@
     closeProgramModalBtn: document.getElementById('closeProgramModalBtn'),
     programForm: document.getElementById('programForm'),
     progWeekTitle: document.getElementById('progWeekTitle'),
-    progChairman: document.getElementById('progChairman'),
-    progOpeningPrayer: document.getElementById('progOpeningPrayer'),
-    progTreasures: document.getElementById('progTreasures'),
-    progGems: document.getElementById('progGems'),
-    progBibleReading: document.getElementById('progBibleReading'),
-    progBibleReader: document.getElementById('progBibleReader'),
-    progBibleReader2: document.getElementById('progBibleReader2'),
-    progMinistry: document.getElementById('progMinistry'),
-    progLiving: document.getElementById('progLiving'),
-    progCongStudy: document.getElementById('progCongStudy'),
-    progStudyReader: document.getElementById('progStudyReader'),
-    progClosingPrayer: document.getElementById('progClosingPrayer'),
-    progPublicTalk: document.getElementById('progPublicTalk'),
-    progWatchtower: document.getElementById('progWatchtower'),
+    progTopList: document.getElementById('progTopList'),
+    progTreasuresList: document.getElementById('progTreasuresList'),
+    progMinistryList: document.getElementById('progMinistryList'),
+    progLivingList: document.getElementById('progLivingList'),
+    progWeekendList: document.getElementById('progWeekendList'),
     progMyAssignment: document.getElementById('progMyAssignment'),
     progLinkInput: document.getElementById('progLinkInput'),
     programLinkBtn: document.getElementById('programLinkBtn'),
@@ -2290,42 +2281,37 @@
     }
 
     if (activeProgTab === 'midweek') {
-      const hasMidweek = p.chairman || p.openingPrayer || p.treasures || p.gems || p.bibleReading || p.bibleReader || p.bibleReader2 || p.ministry || p.living || p.congStudy || p.studyReader || p.closingPrayer;
-      if (hasMidweek) {
-        const minLines = (p.ministry || '').split('\n').map(l => l.trim()).filter(Boolean).map(line => {
-          const is2nd = line.startsWith('2:') || line.startsWith('2.');
-          const cleanLine = is2nd ? line.slice(2).trim() : line;
-          return `<div class="mw-row ${is2nd ? 'mw-purple' : ''}">• ${escapeHtml(cleanLine)}</div>`;
-        }).join('');
-        const livLines = (p.living || '').split('\n').map(l => l.trim()).filter(Boolean).map(line => `<div class="mw-row">• ${escapeHtml(line)}</div>`).join('');
-
+      const sec = getProgramSections(p);
+      const hasAny = [...sec.top, ...sec.treasures, ...sec.ministry, ...sec.living].some(r => r.label || r.value);
+      if (hasAny) {
+        const fmtRow = (r) => {
+          const lbl = r.label ? `<strong>• ${escapeHtml(r.label)}</strong> ` : '• ';
+          return `<div class="mw-row ${r.purple ? 'mw-purple' : ''}">${lbl}${escapeHtml(r.value || '')}</div>`;
+        };
         blocks.push(`
           <div class="mw-table">
-            <div class="mw-header-blue">${escapeHtml(p.weekTitle || 'შუა კვირის შეხვედრა')}</div>
+            <div class="mw-header-blue">${escapeHtml(p.weekTitle || 'ცხოვრება და მსახურება')}</div>
             <div class="mw-grid">
               <div class="mw-col-left">
-                <div class="mw-row"><strong>• თავმჯდომარე:</strong> ${escapeHtml(p.chairman || '')}</div>
-                <div class="mw-row"><strong>• ლოცვა:</strong> ${escapeHtml(p.openingPrayer || '')}</div>
+                ${sec.top.map(fmtRow).join('')}
                 <div class="mw-sec-gray">ღვთის სიტყვის საუნჯე</div>
-                <div class="mw-row"><strong>• მოხსენება (10 წთ):</strong> ${escapeHtml(p.treasures || '')}</div>
-                <div class="mw-row"><strong>• ღვთის სიტყვის სიღრმეები (10 წთ):</strong> ${escapeHtml(p.gems || '')}</div>
-                <div class="mw-row"><strong>• ბიბლიის კითხვა:</strong> ${escapeHtml([p.bibleReading, p.bibleReader].filter(Boolean).join(' — '))}</div>
-                ${p.bibleReader2 ? `<div class="mw-row mw-purple"><strong>• ბიბლიის კითხვა:</strong> ${escapeHtml(p.bibleReader2)}</div>` : ''}
+                ${sec.treasures.map(fmtRow).join('')}
               </div>
               <div class="mw-col-right">
                 <div class="mw-sec-orange">ქრისტიანული მსახურება</div>
-                ${minLines || '<div class="mw-row muted-small">—</div>'}
+                ${sec.ministry.map(fmtRow).join('') || '<div class="mw-row muted-small">—</div>'}
                 <div class="mw-sec-red">ქრისტიანული ცხოვრება</div>
-                ${livLines}
-                <div class="mw-row"><strong>• კრების ბიბლიის შესწავლა:</strong> ${escapeHtml(p.congStudy || '')}</div>
-                <div class="mw-row"><strong>• წამკითხველი:</strong> ${escapeHtml(p.studyReader || '')}</div>
-                <div class="mw-row"><strong>• ლოცვა:</strong> ${escapeHtml(p.closingPrayer || '')}</div>
+                ${sec.living.map(fmtRow).join('')}
               </div>
             </div>
           </div>`);
       }
     } else if (activeProgTab === 'bible') {
-      if (p.bibleReading || p.bibleReader) {
+      const sec = getProgramSections(p);
+      const bibleRows = sec.treasures.filter(r => (r.label || '').includes('ბიბლ') || (r.label || '').includes('კითხვ'));
+      if (bibleRows.length > 0) {
+        blocks.push(...bibleRows.map(r => `<div class="prog-block treasures"><div class="prog-block-title">📖 ${escapeHtml(r.label || 'ბიბლიის კითხვა')}</div><div class="prog-block-text">${escapeHtml(r.value || '')}</div></div>`));
+      } else if (p.bibleReading || p.bibleReader) {
         const brLines = [];
         if (p.bibleReading) brLines.push(escapeHtml(p.bibleReading));
         if (p.bibleReader) brLines.push(`👤 ვინ წაიკითხავს: <strong>${escapeHtml(p.bibleReader)}</strong>`);
@@ -2333,11 +2319,11 @@
       }
       blocks.push(`<a class="btn btn-sm btn-secondary" style="margin-top:4px; align-self:flex-start;" href="https://www.jw.org/ka/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90%E1%83%A1-%E1%83%93%E1%83%90-%E1%83%97%E1%83%A5%E1%83%95%E1%83%94%E1%83%9C/%E1%83%91%E1%83%98%E1%83%91%E1%83%9A%E1%83%98%E1%83%90/%E1%83%AC%E1%83%90%E1%83%98%E1%83%99%E1%83%98%E1%83%97%E1%83%AE%E1%83%94%E1%83%97/" target="_blank" rel="noopener">🌐 ბიბლიის გახსნა (JW.org)</a>`);
     } else {
-      if (p.publicTalk) {
-        blocks.push(`<div class="prog-block"><div class="prog-block-title">🎙️ საჯარო მოხსენება</div><div class="prog-block-text">${escapeHtml(p.publicTalk)}</div></div>`);
-      }
-      if (p.watchtower) {
-        blocks.push(`<div class="prog-block"><div class="prog-block-title">📘 „საგუშაგო კოშკის“ შესწავლა</div><div class="prog-block-text">${escapeHtml(p.watchtower)}</div></div>`);
+      const sec = getProgramSections(p);
+      for (const r of sec.weekend) {
+        if (r.label || r.value) {
+          blocks.push(`<div class="prog-block"><div class="prog-block-title">🎙️ ${escapeHtml(r.label || 'შეხვედრა')}</div><div class="prog-block-text">${escapeHtml(r.value || '')}</div></div>`);
+        }
       }
     }
 
@@ -2372,23 +2358,105 @@
     });
   }
 
+  function getProgramSections(p) {
+    if (p && p.sections && typeof p.sections === 'object') {
+      return {
+        top: Array.isArray(p.sections.top) ? p.sections.top : [],
+        treasures: Array.isArray(p.sections.treasures) ? p.sections.treasures : [],
+        ministry: Array.isArray(p.sections.ministry) ? p.sections.ministry : [],
+        living: Array.isArray(p.sections.living) ? p.sections.living : [],
+        weekend: Array.isArray(p.sections.weekend) ? p.sections.weekend : []
+      };
+    }
+    return {
+      top: [
+        { label: 'თავმჯდომარე:', value: (p && p.chairman) || '', purple: false },
+        { label: 'ლოცვა:', value: (p && p.openingPrayer) || '', purple: false }
+      ],
+      treasures: [
+        { label: 'მოხსენება (10 წთ):', value: (p && p.treasures) || '', purple: false },
+        { label: 'ღვთის სიტყვის სიღრმეები (10 წთ):', value: (p && p.gems) || '', purple: false },
+        { label: 'ბიბლიის კითხვა:', value: [p && p.bibleReading, p && p.bibleReader].filter(Boolean).join(' — '), purple: false },
+        ...(p && p.bibleReader2 ? [{ label: 'ბიბლიის კითხვა:', value: p.bibleReader2, purple: true }] : [])
+      ],
+      ministry: (p && p.ministry)
+        ? p.ministry.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+            const is2nd = line.startsWith('2:') || line.startsWith('2.');
+            return { label: '', value: is2nd ? line.slice(2).trim() : line, purple: is2nd };
+          })
+        : [
+            { label: 'საუბრის წამოწყება:', value: '', purple: false },
+            { label: 'საუბრის წამოწყება:', value: '', purple: true }
+          ],
+      living: [
+        { label: 'თემა:', value: (p && p.living) || '', purple: false },
+        { label: 'კრების ბიბლიის შესწავლა:', value: (p && p.congStudy) || '', purple: false },
+        { label: 'წამკითხველი:', value: (p && p.studyReader) || '', purple: false },
+        { label: 'ლოცვა:', value: (p && p.closingPrayer) || '', purple: false }
+      ],
+      weekend: [
+        { label: 'საჯარო მოხსენება:', value: (p && p.publicTalk) || '', purple: false },
+        { label: '„საგუშაგო კოშკის“ შესწავლა:', value: (p && p.watchtower) || '', purple: false }
+      ]
+    };
+  }
+
+  let draftProgSections = null;
+
+  function renderProgDynSection(secKey) {
+    const map = {
+      top: els.progTopList,
+      treasures: els.progTreasuresList,
+      ministry: els.progMinistryList,
+      living: els.progLivingList,
+      weekend: els.progWeekendList
+    };
+    const container = map[secKey];
+    if (!container || !draftProgSections) return;
+    const rows = draftProgSections[secKey] || [];
+    container.innerHTML = rows.map((r, idx) => `
+      <div class="prog-dyn-row" data-sec="${secKey}" data-idx="${idx}">
+        <input class="prog-dyn-label" type="text" placeholder="დასახელება" value="${escapeHtml(r.label || '')}">
+        <input class="prog-dyn-val" type="text" placeholder="სახელი / თემა" value="${escapeHtml(r.value || '')}">
+        <button class="prog-dyn-purple-btn ${r.purple ? 'active' : ''}" type="button" title="მე-2 დარბაზი (იისფერი)">2</button>
+        <button class="icon-btn" type="button" data-del-prog-row="${idx}" style="color:var(--danger);" title="წაშლა">✕</button>
+      </div>
+    `).join('');
+
+    container.querySelectorAll('.prog-dyn-row').forEach(rowEl => {
+      const idx = parseInt(rowEl.dataset.idx, 10);
+      rowEl.querySelector('.prog-dyn-label').addEventListener('input', (e) => {
+        draftProgSections[secKey][idx].label = e.target.value;
+      });
+      rowEl.querySelector('.prog-dyn-val').addEventListener('input', (e) => {
+        draftProgSections[secKey][idx].value = e.target.value;
+      });
+      rowEl.querySelector('.prog-dyn-purple-btn').addEventListener('click', () => {
+        draftProgSections[secKey][idx].purple = !draftProgSections[secKey][idx].purple;
+        renderProgDynSection(secKey);
+      });
+      rowEl.querySelector('[data-del-prog-row]').addEventListener('click', () => {
+        draftProgSections[secKey].splice(idx, 1);
+        renderProgDynSection(secKey);
+      });
+    });
+  }
+
+  document.querySelectorAll('[data-add-prog-sec]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!draftProgSections) return;
+      const secKey = btn.dataset.addProgSec;
+      if (!Array.isArray(draftProgSections[secKey])) draftProgSections[secKey] = [];
+      draftProgSections[secKey].push({ label: '', value: '', purple: false });
+      renderProgDynSection(secKey);
+    });
+  });
+
   function openProgramModal() {
     const p = state.program || defaultState().program;
     els.progWeekTitle.value = p.weekTitle || '';
-    if (els.progChairman) els.progChairman.value = p.chairman || '';
-    if (els.progOpeningPrayer) els.progOpeningPrayer.value = p.openingPrayer || '';
-    els.progTreasures.value = p.treasures || '';
-    if (els.progGems) els.progGems.value = p.gems || '';
-    if (els.progBibleReading) els.progBibleReading.value = p.bibleReading || '';
-    if (els.progBibleReader) els.progBibleReader.value = p.bibleReader || '';
-    if (els.progBibleReader2) els.progBibleReader2.value = p.bibleReader2 || '';
-    els.progMinistry.value = p.ministry || '';
-    els.progLiving.value = p.living || '';
-    if (els.progCongStudy) els.progCongStudy.value = p.congStudy || '';
-    if (els.progStudyReader) els.progStudyReader.value = p.studyReader || '';
-    if (els.progClosingPrayer) els.progClosingPrayer.value = p.closingPrayer || '';
-    els.progPublicTalk.value = p.publicTalk || '';
-    els.progWatchtower.value = p.watchtower || '';
+    draftProgSections = JSON.parse(JSON.stringify(getProgramSections(p)));
+    ['top', 'treasures', 'ministry', 'living', 'weekend'].forEach(renderProgDynSection);
     els.progMyAssignment.value = p.myAssignment || '';
     els.progLinkInput.value = p.link || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407';
     els.programModal.classList.remove('hidden');
@@ -2409,22 +2477,16 @@
 
   els.programForm.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const cleanSec = {};
+    for (const k of ['top', 'treasures', 'ministry', 'living', 'weekend']) {
+      cleanSec[k] = (draftProgSections && draftProgSections[k] ? draftProgSections[k] : [])
+        .map(r => ({ label: (r.label || '').trim(), value: (r.value || '').trim(), purple: Boolean(r.purple) }))
+        .filter(r => r.label || r.value);
+    }
     state.program = {
+      ...state.program,
       weekTitle: els.progWeekTitle.value.trim(),
-      chairman: els.progChairman ? els.progChairman.value.trim() : '',
-      openingPrayer: els.progOpeningPrayer ? els.progOpeningPrayer.value.trim() : '',
-      treasures: els.progTreasures.value.trim(),
-      gems: els.progGems ? els.progGems.value.trim() : '',
-      bibleReading: els.progBibleReading ? els.progBibleReading.value.trim() : '',
-      bibleReader: els.progBibleReader ? els.progBibleReader.value.trim() : '',
-      bibleReader2: els.progBibleReader2 ? els.progBibleReader2.value.trim() : '',
-      ministry: els.progMinistry.value.trim(),
-      living: els.progLiving.value.trim(),
-      congStudy: els.progCongStudy ? els.progCongStudy.value.trim() : '',
-      studyReader: els.progStudyReader ? els.progStudyReader.value.trim() : '',
-      closingPrayer: els.progClosingPrayer ? els.progClosingPrayer.value.trim() : '',
-      publicTalk: els.progPublicTalk.value.trim(),
-      watchtower: els.progWatchtower.value.trim(),
+      sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
     };
@@ -2434,9 +2496,7 @@
       window.CloudSync.saveSharedCongregation({
         programData: state.program,
         weekTitle: state.program.weekTitle,
-        progLink: state.program.link,
-        bibleReading: state.program.bibleReading,
-        bibleReader: state.program.bibleReader
+        progLink: state.program.link
       }).catch(() => {});
     }
     els.programModal.classList.add('hidden');
