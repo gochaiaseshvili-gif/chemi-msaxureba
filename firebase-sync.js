@@ -246,27 +246,45 @@
       }, () => {});
   }
 
-  async function sendChatMessage(chatId, meta, text, senderName) {
+  async function sendChatMessage(chatId, meta, textOrPayload, senderName) {
     if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
-    const clean = String(text || '').trim().slice(0, 2000);
-    if (!clean) return;
+    const isObj = typeof textOrPayload === 'object' && textOrPayload !== null;
+    const clean = String(isObj ? (textOrPayload.text || '') : (textOrPayload || '')).trim().slice(0, 2000);
+    const mediaType = isObj && textOrPayload.mediaType ? String(textOrPayload.mediaType) : '';
+    const mediaData = isObj && textOrPayload.mediaData ? String(textOrPayload.mediaData) : '';
+    const fileName = isObj && textOrPayload.fileName ? String(textOrPayload.fileName).slice(0, 200) : '';
+    if (!clean && !mediaData) return;
+
+    const previewText = clean || (
+      mediaType === 'image' ? '🖼️ ფოტო' :
+      mediaType === 'video' ? '🎥 ვიდეო' :
+      `📄 ${fileName || 'დოკუმენტი'}`
+    );
+
     const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
     const chatPayload = {
       type: meta.type === 'group' ? 'group' : 'dm',
       participants,
       title: String(meta.title || '').slice(0, 120),
-      lastText: clean.slice(0, 500),
+      lastText: previewText.slice(0, 500),
       lastSenderName: String(senderName || currentUser.displayName || 'მაუწყებელი').slice(0, 120),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (meta.groupId) chatPayload.groupId = meta.groupId;
     await db.collection('chats').doc(chatId).set(chatPayload, { merge: true });
-    await db.collection('chats').doc(chatId).collection('messages').add({
+
+    const msgDoc = {
       senderUid: currentUser.uid,
       senderName: chatPayload.lastSenderName,
-      text: clean,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
+    };
+    if (clean) msgDoc.text = clean;
+    if (mediaType && mediaData) {
+      msgDoc.mediaType = mediaType;
+      msgDoc.mediaData = mediaData;
+      if (fileName) msgDoc.fileName = fileName;
+    }
+    await db.collection('chats').doc(chatId).collection('messages').add(msgDoc);
   }
 
   // Territories (Admin assign, visibility & return + Publisher self-claim)

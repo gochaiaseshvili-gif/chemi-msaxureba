@@ -1142,6 +1142,7 @@ body.dark .chat-bubble.theirs.chat-u7 .chat-bubble-sender { color: #38bdf8; }
 
 .chat-send-bar input {
   flex: 1;
+  min-width: 0;
   padding: 10px 12px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -1149,6 +1150,67 @@ body.dark .chat-bubble.theirs.chat-u7 .chat-bubble-sender { color: #38bdf8; }
   color: var(--text);
   font-size: 0.95rem;
   font-family: inherit;
+}
+
+.chat-emoji-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  margin-bottom: 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.emoji-btn {
+  border: none;
+  background: transparent;
+  font-size: 1.25rem;
+  padding: 4px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.emoji-btn:active {
+  background: var(--border);
+}
+
+.chat-media-img {
+  width: 100%;
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 4px;
+  display: block;
+  cursor: zoom-in;
+}
+
+.chat-media-video {
+  width: 100%;
+  max-width: 240px;
+  max-height: 220px;
+  border-radius: 10px;
+  margin-top: 4px;
+  display: block;
+  background: #000;
+}
+
+.chat-file-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-top: 4px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.84rem;
+  font-weight: 700;
+  word-break: break-all;
 }
 
 body.dark .toast {

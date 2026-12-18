@@ -94,7 +94,10 @@ service cloud.firestore {
     // Fields:
     //   - senderUid: string (required, 1..128 chars, matches request.auth.uid)
     //   - senderName: string (required, <= 120 chars)
-    //   - text: string (required, 1..2000 chars)
+    //   - text: string (optional, <= 2000 chars; non-empty required if mediaData is empty/absent)
+    //   - mediaType: string (optional, in ['image', 'video', 'file'])
+    //   - mediaData: string (optional, <= 950000 chars; non-empty required if text is empty/absent)
+    //   - fileName: string (optional, <= 200 chars)
     //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required)
     //
     // ===============================================================
@@ -281,11 +284,18 @@ service cloud.firestore {
     }
 
     function isValidMessage(data) {
-      return hasRequiredFields(['senderUid', 'senderName', 'text', 'createdAt']) &&
-        hasOnlyAllowedFields(['senderUid', 'senderName', 'text', 'createdAt']) &&
+      return hasRequiredFields(['senderUid', 'senderName', 'createdAt']) &&
+        hasOnlyAllowedFields([
+          'senderUid', 'senderName', 'text', 'mediaType',
+          'mediaData', 'fileName', 'createdAt'
+        ]) &&
         data.senderUid is string && data.senderUid.size() > 0 && data.senderUid.size() <= 128 &&
         data.senderName is string && data.senderName.size() <= 120 &&
-        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        (!('text' in data) || (data.text is string && data.text.size() <= 2000)) &&
+        (!('mediaType' in data) || (data.mediaType is string && data.mediaType in ['image', 'video', 'file'])) &&
+        (!('mediaData' in data) || (data.mediaData is string && data.mediaData.size() <= 950000)) &&
+        (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 200)) &&
+        (('text' in data && data.text.size() >= 1) || ('mediaData' in data && data.mediaData.size() >= 1)) &&
         isValidTimestampOrTime(data.createdAt);
     }
 

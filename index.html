@@ -1163,8 +1163,35 @@
         </div>
       </div>
       <div id="chatMessagesList" class="chat-messages-list"></div>
+      <div id="chatEmojiBar" class="chat-emoji-bar hidden">
+        <button type="button" class="emoji-btn">😊</button>
+        <button type="button" class="emoji-btn">🙏</button>
+        <button type="button" class="emoji-btn">❤️</button>
+        <button type="button" class="emoji-btn">👍</button>
+        <button type="button" class="emoji-btn">👏</button>
+        <button type="button" class="emoji-btn">🙌</button>
+        <button type="button" class="emoji-btn">✨</button>
+        <button type="button" class="emoji-btn">📖</button>
+        <button type="button" class="emoji-btn">🏠</button>
+        <button type="button" class="emoji-btn">🗺️</button>
+        <button type="button" class="emoji-btn">⏰</button>
+        <button type="button" class="emoji-btn">📍</button>
+        <button type="button" class="emoji-btn">🎉</button>
+        <button type="button" class="emoji-btn">☀️</button>
+        <button type="button" class="emoji-btn">💐</button>
+        <button type="button" class="emoji-btn">🤝</button>
+        <button type="button" class="emoji-btn">✅</button>
+        <button type="button" class="emoji-btn">🤗</button>
+        <button type="button" class="emoji-btn">💪</button>
+        <button type="button" class="emoji-btn">😅</button>
+      </div>
       <form id="chatSendForm" class="chat-send-bar">
-        <input id="chatMessageInput" type="text" placeholder="დაწერეთ შეტყობინება..." autocomplete="off" required>
+        <button id="chatEmojiToggleBtn" class="icon-btn" type="button" title="სმაილები">😊</button>
+        <label class="icon-btn" style="cursor:pointer; display:inline-flex; align-items:center; justify-content:center;" title="ფოტო, ვიდეო ან დოკუმენტი">
+          📎
+          <input id="chatFileInput" type="file" accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" hidden>
+        </label>
+        <input id="chatMessageInput" type="text" placeholder="დაწერეთ შეტყობინება..." autocomplete="off">
         <button class="btn btn-primary" type="submit">➤</button>
       </form>
     </div>

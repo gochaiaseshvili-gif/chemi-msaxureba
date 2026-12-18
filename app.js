@@ -302,6 +302,9 @@
     chatEditGroupBtn: document.getElementById('chatEditGroupBtn'),
     closeChatModalBtn: document.getElementById('closeChatModalBtn'),
     chatMessagesList: document.getElementById('chatMessagesList'),
+    chatEmojiBar: document.getElementById('chatEmojiBar'),
+    chatEmojiToggleBtn: document.getElementById('chatEmojiToggleBtn'),
+    chatFileInput: document.getElementById('chatFileInput'),
     chatSendForm: document.getElementById('chatSendForm'),
     chatMessageInput: document.getElementById('chatMessageInput'),
     assignTerritoryModal: document.getElementById('assignTerritoryModal'),
@@ -3873,13 +3876,31 @@
       const colorCls = isMine ? '' : getSenderColorClass(m.senderUid);
       const dt = m.createdAt && typeof m.createdAt.toDate === 'function' ? m.createdAt.toDate() : null;
       const timeStr = dt ? `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : '';
+      let mediaHtml = '';
+      if (m.mediaData) {
+        if (m.mediaType === 'image') {
+          mediaHtml = `<img class="chat-media-img" src="${m.mediaData}" data-chat-img="${escapeHtml(m.id)}" alt="ფოტო">`;
+        } else if (m.mediaType === 'video') {
+          mediaHtml = `<video class="chat-media-video" controls playsinline src="${m.mediaData}"></video>`;
+        } else {
+          mediaHtml = `<a class="chat-file-card" href="${m.mediaData}" download="${escapeHtml(m.fileName || 'document')}">📄 ${escapeHtml(m.fileName || 'დოკუმენტი')} ⬇️</a>`;
+        }
+      }
       return `
         <div class="chat-bubble ${isMine ? 'mine' : `theirs ${colorCls}`}">
           <div class="chat-bubble-sender">${escapeHtml(senderName)}</div>
-          <div>${escapeHtml(m.text || '')}</div>
+          ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ''}
+          ${mediaHtml}
           ${timeStr ? `<div class="chat-bubble-time">${timeStr}</div>` : ''}
         </div>`;
     }).join('');
+
+    els.chatMessagesList.querySelectorAll('[data-chat-img]').forEach(img => {
+      img.addEventListener('click', () => {
+        openImageViewer(activeChatMeta ? activeChatMeta.title : 'ფოტო', [img.src], 0);
+      });
+    });
+
     els.chatMessagesList.scrollTop = els.chatMessagesList.scrollHeight;
   }
 
@@ -4042,12 +4063,69 @@
     });
   }
 
+  if (els.chatEmojiToggleBtn && els.chatEmojiBar) {
+    els.chatEmojiToggleBtn.addEventListener('click', () => {
+      els.chatEmojiBar.classList.toggle('hidden');
+    });
+    els.chatEmojiBar.querySelectorAll('.emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        els.chatMessageInput.value += btn.textContent;
+        els.chatMessageInput.focus();
+      });
+    });
+  }
+
+  if (els.chatFileInput) {
+    els.chatFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !activeChatId || !activeChatMeta) return;
+      const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
+      const caption = els.chatMessageInput.value.trim();
+      try {
+        let payload = null;
+        if (file.type.startsWith('image/')) {
+          const compressed = await compressMapImage(file);
+          payload = { text: caption, mediaType: 'image', mediaData: compressed, fileName: file.name };
+        } else {
+          if (file.size > 700 * 1024) {
+            showToast('ფაილი ძალიან დიდია (მაქს. 700 KB)');
+            return;
+          }
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(new Error('Read error'));
+            reader.readAsDataURL(file);
+          });
+          if (String(dataUrl).length > 940000) {
+            showToast('ფაილი ძალიან დიდია (მაქს. 700 KB)');
+            return;
+          }
+          payload = {
+            text: caption,
+            mediaType: file.type.startsWith('video/') ? 'video' : 'file',
+            mediaData: dataUrl,
+            fileName: file.name
+          };
+        }
+        els.chatMessageInput.value = '';
+        if (els.chatEmojiBar) els.chatEmojiBar.classList.add('hidden');
+        lastLocalChatSendMs = Date.now();
+        await window.CloudSync.sendChatMessage(activeChatId, activeChatMeta, payload, myName);
+      } catch {
+        showToast('ფაილის გაგზავნა ვერ მოხერხდა');
+      }
+    });
+  }
+
   if (els.chatSendForm) {
     els.chatSendForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const text = els.chatMessageInput.value.trim();
       if (!text || !activeChatId || !activeChatMeta) return;
       els.chatMessageInput.value = '';
+      if (els.chatEmojiBar) els.chatEmojiBar.classList.add('hidden');
       lastLocalChatSendMs = Date.now();
       const myName = state.profile.name || (window.CloudSync.getUser()?.displayName) || 'მაუწყებელი';
       try {
