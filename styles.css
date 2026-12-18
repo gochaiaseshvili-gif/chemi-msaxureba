@@ -2348,6 +2348,13 @@ body.dark .bp-chap-chip.done {
   font-weight: 700;
 }
 
+.bp-list-row.dimmed {
+  opacity: 0.36;
+  filter: grayscale(0.4);
+  cursor: pointer;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
 .bp-row-wd {
   font-size: 0.76rem;
   font-weight: 700;

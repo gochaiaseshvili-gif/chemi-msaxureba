@@ -2379,13 +2379,14 @@
         const isToday = d === todayDay;
         const isBehind = !isDone && d < todayDay;
         const rowCls = isDone ? 'done' : (isToday ? 'today' : (isBehind ? 'behind' : 'future'));
+        const isDimmed = rowCls === 'future' && !bpUndimmedDays[d];
         const rText = getBibleReadingForDay(years, d, startOffset);
         const dStartCh = (Math.floor(((d - 1) * 1189) / totalDays) + startOffset) % 1189;
         const dBook = bookIndexAtChapter(dStartCh);
         const jwUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&bible=${String(dBook.bookIdx + 1).padStart(2, '0')}${String(dBook.ch).padStart(3, '0')}000&srcid=share`;
 
         rowsHtml.push(`
-          <div class="bp-list-row ${rowCls} ${isWeekStart ? 'week-gap' : ''}" data-bp-row="${d}">
+          <div class="bp-list-row ${rowCls} ${isDimmed ? 'dimmed' : ''} ${isWeekStart ? 'week-gap' : ''}" data-bp-row="${d}">
             <span class="bp-row-wd">${wdName}</span>
             <span class="bp-row-num">${dayNumStr}</span>
             <a class="bp-row-text" href="${jwUrl}" target="_blank" rel="noopener" title="გახსნა JW Library-ში">${escapeHtml(rText)}</a>
@@ -2551,6 +2552,7 @@
   let bpSelectedBookIdx = null;
   let bpSelectedChapNum = null;
   let bpForceShowYears = false;
+  let bpUndimmedDays = {};
 
   function getTodayIsoLocal() {
     const d = new Date();
@@ -2630,6 +2632,14 @@
   }
 
   els.programView.addEventListener('click', (e) => {
+    const dimmedRow = e.target.closest('.bp-list-row.dimmed');
+    if (dimmedRow && !e.target.closest('[data-bp-toggle]')) {
+      e.preventDefault();
+      const d = parseInt(dimmedRow.dataset.bpRow, 10);
+      if (d) bpUndimmedDays[d] = true;
+      dimmedRow.classList.remove('dimmed');
+      return;
+    }
     const dailyBtn = e.target.closest('[data-daily-toggle]');
     if (dailyBtn) {
       const iso = dailyBtn.dataset.dailyToggle;
