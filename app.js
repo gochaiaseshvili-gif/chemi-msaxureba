@@ -103,6 +103,7 @@
     deleteNoteBtn: document.getElementById('deleteNoteBtn'),
 
     editProgramBtn: document.getElementById('editProgramBtn'),
+    progTabDaily: document.getElementById('progTabDaily'),
     progTabMidweek: document.getElementById('progTabMidweek'),
     progTabWeekend: document.getElementById('progTabWeekend'),
     progTabBible: document.getElementById('progTabBible'),
@@ -394,6 +395,7 @@
       serviceMeetings: [], // [{id, day, time, place, mapLink}]
       mutedChats: {}, // { [chatId]: true }
       biblePlan: { years: 1, currentDay: 1, startDate: '', startOffset: 0, doneDays: {}, planPicked: false },
+      dailyTextDone: {},
       schedule: {
         midweekDay: 'ხუთშაბათი',
         midweekTime: '19:00',
@@ -2254,6 +2256,7 @@
 
   function renderProgram() {
     const p = state.program || defaultState().program;
+    if (els.progTabDaily) els.progTabDaily.classList.toggle('active', activeProgTab === 'daily');
     els.progTabMidweek.classList.toggle('active', activeProgTab === 'midweek');
     els.progTabWeekend.classList.toggle('active', activeProgTab === 'weekend');
     if (els.progTabBible) els.progTabBible.classList.toggle('active', activeProgTab === 'bible');
@@ -2263,7 +2266,32 @@
       blocks.push(`<div class="muted-label" style="margin-bottom:2px;">📅 ${escapeHtml(p.weekTitle)}</div>`);
     }
 
-    if (activeProgTab === 'midweek') {
+    if (activeProgTab === 'daily') {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const todayIso = getTodayIsoLocal();
+      const mName = MONTHS_KA[now.getMonth()] || '';
+      const isDailyDone = Boolean(state.dailyTextDone && state.dailyTextDone[todayIso]);
+      const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
+      const jwlUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=es${String(y).slice(-2)}&srcid=share`;
+      blocks.push(`
+        <div class="bp-card" style="gap:10px;">
+          <div class="bp-head-row">
+            <div class="bp-title">☀️ წმინდა წერილების განხილვა</div>
+            <span class="bp-plan-pill">${d} ${escapeHtml(mName)}, ${y}</span>
+          </div>
+          <p class="muted-small" style="margin:0;">გახსენით დღევანდელი მუხლი და კომენტარი პირდაპირ JW Library-ში ან საგუშაგო კოშკის ონლაინ ბიბლიოთეკაში:</p>
+          <div style="display:flex; flex-wrap:wrap; gap:8px;">
+            <a class="btn btn-primary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">📲 გახსნა JW Library-ში</a>
+            <a class="btn btn-secondary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">🌐 წაკითხვა (WOL.JW.org)</a>
+          </div>
+          <button type="button" class="btn btn-sm ${isDailyDone ? 'btn-secondary' : 'btn-primary'}" data-daily-toggle="${todayIso}" style="align-self:flex-start;">
+            ${isDailyDone ? '✅ დღევანდელი წაკითხულია' : '☑️ დღევანდელი წავიკითხე'}
+          </button>
+        </div>`);
+    } else if (activeProgTab === 'midweek') {
       const sec = getProgramSections(p);
       const hasAny = [...sec.top, ...sec.treasures, ...sec.ministry, ...sec.living].some(r => r.label || r.value);
       if (hasAny) {
@@ -2478,6 +2506,13 @@
     }
   }
 
+  if (els.progTabDaily) {
+    els.progTabDaily.addEventListener('click', () => {
+      activeProgTab = 'daily';
+      renderProgram();
+    });
+  }
+
   els.progTabMidweek.addEventListener('click', () => {
     activeProgTab = 'midweek';
     renderProgram();
@@ -2595,6 +2630,15 @@
   }
 
   els.programView.addEventListener('click', (e) => {
+    const dailyBtn = e.target.closest('[data-daily-toggle]');
+    if (dailyBtn) {
+      const iso = dailyBtn.dataset.dailyToggle;
+      if (!state.dailyTextDone) state.dailyTextDone = {};
+      state.dailyTextDone[iso] = !state.dailyTextDone[iso];
+      saveState();
+      renderProgram();
+      return;
+    }
     const yBtn = e.target.closest('[data-bp-years]');
     if (yBtn) {
       const years = parseInt(yBtn.dataset.bpYears, 10);
