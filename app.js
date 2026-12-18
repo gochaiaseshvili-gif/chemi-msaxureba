@@ -2427,7 +2427,9 @@
     if (els.progMidweekEditWrap) els.progMidweekEditWrap.classList.toggle('hidden', isWeekend);
     if (els.progWeekendEditWrap) els.progWeekendEditWrap.classList.toggle('hidden', !isWeekend);
     if (els.progWeekTitle) els.progWeekTitle.classList.toggle('hidden', isWeekend);
-    if (els.progCalendarBtn) els.progCalendarBtn.classList.toggle('hidden', isWeekend);
+    if (els.progCalendarBtn && els.progCalendarBtn.parentElement) {
+      els.progCalendarBtn.parentElement.classList.toggle('hidden', isWeekend);
+    }
 
     els.progWeekTitle.value = p.weekTitle || '';
     if (els.progWeekendDate) els.progWeekendDate.value = p.weekendDate || '';

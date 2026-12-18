@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=95">
+  <link rel="stylesheet" href="./styles.css?v=96">
 </head>
 <body>
   <div class="app-shell">
@@ -619,8 +619,10 @@
       <div class="modal-header" style="gap:6px;">
         <h3 id="programModalTitle" style="white-space:nowrap; font-size:0.98rem;">📖 კრების პროგრამა</h3>
         <input id="progWeekTitle" type="text" placeholder="თვე და რიცხვი" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.84rem; font-weight:700;">
-        <button id="progCalendarBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა">📅</button>
-        <input id="progWeekDatePicker" type="date" style="position:fixed; left:-9999px; opacity:0; width:1px; height:1px;">
+        <div style="position:relative; display:inline-flex;">
+          <button id="progCalendarBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა">📅</button>
+          <input id="progWeekDatePicker" type="date" aria-label="კალენდრიდან არჩევა" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
+        </div>
         <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="programForm">
@@ -655,8 +657,10 @@
             <span class="prog-section-label" style="margin:0;">🎙️ საჯარო - საგუშაგო</span>
             <div style="display:flex; align-items:center; gap:4px; flex:1; justify-content:flex-end;">
               <input id="progWeekendDate" type="text" placeholder="თვე და რიცხვი" style="width:118px; padding:5px 8px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.8rem; font-weight:700;">
-              <button id="progWeekendCalBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა" style="width:30px; height:30px; font-size:0.85rem;">📅</button>
-              <input id="progWeekendDatePicker" type="date" style="position:fixed; left:-9999px; opacity:0; width:1px; height:1px;">
+              <div style="position:relative; display:inline-flex;">
+                <button id="progWeekendCalBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა" style="width:30px; height:30px; font-size:0.85rem;">📅</button>
+                <input id="progWeekendDatePicker" type="date" aria-label="კალენდრიდან არჩევა" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
+              </div>
               <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="weekend">+ დამატება</button>
             </div>
           </div>
@@ -1183,6 +1187,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./firebase-sync.js"></script>
-  <script src="./app.js?v=95"></script>
+  <script src="./app.js?v=96"></script>
 </body>
 </html>
