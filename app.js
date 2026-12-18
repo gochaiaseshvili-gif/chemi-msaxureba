@@ -3848,13 +3848,28 @@
       els.chatMessagesList.innerHTML = '<p class="muted-small" style="text-align:center; margin:auto;">შეტყობინებები ჯერ არ არის — დაიწყეთ საუბარი 👋</p>';
       return;
     }
+
+    const colorMap = {};
+    let nextColorIdx = 0;
+    const getSenderColorClass = (uid) => {
+      if (!uid || uid === myUid) return '';
+      if (!(uid in colorMap)) {
+        colorMap[uid] = nextColorIdx % 8;
+        nextColorIdx++;
+      }
+      return `chat-u${colorMap[uid]}`;
+    };
+
     els.chatMessagesList.innerHTML = msgs.map(m => {
       const isMine = m.senderUid === myUid;
+      const dirUser = (chatDirectoryCache || []).find(u => u.uid === m.senderUid);
+      const senderName = (dirUser && dirUser.name) || m.senderName || (isMine ? (state.profile.name || 'მე') : 'წევრი');
+      const colorCls = isMine ? '' : getSenderColorClass(m.senderUid);
       const dt = m.createdAt && typeof m.createdAt.toDate === 'function' ? m.createdAt.toDate() : null;
       const timeStr = dt ? `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}` : '';
       return `
-        <div class="chat-bubble ${isMine ? 'mine' : 'theirs'}">
-          ${!isMine ? `<div class="chat-bubble-sender">${escapeHtml(m.senderName || 'წევრი')}</div>` : ''}
+        <div class="chat-bubble ${isMine ? 'mine' : `theirs ${colorCls}`}">
+          <div class="chat-bubble-sender">${escapeHtml(senderName)}</div>
           <div>${escapeHtml(m.text || '')}</div>
           ${timeStr ? `<div class="chat-bubble-time">${timeStr}</div>` : ''}
         </div>`;
