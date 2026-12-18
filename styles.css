@@ -45,7 +45,7 @@ body {
 }
 
 .app-shell {
-  max-width: 480px;
+  max-width: 720px;
   margin: 0 auto;
   min-height: 100dvh;
   display: flex;
@@ -57,9 +57,9 @@ body {
 .app-header {
   background: var(--primary);
   color: #fff;
-  padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
-  border-bottom-left-radius: 22px;
-  border-bottom-right-radius: 22px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  border-bottom-left-radius: 16px;
+  border-bottom-right-radius: 16px;
   box-shadow: 0 4px 16px rgba(18, 34, 58, 0.16);
   position: sticky;
   top: 0;
@@ -74,7 +74,7 @@ body.dark .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  margin-bottom: 0;
 }
 
 .brand {
@@ -176,7 +176,7 @@ body.dark .app-header {
 /* Main */
 .app-main {
   flex: 1;
-  padding: 16px 16px calc(86px + env(safe-area-inset-bottom));
+  padding: 12px 14px calc(82px + env(safe-area-inset-bottom));
 }
 
 .tab-panel {
@@ -900,7 +900,7 @@ body.dark .pace-banner.pace-ahead {
   left: 50%;
   transform: translateX(-50%);
   width: 100%;
-  max-width: 480px;
+  max-width: 720px;
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;

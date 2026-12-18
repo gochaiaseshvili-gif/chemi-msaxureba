@@ -39,9 +39,6 @@
     announcementImage: document.getElementById('announcementImage'),
     announcementImgDeleteBtn: document.getElementById('announcementImgDeleteBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
-    prevMonthBtn: document.getElementById('prevMonthBtn'),
-    nextMonthBtn: document.getElementById('nextMonthBtn'),
-    currentMonthLabel: document.getElementById('currentMonthLabel'),
     userRoleBadge: document.getElementById('userRoleBadge'),
 
     greetingName: document.getElementById('greetingName'),
@@ -539,7 +536,6 @@
     const { fieldMins, creditMins, totalMins } = getMonthMinutesByType(key);
     const goalHours = getGoalHours();
 
-    els.currentMonthLabel.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
     els.userRoleBadge.textContent = ROLE_LABELS[state.profile.role] || 'მაუწყებელი';
     els.greetingName.textContent = state.profile.name
       ? `გამარჯობა, ${state.profile.name}!`
@@ -1325,25 +1321,6 @@
     const mData = getMonthData();
     mData.participated = e.target.checked;
     saveState();
-    render();
-  });
-
-  // Month Navigation
-  els.prevMonthBtn.addEventListener('click', () => {
-    currentMonth--;
-    if (currentMonth < 0) {
-      currentMonth = 11;
-      currentYear--;
-    }
-    render();
-  });
-
-  els.nextMonthBtn.addEventListener('click', () => {
-    currentMonth++;
-    if (currentMonth > 11) {
-      currentMonth = 0;
-      currentYear++;
-    }
     render();
   });
 
