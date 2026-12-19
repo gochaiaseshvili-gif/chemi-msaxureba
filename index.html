@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=150">
+  <link rel="stylesheet" href="./styles.css?v=151">
 </head>
 <body>
   <div class="app-shell">
@@ -251,10 +251,22 @@
             </div>
           </div>
           <div class="program-tabs">
-            <button id="progTabDaily" class="prog-tab" type="button">წმინდა წერილების განხილვა</button>
-            <button id="progTabAnnouncements" class="prog-tab" type="button">📢 განცხადებები</button>
-            <button id="progTabMidweek" class="prog-tab active" type="button">ცხოვრება და მსახურება</button>
-            <button id="progTabWeekend" class="prog-tab" type="button">საჯარო - საგუშაგო</button>
+            <div class="prog-tab-wrap">
+              <button id="progTabDaily" class="prog-tab" type="button">წმინდა წერილების განხილვა</button>
+              <button class="prog-tab-edit-btn hidden" type="button" data-quick-edit="daily" title="შესწორება" aria-label="წმინდა წერილების განხილვის შესწორება">✏️</button>
+            </div>
+            <div class="prog-tab-wrap">
+              <button id="progTabAnnouncements" class="prog-tab" type="button">📢 განცხადებები</button>
+              <button class="prog-tab-edit-btn hidden" type="button" data-quick-edit="announcements" title="განცხადების დაწერა / შესწორება" aria-label="განცხადების შესწორება">✏️</button>
+            </div>
+            <div class="prog-tab-wrap">
+              <button id="progTabMidweek" class="prog-tab active" type="button">ცხოვრება და მსახურება</button>
+              <button class="prog-tab-edit-btn hidden" type="button" data-quick-edit="midweek" title="ცხოვრება და მსახურების შესწორება" aria-label="ცხოვრება და მსახურების შესწორება">✏️</button>
+            </div>
+            <div class="prog-tab-wrap">
+              <button id="progTabWeekend" class="prog-tab" type="button">საჯარო - საგუშაგო</button>
+              <button class="prog-tab-edit-btn hidden" type="button" data-quick-edit="weekend" title="საჯარო - საგუშაგოს შესწორება" aria-label="საჯარო - საგუშაგოს შესწორება">✏️</button>
+            </div>
           </div>
           <div id="programView" class="program-view"></div>
           <div class="program-footer-actions">
@@ -1411,8 +1423,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=150"></script>
-  <script src="./songs-ka.js?v=150"></script>
-  <script src="./app.js?v=150"></script>
+  <script src="./firebase-sync.js?v=151"></script>
+  <script src="./songs-ka.js?v=151"></script>
+  <script src="./app.js?v=151"></script>
 </body>
 </html>

@@ -1766,6 +1766,54 @@ body.dark .house-row.group-c5 .house-num { color: #bef264; }
   margin-bottom: 10px;
 }
 
+.prog-tab-wrap {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
+.prog-tab-wrap .prog-tab {
+  flex: 1;
+  min-width: 0;
+}
+
+.prog-tab-edit-btn {
+  flex-shrink: 0;
+  width: 30px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  color: var(--text);
+  border-radius: 10px;
+  font-size: 0.78rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.15s ease;
+}
+
+.prog-tab-edit-btn:hover {
+  border-color: var(--primary);
+  background: rgba(59, 130, 246, 0.12);
+}
+
+.prog-tab-edit-btn:active {
+  transform: scale(0.92);
+}
+
+.dt-admin-note {
+  background: rgba(59, 130, 246, 0.1);
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 0.82rem;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
 .prog-tab {
   border: 1px solid var(--border);
   background: var(--surface-alt);

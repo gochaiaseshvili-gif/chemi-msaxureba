@@ -2590,12 +2590,16 @@
         ? `⚠️ გამოგრჩათ <strong>${missedWeekCount} დღე</strong> • წაკითხულია <strong>${doneWeekCount}/7</strong>`
         : `✅ კვირის გეგმა: <strong>${doneWeekCount}/7</strong> წაკითხულია`;
 
+      const dailyNoteHtml = (state.dailyNote || '').trim()
+        ? `<div class="dt-admin-note">📝 ${escapeHtml(state.dailyNote.trim())}</div>`
+        : '';
       blocks.push(`
         <div class="bp-card" style="gap:10px;">
           <div class="bp-head-row">
             <div class="bp-title">☀️ წმინდა წერილების განხილვა</div>
             <span class="bp-plan-pill">${d} ${escapeHtml(mName)}, ${y}</span>
           </div>
+          ${dailyNoteHtml}
           <div style="display:flex;">
             <a class="btn btn-primary btn-full" href="${wolUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
           </div>
@@ -2740,6 +2744,54 @@
       renderProgram();
     });
   }
+
+  function updateQuickEditButtonsVisibility() {
+    const canEdit = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
+    document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
+      btn.classList.toggle('hidden', !canEdit);
+    });
+  }
+
+  document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
+        showToast('ჩასწორების უფლება არ გაქვთ');
+        return;
+      }
+      const kind = btn.dataset.quickEdit;
+      if (kind === 'announcements') {
+        activeProgTab = 'announcements';
+        renderProgram();
+        openAdminAnnouncementEditor();
+      } else if (kind === 'midweek') {
+        activeProgTab = 'midweek';
+        renderProgram();
+        openProgramModal();
+      } else if (kind === 'weekend') {
+        activeProgTab = 'weekend';
+        renderProgram();
+        openProgramModal();
+      } else if (kind === 'daily') {
+        activeProgTab = 'daily';
+        renderProgram();
+        const curNote = (state.dailyNote || '').trim();
+        const entered = prompt('ჩაწერეთ მოკლე შენიშვნა / მინიშნება წმინდა წერილების განხილვისთვის (ცარიელი — წაშლა):', curNote);
+        if (entered === null) return;
+        const clean = entered.trim().slice(0, 500);
+        state.dailyNote = clean;
+        saveState();
+        renderProgram();
+        lastLocalSharedSaveMs = Date.now();
+        try {
+          await window.CloudSync.saveSharedCongregation({ dailyNote: clean });
+          showToast(clean ? 'შენიშვნა შენახულია ✓' : 'შენიშვნა წაიშალა');
+        } catch {
+          showToast('შენახვა ვერ მოხერხდა');
+        }
+      }
+    });
+  });
 
   if (els.progTabAnnouncements) {
     els.progTabAnnouncements.addEventListener('click', () => {
@@ -4019,6 +4071,7 @@
         // Keep edit visible for personal offline use only when signed out; for signed-in users require congregation perm
         els.editProgramBtn.classList.toggle('hidden', !window.CloudSync.hasAdminPerm('congregation'));
       }
+      updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
@@ -4033,6 +4086,7 @@
       els.submitToAdminBtn.classList.add('hidden');
       els.adminOpenBtn.classList.add('hidden');
       if (els.editProgramBtn) els.editProgramBtn.classList.remove('hidden');
+      updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
     }
   }
@@ -4157,6 +4211,9 @@
           updateWelcomeCongBadge();
         }
         updateCloudUserCongBadge();
+        if (typeof shared.dailyNote === 'string') {
+          state.dailyNote = shared.dailyNote;
+        }
         applyAnnouncementUI(shared);
         if (shared.programData && typeof shared.programData === 'object') {
           state.program = { ...state.program, ...shared.programData };
@@ -6401,6 +6458,9 @@
 
     unsubSharedNotif = window.CloudSync.subscribeSharedCongregation((shared) => {
       if (Date.now() - lastLocalSharedSaveMs < 4000) return;
+      if (typeof shared.dailyNote === 'string') {
+        state.dailyNote = shared.dailyNote;
+      }
       applyAnnouncementUI(shared);
       renderProgram();
       if (Array.isArray(shared.serviceMeetings)) {
