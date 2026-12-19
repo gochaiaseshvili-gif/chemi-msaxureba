@@ -1,10 +1,11 @@
-const CACHE_NAME = 'chemi-msaxureba-v128';
+const CACHE_NAME = 'chemi-msaxureba-v129';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './firebase-config.js',
   './firebase-sync.js',
+  './songs-ka.js',
   './app.js',
   './manifest.json',
   './icons/icon.svg',

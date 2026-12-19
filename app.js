@@ -2477,9 +2477,17 @@
       if (wRows.length > 0 || p.weekendDate) {
         const renderedRows = [];
         const fmtSongValue = (lbl, val) => {
-          const songUrl = lbl.includes('სიმღერა') ? getSongVideoUrl(val) : '';
-          if (songUrl) {
-            return `<a class="wt-song-link" href="${escapeHtml(songUrl)}" target="_blank" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">🎵 ${escapeHtml(val)}</a>`;
+          if (lbl.includes('სიმღერა')) {
+            const m = String(val || '').match(/\d+/);
+            const track = m ? parseInt(m[0], 10) : 0;
+            const songUrl = getSongVideoUrl(val);
+            if (songUrl) {
+              const raw = String(val || '').trim();
+              const title = (window.SONG_TITLES_KA && window.SONG_TITLES_KA[track]) || '';
+              const isJustNumber = /^(?:სიმღერა\s*)?\d+\.?$/i.test(raw);
+              const labelText = (title && isJustNumber) ? `${raw} — ${title}` : raw;
+              return `<a class="wt-song-link" href="${escapeHtml(songUrl)}" target="_blank" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">🎵 ${escapeHtml(labelText)}</a>`;
+            }
           }
           return escapeHtml(val || '');
         };
