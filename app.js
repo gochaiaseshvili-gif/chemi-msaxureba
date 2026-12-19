@@ -137,7 +137,6 @@
     notePinnedCheckbox: document.getElementById('notePinnedCheckbox'),
     deleteNoteBtn: document.getElementById('deleteNoteBtn'),
 
-    editProgramBtn: document.getElementById('editProgramBtn'),
     progTabDaily: document.getElementById('progTabDaily'),
     progTabAnnouncements: document.getElementById('progTabAnnouncements'),
     progTabMidweek: document.getElementById('progTabMidweek'),
@@ -2758,7 +2757,7 @@
     els.programLinkBtn.href = p.link || defaultProgLink;
 
     if (blocks.length === 0) {
-      els.programView.innerHTML = `<p class="muted-small">შეგიძლიათ გახსნათ პროგრამა ქვედა ღილაკით (JW.org / JW Library) ან შეავსოთ „✏️ შევსება“-ით.</p>`;
+      els.programView.innerHTML = `<p class="muted-small">შეგიძლიათ გახსნათ პროგრამა ქვედა ღილაკით (JW.org / JW Library).</p>`;
     } else {
       els.programView.innerHTML = blocks.join('');
     }
@@ -4024,13 +4023,6 @@
     els.programModal.classList.remove('hidden');
   }
 
-  els.editProgramBtn.addEventListener('click', () => {
-    if (activeProgTab === 'announcements') {
-      openAdminAnnouncementEditor();
-      return;
-    }
-    openProgramModal();
-  });
   if (els.adminOpenProgramBtn) {
     els.adminOpenProgramBtn.addEventListener('click', () => {
       els.adminModal.classList.add('hidden');
@@ -4199,10 +4191,6 @@
       const perms = (window.CloudSync && window.CloudSync.getAdminPerms) ? window.CloudSync.getAdminPerms() : {};
       const hasAnyAdmin = Boolean(window.CloudSync && (window.CloudSync.isSuperAdmin() || (isAdmin && Object.values(perms).some(Boolean))));
       els.adminOpenBtn.classList.toggle('hidden', !hasAnyAdmin);
-      if (els.editProgramBtn) {
-        // Keep edit visible for personal offline use only when signed out; for signed-in users require congregation perm
-        els.editProgramBtn.classList.toggle('hidden', !window.CloudSync.hasAdminPerm('congregation'));
-      }
       updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
       if (!state.profile.name) {
@@ -4217,7 +4205,6 @@
       els.cloudSignedInBox.classList.add('hidden');
       els.submitToAdminBtn.classList.add('hidden');
       els.adminOpenBtn.classList.add('hidden');
-      if (els.editProgramBtn) els.editProgramBtn.classList.remove('hidden');
       updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
     }
