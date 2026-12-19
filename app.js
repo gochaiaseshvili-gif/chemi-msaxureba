@@ -2686,26 +2686,77 @@
       }
     } else if (activeProgTab === 'midweek') {
       const sec = getProgramSections(p);
-      const hasAny = [...sec.top, ...sec.treasures, ...sec.ministry, ...sec.living].some(r => r.label || r.value);
+      const hasAny = [...sec.top, ...sec.treasures, ...sec.ministry, ...sec.living].some(r => r.label || r.value || r.value2);
       if (hasAny) {
-        const fmtRow = (r) => {
-          const lbl = r.label ? `<strong>• ${escapeHtml(r.label)}</strong> ` : '• ';
-          return `<div class="mw-row ${r.purple ? 'mw-purple' : ''}">${lbl}${escapeHtml(r.value || '')}</div>`;
+        const ROW_COLOR_CLASS = {
+          purple: 'mw-purple',
+          blue: 'mw-color-blue',
+          green: 'mw-color-green',
+          red: 'mw-color-red',
+          orange: 'mw-color-orange'
+        };
+        const normMwLbl = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
+        const stripTrailColon = (s) => String(s || '').trim().replace(/:+$/, '');
+        const renderMwSection = (rows) => {
+          const list = Array.isArray(rows) ? rows : [];
+          const html = [];
+          for (let i = 0; i < list.length; i++) {
+            const r = list[i];
+            const effRoom = r.room || (r.purple ? 'class2' : '');
+            const effColor = r.color || (r.purple ? 'purple' : '');
+            const colorCls = ROW_COLOR_CLASS[effColor] || '';
+            const nxt = list[i + 1];
+            const nxtRoom = nxt ? (nxt.room || (nxt.purple ? 'class2' : '')) : '';
+            const sameLbl = nxt && normMwLbl(r.label) && normMwLbl(r.label) === normMwLbl(nxt.label);
+
+            // Merge consecutive Class 1 + Class 2 rows with the same assignment label into one unified cell
+            if (sameLbl && ((effRoom === 'class1' && nxtRoom === 'class2') || (effRoom === 'class2' && nxtRoom === 'class1'))) {
+              const c1 = effRoom === 'class1' ? r : nxt;
+              const c2 = effRoom === 'class2' ? r : nxt;
+              const c1Color = ROW_COLOR_CLASS[c1.color || (c1.purple ? 'purple' : '')] || '';
+              const c2Color = ROW_COLOR_CLASS[c2.color || (c2.purple ? 'purple' : '')] || 'mw-purple';
+              const heading = stripTrailColon(c1.label || c2.label);
+              html.push(`
+                <div class="mw-row mw-grouped-row">
+                  <div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>
+                  <div class="mw-class-line ${c1Color}"><span class="mw-class-lbl">პირველი კლასი:</span> ${escapeHtml((c1.value || '').trim())}</div>
+                  <div class="mw-class-line ${c2Color}"><span class="mw-class-lbl">მეორე კლასი:</span> ${escapeHtml((c2.value || '').trim())}</div>
+                </div>`);
+              i++;
+              continue;
+            }
+
+            if (effRoom === 'class1' || effRoom === 'class2') {
+              const heading = stripTrailColon(r.label);
+              const classLbl = effRoom === 'class1' ? 'პირველი კლასი:' : 'მეორე კლასი:';
+              const lineColor = colorCls || (effRoom === 'class2' ? 'mw-purple' : '');
+              html.push(`
+                <div class="mw-row mw-grouped-row">
+                  ${heading ? `<div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>` : ''}
+                  <div class="mw-class-line ${lineColor}"><span class="mw-class-lbl">${classLbl}</span> ${escapeHtml((r.value || '').trim())}</div>
+                </div>`);
+              continue;
+            }
+
+            const lbl = r.label ? `<strong>• ${escapeHtml(r.label)}</strong> ` : '• ';
+            html.push(`<div class="mw-row ${colorCls}">${lbl}${escapeHtml(r.value || '')}</div>`);
+          }
+          return html.join('');
         };
         blocks.push(`
           <div class="mw-table">
             <div class="mw-header-blue">${escapeHtml(p.weekTitle || 'ცხოვრება და მსახურება')}</div>
             <div class="mw-grid">
               <div class="mw-col-left">
-                ${sec.top.map(fmtRow).join('')}
+                ${renderMwSection(sec.top)}
                 <div class="mw-sec-gray">ღვთის სიტყვის საუნჯე</div>
-                ${sec.treasures.map(fmtRow).join('')}
+                ${renderMwSection(sec.treasures)}
               </div>
               <div class="mw-col-right">
                 <div class="mw-sec-orange">ქრისტიანული მსახურება</div>
-                ${sec.ministry.map(fmtRow).join('') || '<div class="mw-row muted-small">—</div>'}
+                ${renderMwSection(sec.ministry) || '<div class="mw-row muted-small">—</div>'}
                 <div class="mw-sec-red">ქრისტიანული ცხოვრება</div>
-                ${sec.living.map(fmtRow).join('')}
+                ${renderMwSection(sec.living)}
               </div>
             </div>
           </div>`);
@@ -3744,8 +3795,19 @@
     return `https://www.jw.org/finder?wtlocale=GE&lank=pub-sjjm_${track}_VIDEO`;
   }
 
+  const WT_WEEK_DOCIDS = {
+    '2026-48': '2026565', '2026-49': '2026566', '2026-50': '2026601',
+    '2026-51': '2026602', '2026-52': '2026604', '2026-53': '2026605',
+    '2027-1': '2026642', '2027-2': '2026643', '2027-3': '2026645',
+    '2027-4': '2026646', '2027-5': '2026682', '2027-6': '2026683',
+    '2027-7': '2026684', '2027-8': '2026685', '2027-9': '2027243',
+    '2027-10': '2027244', '2027-11': '2027242', '2027-12': '2027245',
+    '2027-13': '2027246', '2027-14': '2027282', '2027-15': '2027284',
+    '2027-16': '2027285', '2027-17': '2027286'
+  };
+
   function getWatchtowerWeekUrl(p) {
-    if (p && p.watchtowerLink && p.watchtowerLink.trim()) {
+    if (p && p.watchtowerLink && p.watchtowerLink.trim() && !/\/wol\/meetings\//i.test(p.watchtowerLink)) {
       return p.watchtowerLink.trim();
     }
     const rawDate = ((p && p.weekendDate) || (p && p.weekTitle) || '').trim();
@@ -3757,24 +3819,32 @@
       } else {
         const mIdx = MONTHS_KA.findIndex(m => rawDate.includes(m));
         if (mIdx >= 0) {
+          const now = new Date();
           const dayMatch = rawDate.match(/(\d{1,2})/);
           const yearMatch = rawDate.match(/(\d{4})/);
-          const y = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
+          const y = yearMatch ? parseInt(yearMatch[1], 10) : now.getFullYear();
           const d = dayMatch ? parseInt(dayMatch[1], 10) : 1;
           targetDate = new Date(y, mIdx, d);
+          if (!yearMatch && (now.getTime() - targetDate.getTime()) > 180 * 86400000) {
+            targetDate = new Date(y + 1, mIdx, d);
+          }
         }
       }
     }
     if (!targetDate || isNaN(targetDate.getTime())) {
       targetDate = new Date();
     }
-    // Calculate ISO week number of the study week (works reliably for every week on WOL)
+    // Calculate ISO week number of the study week
     const tmp = new Date(Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()));
     const dayNum = tmp.getUTCDay() || 7;
     tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
     const isoYear = tmp.getUTCFullYear();
     const yearStart = new Date(Date.UTC(isoYear, 0, 1));
     const isoWeek = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+    const docId = WT_WEEK_DOCIDS[`${isoYear}-${isoWeek}`];
+    if (docId) {
+      return `https://www.jw.org/finder?wtlocale=GE&docid=${docId}`;
+    }
     return `https://wol.jw.org/ka/wol/meetings/r20/lp-ge/${isoYear}/${isoWeek}`;
   }
 
@@ -3857,33 +3927,94 @@
           }
         });
       }
+      const normalizeMidweekRows = (arr) => {
+        if (!Array.isArray(arr)) return [];
+        const out = [];
+        arr.forEach(r => {
+          if (!r) return;
+          const v2 = typeof r.value2 === 'string' ? r.value2.trim() : '';
+          const effColor = r.color || (r.purple ? 'purple' : '');
+          const effRoom = r.room || (r.purple ? 'class2' : (v2 ? 'class1' : ''));
+          out.push({
+            label: r.label || '',
+            value: r.value || '',
+            room: effRoom,
+            color: effColor,
+            purple: effColor === 'purple'
+          });
+          if (v2) {
+            out.push({
+              label: r.label || '',
+              value: v2,
+              room: 'class2',
+              color: 'purple',
+              purple: true
+            });
+          }
+        });
+        for (let i = 0; i < out.length - 1; i++) {
+          const cur = out[i];
+          const nxt = out[i + 1];
+          const normLbl = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
+          if (!cur.room && nxt.room === 'class2' && normLbl(cur.label) && normLbl(cur.label) === normLbl(nxt.label)) {
+            cur.room = 'class1';
+          }
+        }
+        return out;
+      };
+      const ministryRows = normalizeMidweekRows(p.sections.ministry);
+      if (!p.ministryDefaultsV2) {
+        const hasLabel = (needle) => ministryRows.some(r => String(r.label || '').includes(needle));
+        if (!hasLabel('საუბრის წამოწყება')) {
+          ministryRows.unshift(
+            { label: 'საუბრის წამოწყება:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'საუბრის წამოწყება:', value: '', room: 'class2', color: 'purple', purple: true }
+          );
+        }
+        if (!hasLabel('ინტერესის გაღვივება')) {
+          ministryRows.push(
+            { label: 'ინტერესის გაღვივება:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'ინტერესის გაღვივება:', value: '', room: 'class2', color: 'purple', purple: true }
+          );
+        }
+        if (!hasLabel('საკუთარ მრწამსზე მსჯელობა')) {
+          ministryRows.push(
+            { label: 'საკუთარ მრწამსზე მსჯელობა:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'საკუთარ მრწამსზე მსჯელობა:', value: '', room: 'class2', color: 'purple', purple: true }
+          );
+        }
+      }
       return {
-        top: Array.isArray(p.sections.top) ? p.sections.top : [],
-        treasures: Array.isArray(p.sections.treasures) ? p.sections.treasures : [],
-        ministry: Array.isArray(p.sections.ministry) ? p.sections.ministry : [],
-        living: Array.isArray(p.sections.living) ? p.sections.living : [],
+        top: normalizeMidweekRows(p.sections.top),
+        treasures: normalizeMidweekRows(p.sections.treasures),
+        ministry: ministryRows,
+        living: normalizeMidweekRows(p.sections.living),
         weekend: wk
       };
     }
     return {
       top: [
-        { label: 'თავმჯდომარე:', value: (p && p.chairman) || '', purple: false },
-        { label: 'ლოცვა:', value: (p && p.openingPrayer) || '', purple: false }
+        { label: 'თავმჯდომარე:', value: (p && p.chairman) || '', room: '', color: '', purple: false },
+        { label: 'ლოცვა:', value: (p && p.openingPrayer) || '', room: '', color: '', purple: false }
       ],
       treasures: [
-        { label: 'მოხსენება (10 წთ):', value: (p && p.treasures) || '', purple: false },
-        { label: 'ღვთის სიტყვის სიღრმეები (10 წთ):', value: (p && p.gems) || '', purple: false },
-        { label: 'ბიბლიის კითხვა:', value: [p && p.bibleReading, p && p.bibleReader].filter(Boolean).join(' — '), purple: false },
-        ...(p && p.bibleReader2 ? [{ label: 'ბიბლიის კითხვა:', value: p.bibleReader2, purple: true }] : [])
+        { label: 'მოხსენება (10 წთ):', value: (p && p.treasures) || '', room: '', color: '', purple: false },
+        { label: 'ღვთის სიტყვის სიღრმეები:', value: (p && p.gems) || '', room: '', color: '', purple: false },
+        { label: 'ბიბლიის კითხვა:', value: [p && p.bibleReading, p && p.bibleReader].filter(Boolean).join(' — '), room: 'class1', color: '', purple: false },
+        { label: 'ბიბლიის კითხვა:', value: (p && p.bibleReader2) || '', room: 'class2', color: 'purple', purple: true }
       ],
       ministry: (p && p.ministry)
         ? p.ministry.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
             const is2nd = line.startsWith('2:') || line.startsWith('2.');
-            return { label: '', value: is2nd ? line.slice(2).trim() : line, purple: is2nd };
+            return { label: '', value: is2nd ? line.slice(2).trim() : line, room: is2nd ? 'class2' : 'class1', color: is2nd ? 'purple' : '', purple: is2nd };
           })
         : [
-            { label: 'საუბრის წამოწყება:', value: '', purple: false },
-            { label: 'საუბრის წამოწყება:', value: '', purple: true }
+            { label: 'საუბრის წამოწყება:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'საუბრის წამოწყება:', value: '', room: 'class2', color: 'purple', purple: true },
+            { label: 'ინტერესის გაღვივება:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'ინტერესის გაღვივება:', value: '', room: 'class2', color: 'purple', purple: true },
+            { label: 'საკუთარ მრწამსზე მსჯელობა:', value: '', room: 'class1', color: '', purple: false },
+            { label: 'საკუთარ მრწამსზე მსჯელობა:', value: '', room: 'class2', color: 'purple', purple: true }
           ],
       living: [
         { label: 'თემა:', value: (p && p.living) || '', purple: false },
@@ -3920,7 +4051,69 @@
     const container = map[secKey];
     if (!container || !draftProgSections) return;
     const rows = draftProgSections[secKey] || [];
-    container.innerHTML = rows.map((r, idx) => {
+    const normProgLbl = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
+    const colorOptions = [
+      { id: '', hex: '#111827', title: 'შავი' },
+      { id: 'purple', hex: '#7030a0', title: 'იასამნისფერი' },
+      { id: 'blue', hex: '#1d4ed8', title: 'ლურჯი' },
+      { id: 'green', hex: '#15803d', title: 'მწვანე' },
+      { id: 'red', hex: '#b91c1c', title: 'წითელი' },
+      { id: 'orange', hex: '#c2410c', title: 'ნარინჯისფერი' }
+    ];
+    const buildDots = (effColor) => colorOptions.map(c =>
+      `<button type="button" class="prog-color-dot ${effColor === c.id ? 'active' : ''}" data-row-color="${c.id}" style="background:${c.hex};" title="${c.title}" aria-label="${c.title}"></button>`
+    ).join('');
+
+    const htmlParts = [];
+    for (let idx = 0; idx < rows.length; idx++) {
+      const r = rows[idx];
+      const effRoom = r.room || (r.purple ? 'class2' : '');
+      const effColor = r.color || (r.purple ? 'purple' : '');
+      const nxt = rows[idx + 1];
+      const nxtRoom = nxt ? (nxt.room || (nxt.purple ? 'class2' : '')) : '';
+      const sameLbl = nxt && normProgLbl(r.label) && normProgLbl(r.label) === normProgLbl(nxt.label);
+
+      // Grouped dual-class framed box for easy editing (Class 1 + Class 2 under one heading)
+      if (secKey !== 'weekend' && sameLbl && ((effRoom === 'class1' && nxtRoom === 'class2') || (effRoom === 'class2' && nxtRoom === 'class1'))) {
+        const i1 = effRoom === 'class1' ? idx : idx + 1;
+        const i2 = effRoom === 'class2' ? idx : idx + 1;
+        const r1 = rows[i1];
+        const r2 = rows[i2];
+        const c1 = r1.color || (r1.purple ? 'purple' : '');
+        const c2 = r2.color || (r2.purple ? 'purple' : 'purple');
+        const p1Cls = c1 ? `mw-row-preview-${c1}` : '';
+        const p2Cls = c2 ? `mw-row-preview-${c2}` : 'mw-row-preview-purple';
+        htmlParts.push(`
+        <div class="prog-pair-box prog-pair-${secKey}">
+          <div class="prog-pair-head">
+            <input class="prog-pair-label" data-pair-idx1="${i1}" data-pair-idx2="${i2}" type="text" placeholder="დავალების დასახელება" value="${escapeHtml(r1.label || r2.label || '')}">
+            <button class="icon-btn" type="button" data-del-prog-pair="${i1},${i2}" style="color:var(--danger);" title="მთლიანი დავალების წაშლა">✕</button>
+          </div>
+          <div class="prog-pair-row ${p1Cls}" data-sec="${secKey}" data-idx="${i1}">
+            <div class="prog-pair-main">
+              <span class="prog-pair-badge prog-pair-badge-1">პირველი კლასი</span>
+              <input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r1.value || '')}">
+            </div>
+            <div class="prog-pair-foot">
+              <div class="prog-color-group">${buildDots(c1)}</div>
+              <button class="prog-mini-del" type="button" data-del-prog-row="${i1}" title="მხოლოდ 1-ლი კლასის წაშლა">✕</button>
+            </div>
+          </div>
+          <div class="prog-pair-row prog-pair-row-2 ${p2Cls}" data-sec="${secKey}" data-idx="${i2}">
+            <div class="prog-pair-main">
+              <span class="prog-pair-badge prog-pair-badge-2">მეორე კლასი</span>
+              <input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r2.value || '')}">
+            </div>
+            <div class="prog-pair-foot">
+              <div class="prog-color-group">${buildDots(c2)}</div>
+              <button class="prog-mini-del" type="button" data-del-prog-row="${i2}" title="მხოლოდ მე-2 კლასის წაშლა">✕</button>
+            </div>
+          </div>
+        </div>`);
+        idx++;
+        continue;
+      }
+
       let extraBefore = '';
       let extraAfter = '';
       if (secKey === 'weekend') {
@@ -3937,15 +4130,79 @@
           extraAfter = '<div class="prog-edit-divider"></div>';
         }
       }
-      return `${extraBefore}
-      <div class="prog-dyn-row" data-sec="${secKey}" data-idx="${idx}">
-        <input class="prog-dyn-label" type="text" placeholder="დასახელება" value="${escapeHtml(r.label || '')}">
-        <input class="prog-dyn-val" type="text" placeholder="სახელი / თემა" value="${escapeHtml(r.value || '')}">
-        <button class="prog-dyn-purple-btn ${r.purple ? 'active' : ''}" type="button" title="მე-2 დარბაზი (იისფერი)">2</button>
-        <button class="icon-btn" type="button" data-del-prog-row="${idx}" style="color:var(--danger);" title="წაშლა">✕</button>
-      </div>${extraAfter}`;
-    }).join('');
+      const dotsHtml = buildDots(effColor);
+      const previewCls = effColor ? `mw-row-preview-${effColor}` : '';
+      const roomCardCls = effRoom === 'class2' ? 'prog-room-card-2' : '';
+      const valPlaceholder = effRoom === 'class1'
+        ? '1-ლი კლასი: სახელი და გვარი'
+        : (effRoom === 'class2' ? 'მე-2 კლასი: სახელი და გვარი' : 'სახელი / თემა');
+      const roomBtnsHtml = secKey !== 'weekend'
+        ? `<div class="prog-room-group">
+            <button type="button" class="prog-room-btn ${effRoom === '' ? 'active' : ''}" data-row-room="" title="კლასის გარეშე">—</button>
+            <button type="button" class="prog-room-btn ${effRoom === 'class1' ? 'active' : ''}" data-row-room="class1">პირველი კლასი</button>
+            <button type="button" class="prog-room-btn prog-room-btn-2 ${effRoom === 'class2' ? 'active' : ''}" data-row-room="class2">მეორე კლასი</button>
+          </div>`
+        : '';
+      htmlParts.push(`${extraBefore}
+      <div class="prog-dyn-row prog-dyn-card ${previewCls} ${roomCardCls}" data-sec="${secKey}" data-idx="${idx}">
+        <div class="prog-dyn-top">
+          <input class="prog-dyn-label" type="text" placeholder="დასახელება" value="${escapeHtml(r.label || '')}">
+          <input class="prog-dyn-val" type="text" placeholder="${valPlaceholder}" value="${escapeHtml(r.value || '')}">
+          <button class="icon-btn" type="button" data-del-prog-row="${idx}" style="color:var(--danger);" title="წაშლა">✕</button>
+        </div>
+        <div class="prog-dyn-controls">
+          ${roomBtnsHtml}
+          <div class="prog-color-group">${dotsHtml}</div>
+        </div>
+      </div>${extraAfter}`);
+    }
+    container.innerHTML = htmlParts.join('');
 
+    const focusProgRowVal = (targetIdx) => {
+      const targetEl = container.querySelector(`[data-idx="${targetIdx}"] .prog-dyn-val`);
+      if (targetEl) {
+        targetEl.focus();
+        targetEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    };
+
+    // Bind grouped dual-class boxes
+    container.querySelectorAll('.prog-pair-label').forEach(inp => {
+      inp.addEventListener('input', (e) => {
+        const i1 = parseInt(inp.dataset.pairIdx1, 10);
+        const i2 = parseInt(inp.dataset.pairIdx2, 10);
+        if (draftProgSections[secKey][i1]) draftProgSections[secKey][i1].label = e.target.value;
+        if (draftProgSections[secKey][i2]) draftProgSections[secKey][i2].label = e.target.value;
+      });
+    });
+    container.querySelectorAll('[data-del-prog-pair]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const indices = btn.dataset.delProgPair.split(',').map(n => parseInt(n, 10)).sort((a, b) => b - a);
+        indices.forEach(i => draftProgSections[secKey].splice(i, 1));
+        renderProgDynSection(secKey);
+      });
+    });
+    container.querySelectorAll('.prog-pair-row').forEach(rowEl => {
+      const idx = parseInt(rowEl.dataset.idx, 10);
+      rowEl.querySelector('.prog-dyn-val').addEventListener('input', (e) => {
+        draftProgSections[secKey][idx].value = e.target.value;
+      });
+      rowEl.querySelectorAll('[data-row-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const color = btn.dataset.rowColor;
+          const row = draftProgSections[secKey][idx];
+          row.color = color;
+          row.purple = color === 'purple';
+          renderProgDynSection(secKey);
+        });
+      });
+      rowEl.querySelector('[data-del-prog-row]').addEventListener('click', () => {
+        draftProgSections[secKey].splice(idx, 1);
+        renderProgDynSection(secKey);
+      });
+    });
+
+    // Bind single rows
     container.querySelectorAll('.prog-dyn-row').forEach(rowEl => {
       const idx = parseInt(rowEl.dataset.idx, 10);
       rowEl.querySelector('.prog-dyn-label').addEventListener('input', (e) => {
@@ -3954,9 +4211,60 @@
       rowEl.querySelector('.prog-dyn-val').addEventListener('input', (e) => {
         draftProgSections[secKey][idx].value = e.target.value;
       });
-      rowEl.querySelector('.prog-dyn-purple-btn').addEventListener('click', () => {
-        draftProgSections[secKey][idx].purple = !draftProgSections[secKey][idx].purple;
-        renderProgDynSection(secKey);
+      rowEl.querySelectorAll('[data-row-room]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const room = btn.dataset.rowRoom;
+          const list = draftProgSections[secKey];
+          const row = list[idx];
+          const hasVal = Boolean((row.value || '').trim());
+          const curRoom = row.room || (row.purple ? 'class2' : '');
+
+          // Keep Class 1 and Class 2 strictly separate — never overwrite the other class's person!
+          if (room === 'class2' && curRoom !== 'class2' && (curRoom === 'class1' || hasVal)) {
+            row.room = 'class1';
+            if (row.color === 'purple') { row.color = ''; row.purple = false; }
+            const nxt = list[idx + 1];
+            const nxtIsPair = nxt && (nxt.room === 'class2' || nxt.purple) && normProgLbl(nxt.label) === normProgLbl(row.label);
+            if (!nxtIsPair) {
+              list.splice(idx + 1, 0, { label: row.label || '', value: '', room: 'class2', color: 'purple', purple: true });
+            }
+            renderProgDynSection(secKey);
+            focusProgRowVal(idx + 1);
+            return;
+          }
+          if (room === 'class1' && curRoom === 'class2' && hasVal) {
+            const prv = list[idx - 1];
+            const prvIsPair = prv && prv.room === 'class1' && normProgLbl(prv.label) === normProgLbl(row.label);
+            if (prvIsPair) {
+              focusProgRowVal(idx - 1);
+              return;
+            }
+            list.splice(idx, 0, { label: row.label || '', value: '', room: 'class1', color: '', purple: false });
+            renderProgDynSection(secKey);
+            focusProgRowVal(idx);
+            return;
+          }
+
+          row.room = room;
+          if (room === 'class2' && !row.color) {
+            row.color = 'purple';
+            row.purple = true;
+          } else if (room === 'class1' && row.color === 'purple') {
+            row.color = '';
+            row.purple = false;
+          }
+          renderProgDynSection(secKey);
+          focusProgRowVal(idx);
+        });
+      });
+      rowEl.querySelectorAll('[data-row-color]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const color = btn.dataset.rowColor;
+          const row = draftProgSections[secKey][idx];
+          row.color = color;
+          row.purple = color === 'purple';
+          renderProgDynSection(secKey);
+        });
       });
       rowEl.querySelector('[data-del-prog-row]').addEventListener('click', () => {
         draftProgSections[secKey].splice(idx, 1);
@@ -3970,7 +4278,14 @@
       if (!draftProgSections) return;
       const secKey = btn.dataset.addProgSec;
       if (!Array.isArray(draftProgSections[secKey])) draftProgSections[secKey] = [];
-      draftProgSections[secKey].push({ label: '', value: '', purple: false });
+      if (secKey === 'ministry') {
+        draftProgSections[secKey].push(
+          { label: 'ახალი დავალება:', value: '', room: 'class1', color: '', purple: false },
+          { label: 'ახალი დავალება:', value: '', room: 'class2', color: 'purple', purple: true }
+        );
+      } else {
+        draftProgSections[secKey].push({ label: '', value: '', room: '', color: '', purple: false });
+      }
       renderProgDynSection(secKey);
     });
   });
@@ -4057,7 +4372,17 @@
     const cleanSec = {};
     for (const k of ['top', 'treasures', 'ministry', 'living', 'weekend']) {
       cleanSec[k] = (draftProgSections && draftProgSections[k] ? draftProgSections[k] : [])
-        .map(r => ({ label: (r.label || '').trim(), value: (r.value || '').trim(), purple: Boolean(r.purple) }))
+        .map(r => {
+          const color = (r.color || (r.purple ? 'purple' : '')).trim();
+          const room = (r.room || '').trim();
+          return {
+            label: (r.label || '').trim(),
+            value: (r.value || '').trim(),
+            room,
+            color,
+            purple: color === 'purple'
+          };
+        })
         .filter(r => r.label || r.value);
     }
     state.program = {
@@ -4071,6 +4396,7 @@
       weekendLayoutV4: true,
       weekendLayoutV5: true,
       weekendLayoutV6: true,
+      ministryDefaultsV2: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407',
