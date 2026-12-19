@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=151">
+  <link rel="stylesheet" href="./styles.css?v=152">
 </head>
 <body>
   <div class="app-shell">
@@ -753,10 +753,11 @@
   <div id="announcementEditorModal" class="modal-backdrop hidden" style="z-index: 1250;">
     <div class="modal-sheet modal-sheet-scroll">
       <div class="modal-header">
-        <h3>📢 კრების განცხადება</h3>
+        <h3 id="annEditorModalTitle">📢 ახალი განცხადება</h3>
         <button id="closeAnnEditorModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="annEditorForm">
+        <input type="hidden" id="annEditIdInput">
         <div class="form-group">
           <label for="annEditText">✍️ ტექსტი</label>
           <textarea id="annEditText" rows="4" placeholder="დაწერეთ განცხადება მაუწყებლებისთვის..."></textarea>
@@ -810,9 +811,15 @@
           <button id="annEditFileClearBtn" class="btn btn-sm btn-danger" type="button" style="margin-top:6px;">✕ ფაილის მოხსნა</button>
         </div>
 
+        <div class="form-group" style="margin-top:10px;">
+          <label for="annEditExpiryInput">⏰ როდემდე იყოს განთავსებული (არასავალდებულო)</label>
+          <input id="annEditExpiryInput" type="date">
+          <small class="muted-small">ცარიელი = დარჩება მანამ, სანამ თვითონ არ წაშლით</small>
+        </div>
+
         <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
           <button class="btn btn-primary btn-full" type="submit">📤 გამოქვეყნება</button>
-          <button id="annEditClearAllBtn" class="btn btn-ghost btn-full" type="button" style="color:var(--danger, #dc2626);">🗑️ განცხადების გასუფთავება</button>
+          <button id="annEditClearAllBtn" class="btn btn-ghost btn-full hidden" type="button" style="color:var(--danger, #dc2626);">🗑️ ამ განცხადების წაშლა</button>
         </div>
       </form>
     </div>
@@ -1423,8 +1430,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=151"></script>
-  <script src="./songs-ka.js?v=151"></script>
-  <script src="./app.js?v=151"></script>
+  <script src="./firebase-sync.js?v=152"></script>
+  <script src="./songs-ka.js?v=152"></script>
+  <script src="./app.js?v=152"></script>
 </body>
 </html>

@@ -41,6 +41,9 @@
     announcementFileWrap: document.getElementById('announcementFileWrap'),
     announcementImgDeleteBtn: document.getElementById('announcementImgDeleteBtn'),
     announcementEditorModal: document.getElementById('announcementEditorModal'),
+    annEditorModalTitle: document.getElementById('annEditorModalTitle'),
+    annEditIdInput: document.getElementById('annEditIdInput'),
+    annEditExpiryInput: document.getElementById('annEditExpiryInput'),
     closeAnnEditorModalBtn: document.getElementById('closeAnnEditorModalBtn'),
     annEditorForm: document.getElementById('annEditorForm'),
     annEditText: document.getElementById('annEditText'),
@@ -2612,34 +2615,53 @@
           </div>
         </div>`);
     } else if (activeProgTab === 'announcements') {
-      const annText = (els.announcementText && els.announcementText.textContent ? els.announcementText.textContent : (state.lastAnnouncementText || '')).trim();
-      const annImg = (els.announcementImage && !els.announcementImage.classList.contains('hidden') && els.announcementImage.getAttribute('src')) || state.lastAnnouncementImage || '';
-      const annAudio = currentAnnAudio || '';
-      const annFile = currentAnnFile && currentAnnFile.data ? currentAnnFile : null;
-      const hasAnyAnn = Boolean(annText || annImg || annAudio || annFile);
       const canEditAnn = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
-      const editAnnBtnHtml = canEditAnn
-        ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit style="align-self:flex-start;">✍️ ${hasAnyAnn ? 'განცხადების რედაქტირება' : 'განცხადების დაწერა'}</button>`
+      const todayIso = getTodayIsoLocal();
+      const allList = Array.isArray(currentAnnouncementsList) ? currentAnnouncementsList : [];
+      const visibleList = canEditAnn
+        ? allList
+        : allList.filter(a => !a.expiresAt || a.expiresAt >= todayIso);
+      const addBtnHtml = canEditAnn
+        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:2px;">
+             <button type="button" class="btn btn-sm btn-primary" data-open-announcement-new>➕ ახალი განცხადება</button>
+           </div>`
         : '';
-      const fileCardHtml = annFile ? renderAnnouncementFileCardHtml(annFile) : '';
-      if (hasAnyAnn) {
-        blocks.push(`
-          <div class="bp-card" style="gap:10px;">
-            <div class="bp-head-row">
-              <div class="bp-title">📢 კრების განცხადებები</div>
-            </div>
-            ${annText ? `<div class="announcement-text" style="white-space:pre-wrap;">${escapeHtml(annText)}</div>` : ''}
-            ${annImg ? `<img class="announcement-img" src="${escapeHtml(annImg)}" alt="კრების განცხადების ფოტო" data-prog-ann-img style="cursor:pointer;">` : ''}
-            ${annAudio ? `<audio class="ann-audio-player" controls src="${escapeHtml(annAudio)}"></audio>` : ''}
-            ${fileCardHtml}
-            ${editAnnBtnHtml}
-          </div>`);
+      if (visibleList.length > 0) {
+        const cardsHtml = visibleList.map(a => {
+          const isExpired = Boolean(a.expiresAt && a.expiresAt < todayIso);
+          const createdDt = a.createdAt ? new Date(a.createdAt) : null;
+          const dateLbl = (createdDt && !isNaN(createdDt.getTime()))
+            ? `${createdDt.getDate()} ${MONTHS_KA[createdDt.getMonth()] || ''}`
+            : '';
+          const expLbl = a.expiresAt
+            ? `<span class="ann-item-expiry ${isExpired ? 'expired' : ''}">${isExpired ? '⏰ ვადაგასულია' : `⏰ ${escapeHtml(a.expiresAt)}-მდე`}</span>`
+            : '';
+          const actionsHtml = canEditAnn
+            ? `<div class="ann-item-actions">
+                 <button type="button" class="btn btn-sm btn-secondary" data-edit-ann-id="${escapeHtml(a.id)}" title="შესწორება">✏️</button>
+                 <button type="button" class="btn btn-sm btn-danger" data-del-ann-id="${escapeHtml(a.id)}" title="ამ განცხადების წაშლა">🗑️</button>
+               </div>`
+            : '';
+          return `
+            <div class="ann-item-card ${isExpired ? 'expired' : ''}">
+              <div class="ann-item-head">
+                <span class="ann-item-date">📢 ${escapeHtml(dateLbl)}</span>
+                ${expLbl}
+              </div>
+              ${a.text ? `<div class="announcement-text" style="white-space:pre-wrap; font-size:0.86rem;">${escapeHtml(a.text)}</div>` : ''}
+              ${a.image ? `<img class="announcement-img" src="${escapeHtml(a.image)}" alt="განცხადების ფოტო" data-prog-ann-img>` : ''}
+              ${a.audio ? `<audio class="ann-audio-player" controls src="${escapeHtml(a.audio)}"></audio>` : ''}
+              ${a.file && a.file.data ? renderAnnouncementFileCardHtml(a.file) : ''}
+              ${actionsHtml}
+            </div>`;
+        }).join('');
+        blocks.push(`${addBtnHtml}<div class="ann-cards-grid ${visibleList.length === 1 ? 'single' : ''}">${cardsHtml}</div>`);
       } else {
         blocks.push(`
           <div class="bp-card" style="gap:10px; align-items:center; text-align:center;">
             <div style="font-size:1.8rem;">📢</div>
             <p class="muted-small" style="margin:0;">განცხადებები ჯერ არ არის გამოქვეყნებული.</p>
-            ${canEditAnn ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit>✍️ განცხადების დაწერა</button>` : ''}
+            ${canEditAnn ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-new>➕ ახალი განცხადება</button>` : ''}
           </div>`);
       }
     } else if (activeProgTab === 'midweek') {
@@ -3043,6 +3065,7 @@
     return `${s.name} ${s.ch} – ${e.name} ${e.ch}`;
   }
 
+  let currentAnnouncementsList = [];
   let currentAnnAudio = '';
   let currentAnnFile = null;
   let annDraftImg = '';
@@ -3054,6 +3077,52 @@
   let annRecTimer = null;
   let annRecSeconds = 0;
   let annRecCancelled = false;
+
+  function normalizeAnnouncementsFromShared(shared) {
+    if (shared && Array.isArray(shared.announcements)) {
+      return shared.announcements.filter(a => a && typeof a === 'object').map(a => ({
+        id: String(a.id || ('ann-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
+        text: String(a.text || ''),
+        image: typeof a.image === 'string' ? a.image : '',
+        audio: typeof a.audio === 'string' ? a.audio : '',
+        file: (a.file && typeof a.file === 'object' && a.file.data) ? a.file : null,
+        createdAt: Number(a.createdAt) || Date.now(),
+        expiresAt: typeof a.expiresAt === 'string' ? a.expiresAt : ''
+      }));
+    }
+    const legacyText = ((shared && shared.announcement) || '').trim();
+    const legacyImg = (shared && shared.announcementImage) || '';
+    const legacyAudio = (shared && typeof shared.announcementAudio === 'string') ? shared.announcementAudio : '';
+    const legacyFile = (shared && shared.announcementFile && typeof shared.announcementFile === 'object' && shared.announcementFile.data)
+      ? shared.announcementFile
+      : null;
+    if (legacyText || legacyImg || legacyAudio || legacyFile) {
+      return [{
+        id: 'ann-legacy-1',
+        text: legacyText,
+        image: legacyImg,
+        audio: legacyAudio,
+        file: legacyFile,
+        createdAt: Date.now(),
+        expiresAt: ''
+      }];
+    }
+    return [];
+  }
+
+  function buildAnnouncementsCloudPayload(list) {
+    const clean = Array.isArray(list) ? list : [];
+    const todayIso = getTodayIsoLocal();
+    const active = clean.filter(a => !a.expiresAt || a.expiresAt >= todayIso);
+    const first = active[0] || null;
+    return {
+      announcements: clean,
+      announcement: first ? (first.text || '') : '',
+      announcementImage: first ? (first.image || '') : '',
+      announcementAudio: first ? (first.audio || '') : '',
+      announcementFile: first && first.file ? first.file : null
+    };
+  }
 
   function renderAnnouncementFileCardHtml(fileObj) {
     if (!fileObj || !fileObj.data) return '';
@@ -3073,21 +3142,28 @@
 
   function applyAnnouncementUI(shared) {
     if (!shared) return;
-    const text = (shared.announcement || '').trim();
-    const img = shared.announcementImage || '';
-    const audio = (typeof shared.announcementAudio === 'string') ? shared.announcementAudio : '';
-    const fileObj = (shared.announcementFile && typeof shared.announcementFile === 'object' && shared.announcementFile.data)
-      ? shared.announcementFile
-      : null;
+    currentAnnouncementsList = normalizeAnnouncementsFromShared(shared);
+    const todayIso = getTodayIsoLocal();
+    const activeList = currentAnnouncementsList.filter(a => !a.expiresAt || a.expiresAt >= todayIso);
+    const first = activeList[0] || null;
+
+    const text = first ? (first.text || '').trim() : '';
+    const img = first ? (first.image || '') : '';
+    const audio = first ? (first.audio || '') : '';
+    const fileObj = first && first.file && first.file.data ? first.file : null;
     state.lastAnnouncementText = text;
     state.lastAnnouncementImage = img;
     currentAnnAudio = audio;
     currentAnnFile = fileObj;
 
-    const hasAny = Boolean(text || img || audio || fileObj);
+    const hasAny = activeList.length > 0;
     if (hasAny) {
-      els.announcementText.textContent = text;
-      els.announcementText.classList.toggle('hidden', !text);
+      const moreCount = activeList.length - 1;
+      const bannerText = moreCount > 0
+        ? `${text ? text + '\n\n' : ''}➕ კიდევ ${moreCount} განცხადება — სანახავად გახსენით „📢 განცხადებები“`
+        : text;
+      els.announcementText.textContent = bannerText;
+      els.announcementText.classList.toggle('hidden', !bannerText);
       if (img) {
         els.announcementImage.src = img;
         els.announcementImage.classList.remove('hidden');
@@ -3176,21 +3252,46 @@
     if (els.announcementEditorModal) els.announcementEditorModal.classList.add('hidden');
   }
 
-  function openAdminAnnouncementEditor() {
+  function openAdminAnnouncementEditor(editId = '') {
     if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
       showToast('განცხადების დაწერის უფლება არ გაქვთ');
       return;
     }
     if (!els.announcementEditorModal) return;
-    if (els.annEditText) els.annEditText.value = (state.lastAnnouncementText || (els.announcementText ? els.announcementText.textContent : '') || '').trim();
-    annDraftImg = state.lastAnnouncementImage || '';
-    annDraftAudio = currentAnnAudio || '';
-    annDraftFile = currentAnnFile ? { ...currentAnnFile } : null;
+    const target = editId ? currentAnnouncementsList.find(a => a.id === editId) : null;
+    if (els.annEditIdInput) els.annEditIdInput.value = target ? target.id : '';
+    if (els.annEditorModalTitle) {
+      els.annEditorModalTitle.textContent = target ? '✏️ განცხადების შესწორება' : '📢 ახალი განცხადება';
+    }
+    if (els.annEditText) els.annEditText.value = target ? (target.text || '') : '';
+    if (els.annEditExpiryInput) els.annEditExpiryInput.value = target ? (target.expiresAt || '') : '';
+    if (els.annEditClearAllBtn) els.annEditClearAllBtn.classList.toggle('hidden', !target);
+    annDraftImg = target ? (target.image || '') : '';
+    annDraftAudio = target ? (target.audio || '') : '';
+    annDraftFile = target && target.file ? { ...target.file } : null;
     refreshAnnEditorPreviews();
     els.announcementEditorModal.classList.remove('hidden');
     setTimeout(() => {
       if (els.annEditText) els.annEditText.focus();
     }, 80);
+  }
+
+  async function deleteSingleAnnouncement(id) {
+    if (!id || !window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) return;
+    if (!confirm('ნამდვილად გსურთ ამ განცხადების წაშლა?')) return;
+    const nextList = currentAnnouncementsList.filter(a => a.id !== id);
+    const payload = buildAnnouncementsCloudPayload(nextList);
+    lastLocalSharedSaveMs = Date.now();
+    try {
+      await window.CloudSync.saveSharedCongregation(payload);
+      applyAnnouncementUI(payload);
+      if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = payload.announcement;
+      setAdminAnnouncementImgUI(payload.announcementImage);
+      renderProgram();
+      showToast('განცხადება წაიშალა 🗑️');
+    } catch {
+      showToast('წაშლა ვერ მოხერხდა');
+    }
   }
 
   if (els.closeAnnEditorModalBtn) els.closeAnnEditorModalBtn.addEventListener('click', closeAdminAnnouncementEditor);
@@ -3340,24 +3441,10 @@
 
   if (els.annEditClearAllBtn) {
     els.annEditClearAllBtn.addEventListener('click', async () => {
-      if (!confirm('ნამდვილად გსურთ განცხადების სრულად წაშლა?')) return;
-      lastLocalSharedSaveMs = Date.now();
-      try {
-        await window.CloudSync.saveSharedCongregation({
-          announcement: '',
-          announcementImage: '',
-          announcementAudio: '',
-          announcementFile: null
-        });
-        applyAnnouncementUI({ announcement: '', announcementImage: '', announcementAudio: '', announcementFile: null });
-        if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = '';
-        setAdminAnnouncementImgUI('');
-        renderProgram();
-        closeAdminAnnouncementEditor();
-        showToast('განცხადება წაიშალა 🗑️');
-      } catch {
-        showToast('წაშლა ვერ მოხერხდა');
-      }
+      const id = els.annEditIdInput ? els.annEditIdInput.value : '';
+      if (!id) return;
+      closeAdminAnnouncementEditor();
+      await deleteSingleAnnouncement(id);
     });
   }
 
@@ -3365,29 +3452,41 @@
     els.annEditorForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       stopAnnAudioRecorder(true);
+      const editId = els.annEditIdInput ? els.annEditIdInput.value.trim() : '';
       const newText = els.annEditText ? els.annEditText.value.trim() : '';
-      const totalMediaSize = (annDraftImg ? annDraftImg.length : 0)
-        + (annDraftAudio ? annDraftAudio.length : 0)
-        + (annDraftFile && annDraftFile.data ? annDraftFile.data.length : 0);
-      if (totalMediaSize > 850000) {
-        showToast('დანართების ჯამური ზომა ძალიან დიდია (მაქს. ~640 KB). შეამცირეთ ფაილი ან აუდიო.');
+      const expiresAt = els.annEditExpiryInput ? els.annEditExpiryInput.value.trim() : '';
+      if (!newText && !annDraftImg && !annDraftAudio && !annDraftFile) {
+        showToast('გთხოვთ ჩაწეროთ ტექსტი ან დაამატოთ დანართი');
         return;
       }
+      const existing = editId ? currentAnnouncementsList.find(a => a.id === editId) : null;
+      const newItem = {
+        id: existing ? existing.id : ('ann-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+        text: newText,
+        image: annDraftImg,
+        audio: annDraftAudio,
+        file: annDraftFile || null,
+        createdAt: existing ? existing.createdAt : Date.now(),
+        expiresAt
+      };
+      const nextList = existing
+        ? currentAnnouncementsList.map(a => (a.id === editId ? newItem : a))
+        : [newItem, ...currentAnnouncementsList];
+      const totalSize = JSON.stringify(nextList).length;
+      if (totalSize > 850000) {
+        showToast('განცხადებების ჯამური ზომა ძალიან დიდია (მაქს. ~640 KB). წაშალეთ ძველი ფოტო/ფაილი.');
+        return;
+      }
+      const payload = buildAnnouncementsCloudPayload(nextList);
       lastLocalSharedSaveMs = Date.now();
       try {
-        const payload = {
-          announcement: newText,
-          announcementImage: annDraftImg,
-          announcementAudio: annDraftAudio,
-          announcementFile: annDraftFile || null
-        };
         await window.CloudSync.saveSharedCongregation(payload);
         applyAnnouncementUI(payload);
-        if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = newText;
-        setAdminAnnouncementImgUI(annDraftImg);
+        if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = payload.announcement;
+        setAdminAnnouncementImgUI(payload.announcementImage);
         renderProgram();
         closeAdminAnnouncementEditor();
-        showToast('განცხადება გამოქვეყნდა 📢');
+        showToast(existing ? 'განცხადება განახლდა ✓' : 'ახალი განცხადება დაემატა 📢');
       } catch {
         showToast('გამოქვეყნება ვერ მოხერხდა');
       }
@@ -3395,8 +3494,18 @@
   }
 
   els.programView.addEventListener('click', (e) => {
-    if (e.target.closest('[data-open-announcement-edit]')) {
-      openAdminAnnouncementEditor();
+    if (e.target.closest('[data-open-announcement-new]') || e.target.closest('[data-open-announcement-edit]')) {
+      openAdminAnnouncementEditor('');
+      return;
+    }
+    const editBtn = e.target.closest('[data-edit-ann-id]');
+    if (editBtn) {
+      openAdminAnnouncementEditor(editBtn.dataset.editAnnId);
+      return;
+    }
+    const delBtn = e.target.closest('[data-del-ann-id]');
+    if (delBtn) {
+      deleteSingleAnnouncement(delBtn.dataset.delAnnId);
       return;
     }
     const annImgEl = e.target.closest('[data-prog-ann-img]');
@@ -4586,17 +4695,34 @@
         }
       }
       const newAnnText = els.adminAnnouncementInput.value.trim();
-      state.lastAnnouncementText = newAnnText;
-      state.lastAnnouncementImage = adminPendingAnnouncementImg;
-      await window.CloudSync.saveSharedCongregation({
+      const savePayload = {
         congName: newCongName,
-        announcement: newAnnText,
-        announcementImage: adminPendingAnnouncementImg,
         progLink: els.adminProgLinkInput.value.trim(),
         weekTitle: els.adminWeekTitleInput.value.trim(),
         bibleReading: els.adminBibleReadingInput ? els.adminBibleReadingInput.value.trim() : '',
         bibleReader: els.adminBibleReaderInput ? els.adminBibleReaderInput.value.trim() : ''
-      });
+      };
+      const annChanged = newAnnText !== (state.lastAnnouncementText || '') || adminPendingAnnouncementImg !== (state.lastAnnouncementImage || '');
+      if (annChanged) {
+        let nextAnns = Array.isArray(currentAnnouncementsList) ? [...currentAnnouncementsList] : [];
+        if (!newAnnText && !adminPendingAnnouncementImg && nextAnns.length <= 1) {
+          nextAnns = [];
+        } else if (nextAnns.length > 0) {
+          nextAnns[0] = { ...nextAnns[0], text: newAnnText, image: adminPendingAnnouncementImg };
+        } else if (newAnnText || adminPendingAnnouncementImg) {
+          nextAnns = [{
+            id: 'ann-' + Date.now(),
+            text: newAnnText,
+            image: adminPendingAnnouncementImg,
+            audio: '',
+            file: null,
+            createdAt: Date.now(),
+            expiresAt: ''
+          }];
+        }
+        Object.assign(savePayload, buildAnnouncementsCloudPayload(nextAnns));
+      }
+      await window.CloudSync.saveSharedCongregation(savePayload);
       await pullCloudData(window.CloudSync.getUser());
       renderProgram();
       showToast('გამოქვეყნდა ყველასთვის 📢');

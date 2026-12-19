@@ -3360,6 +3360,89 @@ body.dark .dt-tag.missed {
   color: var(--text-muted);
 }
 
+/* Multi-Announcement Side-by-Side Grid */
+.ann-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.ann-cards-grid.single {
+  grid-template-columns: 1fr;
+}
+
+.ann-item-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+  word-break: break-word;
+}
+
+.ann-item-card.expired {
+  opacity: 0.65;
+  border-style: dashed;
+  border-color: #f59e0b;
+}
+
+.ann-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.ann-item-date {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ann-item-expiry {
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ann-item-expiry.expired {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+body.dark .ann-item-expiry {
+  background: #451a03;
+  color: #fcd34d;
+}
+
+body.dark .ann-item-expiry.expired {
+  background: #7f1d1d;
+  color: #fca5a5;
+}
+
+.ann-item-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+}
+
+.ann-item-card .announcement-img {
+  max-height: 180px;
+  object-fit: cover;
+  cursor: pointer;
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);
