@@ -2838,7 +2838,7 @@
     if (!m) return '';
     const track = parseInt(m[0], 10);
     if (!track || track < 1 || track > 200) return '';
-    return `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=sjjm&track=${track}&srcid=share`;
+    return `https://www.jw.org/finder?wtlocale=GE&lank=pub-sjjm_${track}_VIDEO`;
   }
 
   function getWatchtowerWeekUrl(p) {
@@ -2933,6 +2933,16 @@
           }
         }
       }
+      if (!p.weekendLayoutV5) {
+        const wtIdx = wk.findIndex(r => (r.label || '').includes('საგუშაგო'));
+        const pubSongIdx = wk.findIndex((r, idx) => (wtIdx < 0 || idx < wtIdx) && (r.label || '').includes('სიმღერა'));
+        const chairIdx = wk.findIndex(r => (r.label || '').includes('თავმჯდომარე'));
+        if (pubSongIdx >= 0 && chairIdx >= 0 && pubSongIdx > chairIdx) {
+          const [songRow] = wk.splice(pubSongIdx, 1);
+          const newChairIdx = wk.findIndex(r => (r.label || '').includes('თავმჯდომარე'));
+          wk.splice(newChairIdx, 0, songRow);
+        }
+      }
       return {
         top: Array.isArray(p.sections.top) ? p.sections.top : [],
         treasures: Array.isArray(p.sections.treasures) ? p.sections.treasures : [],
@@ -2969,10 +2979,10 @@
       ],
       weekend: [
         { label: 'ლოცვა:', value: (p && p.weekendOpeningPrayer) || '', purple: false },
+        { label: 'სიმღერა:', value: '', purple: false },
         { label: 'თავმჯდომარე:', value: (p && p.weekendChairman) || '', purple: false },
         { label: 'საჯარო მოხსენება:', value: (p && p.publicTalk) || '', purple: false },
         { label: 'მომხსენებელი:', value: (p && p.publicSpeaker) || '', purple: false },
-        { label: 'სიმღერა:', value: '', purple: false },
         { label: 'საგუშაგო კოშკის განხილვა:', value: (p && p.watchtower) || '', purple: false },
         { label: 'სიმღერა (დასაწყისი):', value: '', purple: false },
         { label: 'ჩამტარებელი:', value: (p && p.wtConductor) || '', purple: false },
@@ -3001,7 +3011,9 @@
       let extraAfter = '';
       if (secKey === 'weekend') {
         const lbl = r.label || '';
-        if (lbl.includes('თავმჯდომარე')) {
+        const isFirstPubSong = lbl.includes('სიმღერა') && !lbl.includes('დასაწყის') && !lbl.includes('დაბოლოებ');
+        const hasPubSongBefore = rows.slice(0, idx).some(pr => (pr.label || '').includes('სიმღერა') && !(pr.label || '').includes('დასაწყის') && !(pr.label || '').includes('დაბოლოებ'));
+        if (isFirstPubSong || (lbl.includes('თავმჯდომარე') && !hasPubSongBefore)) {
           extraBefore = '<div class="prog-edit-subhead">🎙️ საჯარო</div>';
         } else if (lbl.includes('საგუშაგო')) {
           extraBefore = '<div class="prog-edit-divider"></div><div class="prog-edit-subhead wt">📖 საგუშაგო კოშკის შესწავლა</div>';
@@ -3143,6 +3155,7 @@
       weekendLayoutV2: true,
       weekendLayoutV3: true,
       weekendLayoutV4: true,
+      weekendLayoutV5: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
       link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407',
