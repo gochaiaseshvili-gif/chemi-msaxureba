@@ -18,6 +18,8 @@ service cloud.firestore {
     //   - schedule: map (optional, max 20 keys)
     //   - program: map (optional, max 20 keys)
     //   - blocked: bool (optional; cannot be set to true on create or modified by non-admin)
+    //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
+    //   - congregation: string (optional, <= 120 chars; immutable for non-admin once non-empty)
     //   - email: string (optional, valid email <= 254 chars)
     //   - role: string (optional, <= 40 chars; cannot be set to 'admin' by non-admin)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
@@ -25,7 +27,7 @@ service cloud.firestore {
     // Collection: congregation
     // Document ID: {docId} (e.g., 'shared')
     // Access:
-    //   - Read: any authenticated, non-blocked user (or admin)
+    //   - Read: approved, non-blocked user (or admin)
     //   - Write: admin only
     //
     // Collection: reports
@@ -67,6 +69,8 @@ service cloud.firestore {
     //   - email: string (optional, empty or valid email <= 254 chars)
     //   - role: string (optional, <= 40 chars; cannot be set to 'admin' by non-admin)
     //   - blocked: bool (optional; cannot be set to true or modified by non-admin)
+    //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
+    //   - congregation: string (optional, <= 120 chars; immutable for non-admin once non-empty)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
     // Collection: groups
@@ -141,6 +145,14 @@ service cloud.firestore {
       );
     }
 
+    function isApproved() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() &&
+        exists(userPath) &&
+        get(userPath).data.get('approved', false) == true &&
+        get(userPath).data.get('blocked', false) != true;
+    }
+
     function hasRequiredFields(fields) {
       return request.resource.data.keys().hasAll(fields);
     }
@@ -183,7 +195,7 @@ service cloud.firestore {
     function isValidUserDoc(data) {
       return hasOnlyAllowedFields([
           'profile', 'months', 'maps', 'notes', 'returnVisits', 'schedule',
-          'program', 'blocked', 'email', 'role', 'updatedAt'
+          'program', 'blocked', 'approved', 'congregation', 'email', 'role', 'updatedAt'
         ]) &&
         (!('profile' in data) || isValidProfileMap(data.profile)) &&
         (!('months' in data) || (data.months is map && data.months.size() <= 120)) &&
@@ -193,6 +205,8 @@ service cloud.firestore {
         (!('schedule' in data) || (data.schedule is map && data.schedule.size() <= 20)) &&
         (!('program' in data) || (data.program is map && data.program.size() <= 20)) &&
         (!('blocked' in data) || data.blocked is bool) &&
+        (!('approved' in data) || data.approved is bool) &&
+        (!('congregation' in data) || (data.congregation is string && data.congregation.size() <= 120)) &&
         (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
         (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
@@ -250,12 +264,17 @@ service cloud.firestore {
     }
 
     function isValidDirectoryEntry(data) {
-      return hasOnlyAllowedFields(['uid', 'name', 'email', 'role', 'blocked', 'updatedAt']) &&
+      return hasOnlyAllowedFields([
+          'uid', 'name', 'email', 'role', 'blocked',
+          'approved', 'congregation', 'updatedAt'
+        ]) &&
         (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
         (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
         (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
         (!('blocked' in data) || data.blocked is bool) &&
+        (!('approved' in data) || data.approved is bool) &&
+        (!('congregation' in data) || (data.congregation is string && data.congregation.size() <= 120)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
@@ -319,6 +338,7 @@ service cloud.firestore {
         (
           isOwner(userId) &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
+          (!('approved' in request.resource.data) || request.resource.data.approved == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin')
         )
       );
@@ -328,7 +348,9 @@ service cloud.firestore {
         (
           isOwner(userId) &&
           resource.data.get('blocked', false) != true &&
-          areImmutableFieldsUnchanged(['blocked']) &&
+          areImmutableFieldsUnchanged(['blocked', 'approved']) &&
+          (resource.data.get('congregation', '') == '' ||
+            request.resource.data.get('congregation', '') == resource.data.get('congregation', '')) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin')
         )
       );
@@ -337,42 +359,39 @@ service cloud.firestore {
     }
 
     match /congregation/{docId} {
-      allow read: if isNotBlocked() || isAdmin();
+      allow read: if isAdmin() || isApproved();
       allow create, update: if isAdmin() && isValidCongregationDoc(request.resource.data);
       allow delete: if isAdmin();
     }
 
     match /reports/{reportId} {
       allow read: if isAdmin() || (
-        isAuthenticated() && (
+        isApproved() && (
           (resource != null && resource.data.uid == request.auth.uid) ||
           (resource == null && reportId.matches('^\\d{4}-(0[1-9]|1[0-2])_' + request.auth.uid + '$'))
         )
       );
 
-      allow create: if isAuthenticated() &&
-        isNotBlocked() &&
+      allow create: if (isAdmin() || isApproved()) &&
         request.resource.data.uid == request.auth.uid &&
         reportId == request.resource.data.monthKey + '_' + request.auth.uid &&
         isValidReport(request.resource.data);
 
-      allow update: if isAuthenticated() &&
-        isNotBlocked() &&
+      allow update: if (isAdmin() || isApproved()) &&
         resource.data.uid == request.auth.uid &&
         request.resource.data.uid == request.auth.uid &&
         areImmutableFieldsUnchanged(['uid', 'monthKey']) &&
         isValidReport(request.resource.data);
 
       allow delete: if isAdmin() || (
-        isAuthenticated() &&
-        isNotBlocked() &&
+        isApproved() &&
         resource.data.uid == request.auth.uid
       );
     }
 
     match /territories/{territoryId} {
       allow read: if isAdmin() || (
-        isNotBlocked() && (
+        isApproved() && (
           resource.data.assignedToUid == request.auth.uid ||
           (
             resource.data.status == 'available' &&
@@ -386,7 +405,7 @@ service cloud.firestore {
       allow update: if isValidTerritory(request.resource.data) && (
         isAdmin() ||
         (
-          isNotBlocked() && (
+          isApproved() && (
             (
               resource.data.assignedToUid == request.auth.uid &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'houses', 'updatedAt']) &&
@@ -408,7 +427,7 @@ service cloud.firestore {
     }
 
     match /directory/{userId} {
-      allow read: if isNotBlocked() || isAdmin();
+      allow read: if isAdmin() || isApproved();
 
       allow create: if isValidDirectoryEntry(request.resource.data) && (
         isAdmin() ||
@@ -418,6 +437,7 @@ service cloud.firestore {
           hasRequiredFields(['uid']) &&
           request.resource.data.uid == request.auth.uid &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
+          (!('approved' in request.resource.data) || request.resource.data.approved == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin')
         )
       );
@@ -429,7 +449,9 @@ service cloud.firestore {
           isNotBlocked() &&
           hasRequiredFields(['uid']) &&
           request.resource.data.uid == request.auth.uid &&
-          areImmutableFieldsUnchanged(['uid', 'blocked']) &&
+          areImmutableFieldsUnchanged(['uid', 'blocked', 'approved']) &&
+          (resource.data.get('congregation', '') == '' ||
+            request.resource.data.get('congregation', '') == resource.data.get('congregation', '')) &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin')
         )
@@ -439,9 +461,9 @@ service cloud.firestore {
     }
 
     match /groups/{groupId} {
-      allow read: if isAdmin() || (isNotBlocked() && request.auth.uid in resource.data.memberUids);
+      allow read: if isAdmin() || (isApproved() && request.auth.uid in resource.data.memberUids);
 
-      allow create: if isNotBlocked() &&
+      allow create: if (isAdmin() || isApproved()) &&
         isValidGroup(request.resource.data) &&
         request.resource.data.createdByUid == request.auth.uid &&
         (request.auth.uid in request.resource.data.memberUids);
@@ -449,30 +471,30 @@ service cloud.firestore {
       allow update: if isValidGroup(request.resource.data) && (
         isAdmin() ||
         (
-          isNotBlocked() &&
+          isApproved() &&
           (request.auth.uid == resource.data.createdByUid || request.auth.uid in resource.data.memberUids) &&
           areImmutableFieldsUnchanged(['createdByUid', 'createdAt'])
         )
       );
 
-      allow delete: if isAdmin() || (isNotBlocked() && request.auth.uid == resource.data.createdByUid);
+      allow delete: if isAdmin() || (isApproved() && request.auth.uid == resource.data.createdByUid);
     }
 
     match /chats/{chatId} {
       allow read: if isAdmin() || (
-        isNotBlocked() &&
+        isApproved() &&
         (resource == null || request.auth.uid in resource.data.participants)
       );
 
       allow create: if isValidChat(request.resource.data) && (
         isAdmin() ||
-        (isNotBlocked() && request.auth.uid in request.resource.data.participants)
+        (isApproved() && request.auth.uid in request.resource.data.participants)
       );
 
       allow update: if isValidChat(request.resource.data) && (
         isAdmin() ||
         (
-          isNotBlocked() &&
+          isApproved() &&
           request.auth.uid in resource.data.participants &&
           areImmutableFieldsUnchanged(['type', 'groupId']) &&
           (
@@ -490,17 +512,17 @@ service cloud.firestore {
 
       match /messages/{msgId} {
         allow read: if isAdmin() || (
-          isNotBlocked() &&
+          isApproved() &&
           exists(/databases/$(database)/documents/chats/$(chatId)) &&
           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
         );
 
-        allow create: if isNotBlocked() &&
+        allow create: if (isAdmin() || isApproved()) &&
           isValidMessage(request.resource.data) &&
           request.resource.data.senderUid == request.auth.uid &&
           (isAdmin() || isChatParticipant(chatId));
 
-        allow update: if isNotBlocked() &&
+        allow update: if (isAdmin() || isApproved()) &&
           isValidMessage(request.resource.data) &&
           (isAdmin() || isChatParticipant(chatId)) &&
           (

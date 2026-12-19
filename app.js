@@ -43,6 +43,15 @@
     shareAppBtn: document.getElementById('shareAppBtn'),
     shareAppModal: document.getElementById('shareAppModal'),
     closeShareAppModalBtn: document.getElementById('closeShareAppModalBtn'),
+    shareAppCongHint: document.getElementById('shareAppCongHint'),
+    welcomeCongBadge: document.getElementById('welcomeCongBadge'),
+    approvalGateModal: document.getElementById('approvalGateModal'),
+    approvalGateIcon: document.getElementById('approvalGateIcon'),
+    approvalGateTitle: document.getElementById('approvalGateTitle'),
+    approvalGateCong: document.getElementById('approvalGateCong'),
+    approvalGateText: document.getElementById('approvalGateText'),
+    approvalRecheckBtn: document.getElementById('approvalRecheckBtn'),
+    approvalSignOutBtn: document.getElementById('approvalSignOutBtn'),
     shareAppUrlInput: document.getElementById('shareAppUrlInput'),
     copyShareAppUrlBtn: document.getElementById('copyShareAppUrlBtn'),
     nativeShareAppBtn: document.getElementById('nativeShareAppBtn'),
@@ -218,6 +227,7 @@
     adminModal: document.getElementById('adminModal'),
     closeAdminModalBtn: document.getElementById('closeAdminModalBtn'),
     adminSharedForm: document.getElementById('adminSharedForm'),
+    adminCongNameInput: document.getElementById('adminCongNameInput'),
     adminAnnouncementInput: document.getElementById('adminAnnouncementInput'),
     adminAnnouncementImgInput: document.getElementById('adminAnnouncementImgInput'),
     adminAnnouncementImgClearBtn: document.getElementById('adminAnnouncementImgClearBtn'),
@@ -271,6 +281,7 @@
     rvNoteInput: document.getElementById('rvNoteInput'),
     deleteRvBtn: document.getElementById('deleteRvBtn'),
     adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
+    adminUserFilters: document.getElementById('adminUserFilters'),
     adminUsersList: document.getElementById('adminUsersList'),
     adminTerritoryForm: document.getElementById('adminTerritoryForm'),
     adminTerrEditId: document.getElementById('adminTerrEditId'),
@@ -1429,9 +1440,46 @@
     applyTheme();
   });
 
+  const INVITE_CONG_KEY = 'chemi_msaxureba_invite_cong';
+  const inviteCongParam = (new URLSearchParams(window.location.search).get('cong') || '').trim();
+  if (inviteCongParam) {
+    try { localStorage.setItem(INVITE_CONG_KEY, inviteCongParam); } catch {}
+  }
+  function getActiveInviteCong() {
+    try {
+      return (inviteCongParam || localStorage.getItem(INVITE_CONG_KEY) || '').trim();
+    } catch {
+      return inviteCongParam;
+    }
+  }
+  function updateWelcomeCongBadge() {
+    if (!els.welcomeCongBadge) return;
+    const cong = getActiveInviteCong() || (state.congName || '').trim();
+    if (cong) {
+      els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით: ${cong}`;
+      els.welcomeCongBadge.classList.remove('hidden');
+    } else {
+      els.welcomeCongBadge.classList.add('hidden');
+    }
+  }
+  updateWelcomeCongBadge();
+
   function openShareAppModal() {
-    const appUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
-    const shareText = 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+    const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+    const cong = ((state && state.congName) || getActiveInviteCong() || '').trim();
+    const appUrl = cong ? `${baseUrl}?cong=${encodeURIComponent(cong)}` : baseUrl;
+    const shareText = cong
+      ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
+      : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+    if (els.shareAppCongHint) {
+      if (cong) {
+        els.shareAppCongHint.textContent = `🏛️ მოწვევის ბმული კრებისთვის: ${cong}`;
+        els.shareAppCongHint.classList.remove('hidden');
+      } else {
+        els.shareAppCongHint.textContent = 'ℹ️ კრების დასახელება ჩაწერეთ ადმინის პანელში → „📢 კრება“, რომ ბმულში აისახოს.';
+        els.shareAppCongHint.classList.remove('hidden');
+      }
+    }
     if (els.shareAppUrlInput) els.shareAppUrlInput.value = appUrl;
     if (els.shareAppWaLink) {
       els.shareAppWaLink.href = `https://wa.me/?text=${encodeURIComponent(shareText + ' ' + appUrl)}`;
@@ -3333,19 +3381,99 @@
     }
   }
 
+  function showApprovalGate(mode, userCong, inviteCong) {
+    if (!els.approvalGateModal) return;
+    const isWrongCong = mode === 'wrong_cong';
+    if (els.approvalGateIcon) els.approvalGateIcon.textContent = isWrongCong ? '⛔' : '⏳';
+    if (els.approvalGateTitle) {
+      els.approvalGateTitle.textContent = isWrongCong ? 'სხვა კრების ანგარიში' : 'დადასტურების მოლოდინში';
+    }
+    if (els.approvalGateCong) {
+      const label = isWrongCong
+        ? `თქვენი კრება: ${userCong} • ბმული: ${inviteCong}`
+        : (userCong ? `🏛️ კრება: ${userCong}` : '');
+      if (label) {
+        els.approvalGateCong.textContent = label;
+        els.approvalGateCong.classList.remove('hidden');
+      } else {
+        els.approvalGateCong.classList.add('hidden');
+      }
+    }
+    if (els.approvalGateText) {
+      els.approvalGateText.textContent = isWrongCong
+        ? `თქვენი ანგარიში დაკავშირებულია სხვა კრებასთან („${userCong}“). „${inviteCong}“-ის მოწვევის ბმულით შესვლა არ შეიძლება.`
+        : 'თქვენი რეგისტრაცია მიღებულია. აპლიკაციაში შესასვლელად გთხოვთ დაელოდოთ ადმინის დადასტურებას.';
+    }
+    if (els.approvalRecheckBtn) {
+      els.approvalRecheckBtn.classList.toggle('hidden', isWrongCong);
+    }
+    els.approvalGateModal.classList.remove('hidden');
+  }
+
+  function hideApprovalGate() {
+    if (els.approvalGateModal) els.approvalGateModal.classList.add('hidden');
+  }
+
+  if (els.approvalRecheckBtn) {
+    els.approvalRecheckBtn.addEventListener('click', async () => {
+      const u = window.CloudSync && window.CloudSync.getUser();
+      if (u) await pullCloudData(u);
+    });
+  }
+  if (els.approvalSignOutBtn) {
+    els.approvalSignOutBtn.addEventListener('click', async () => {
+      hideApprovalGate();
+      if (window.CloudSync) await window.CloudSync.signOut();
+      stopRealtimeNotifications();
+      showToast('გამოხვედით ანგარიშიდან');
+    });
+  }
+
   async function pullCloudData(user) {
     if (!user || !window.CloudSync) return;
     try {
-      const [userData, shared] = await Promise.all([
-        window.CloudSync.loadUserFromCloud(user.uid),
-        window.CloudSync.loadSharedCongregation()
-      ]);
+      const isAdmin = window.CloudSync.isAdmin();
+      const userData = await window.CloudSync.loadUserFromCloud(user.uid);
 
       if (userData && userData.blocked) {
+        hideApprovalGate();
         showToast('თქვენი წვდომა შეჩერებულია ადმინის მიერ');
         await window.CloudSync.signOut();
         return;
       }
+
+      const inviteCong = getActiveInviteCong();
+      const userCong = (userData && typeof userData.congregation === 'string') ? userData.congregation.trim() : '';
+
+      // Cross-congregation lock for non-admin users
+      if (!isAdmin && userCong && inviteCong && userCong.toLowerCase() !== inviteCong.toLowerCase()) {
+        showApprovalGate('wrong_cong', userCong, inviteCong);
+        return;
+      }
+
+      // First-time registration: attach congregation & mark approved: false
+      if (!userData) {
+        const assignedCong = inviteCong || (state.congName || '').trim();
+        await window.CloudSync.syncUserToCloud(state, {
+          congregation: assignedCong,
+          isNewUser: !isAdmin
+        });
+        if (!isAdmin) {
+          showApprovalGate('pending', assignedCong, inviteCong);
+          return;
+        }
+      } else if (!isAdmin && !userCong && inviteCong) {
+        await window.CloudSync.syncUserToCloud(state, { congregation: inviteCong });
+      }
+
+      // Mandatory admin approval gate for non-admins
+      if (!isAdmin && (!userData || userData.approved !== true)) {
+        showApprovalGate('pending', userCong || inviteCong, inviteCong);
+        return;
+      }
+
+      hideApprovalGate();
+      const shared = await window.CloudSync.loadSharedCongregation();
 
       if (userData) {
         if (userData.profile) state.profile = { ...state.profile, ...userData.profile };
@@ -3361,11 +3489,13 @@
         }
         if (userData.schedule) state.schedule = { ...state.schedule, ...userData.schedule };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } else {
-        await window.CloudSync.syncUserToCloud(state);
       }
 
       if (shared) {
+        if (typeof shared.congName === 'string' && shared.congName.trim()) {
+          state.congName = shared.congName.trim();
+          updateWelcomeCongBadge();
+        }
         const text = (shared.announcement || '').trim();
         const img = shared.announcementImage || '';
         if (text || img) {
@@ -3488,6 +3618,7 @@
     try {
       const shared = await window.CloudSync.loadSharedCongregation();
       if (shared) {
+        if (els.adminCongNameInput) els.adminCongNameInput.value = shared.congName || state.congName || '';
         els.adminAnnouncementInput.value = shared.announcement || '';
         setAdminAnnouncementImgUI(shared.announcementImage || '');
         els.adminProgLinkInput.value = shared.progLink || '';
@@ -3577,7 +3708,10 @@
     e.preventDefault();
     lastLocalSharedSaveMs = Date.now();
     try {
+      const newCongName = els.adminCongNameInput ? els.adminCongNameInput.value.trim() : (state.congName || '');
+      if (newCongName) state.congName = newCongName;
       await window.CloudSync.saveSharedCongregation({
+        congName: newCongName,
         announcement: els.adminAnnouncementInput.value.trim(),
         announcementImage: adminPendingAnnouncementImg,
         progLink: els.adminProgLinkInput.value.trim(),
@@ -3768,31 +3902,64 @@
   });
 
   let cachedAdminUsers = [];
-  async function loadAdminUsers() {
-    const users = await window.CloudSync.fetchAllUsers();
-    cachedAdminUsers = users;
-    window.CloudSync.backfillDirectoryFromUsers(users).catch(() => {});
+  let adminUserFilter = 'all';
 
-    // Populate territory assign dropdown
-    const options = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
-    for (const u of users) {
-      if (u.blocked) continue;
-      const uName = (u.profile && u.profile.name) || u.email || u.uid;
-      options.push(`<option value="${escapeHtml(u.uid)}" data-name="${escapeHtml(uName)}">${escapeHtml(uName)}</option>`);
+  function renderAdminUsersList() {
+    const users = cachedAdminUsers || [];
+    const superAdmins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
+    const isRowAdmin = (u) => (u.email && superAdmins.includes(u.email.toLowerCase())) || u.role === 'admin';
+    const isRowApproved = (u) => isRowAdmin(u) || u.approved === true;
+
+    const counts = {
+      all: users.length,
+      pending: users.filter(u => !u.blocked && !isRowApproved(u)).length,
+      approved: users.filter(u => !u.blocked && isRowApproved(u)).length,
+      blocked: users.filter(u => Boolean(u.blocked)).length
+    };
+
+    if (els.adminUserFilters) {
+      els.adminUserFilters.querySelectorAll('[data-user-filter]').forEach(btn => {
+        const f = btn.dataset.userFilter;
+        btn.classList.toggle('active', f === adminUserFilter);
+        const labels = {
+          all: `ყველა (${counts.all})`,
+          pending: `⏳ მოლოდინში (${counts.pending})`,
+          approved: `✅ დადასტ. (${counts.approved})`,
+          blocked: `🚫 დაბლოკ. (${counts.blocked})`
+        };
+        if (labels[f]) btn.textContent = labels[f];
+      });
     }
-    els.adminTerrAssignSelect.innerHTML = options.join('');
 
-    if (users.length === 0) {
-      els.adminUsersList.innerHTML = '<p class="muted-small">მომხმარებლები ჯერ არ არიან.</p>';
+    const filtered = users.filter(u => {
+      if (adminUserFilter === 'pending') return !u.blocked && !isRowApproved(u);
+      if (adminUserFilter === 'approved') return !u.blocked && isRowApproved(u);
+      if (adminUserFilter === 'blocked') return Boolean(u.blocked);
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      els.adminUsersList.innerHTML = '<p class="muted-small">ამ ფილტრით მომხმარებლები არ მოიძებნა.</p>';
       return;
     }
-    els.adminUsersList.innerHTML = users.map(u => {
+
+    els.adminUsersList.innerHTML = filtered.map(u => {
       const name = (u.profile && u.profile.name) || u.email || u.uid;
       const isBlocked = Boolean(u.blocked);
-      const superAdmins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
       const isSuperAdmin = u.email && superAdmins.includes(u.email.toLowerCase());
       const isUserAdmin = isSuperAdmin || u.role === 'admin';
+      const approved = isUserAdmin || u.approved === true;
+      const congName = (u.congregation || '').trim();
       const roleBadge = isUserAdmin ? ' <span class="state-badge running">🛡️ ადმინი</span>' : '';
+      const statusBadge = isBlocked
+        ? ' <span class="state-badge danger">🚫 დაბლოკილი</span>'
+        : (!approved ? ' <span class="state-badge pending">⏳ მოლოდინში</span>' : '');
+      const congBadge = congName ? ` <span class="cong-member-pill">🏛️ ${escapeHtml(congName)}</span>` : '';
+      const approveBtn = (!isUserAdmin && !isBlocked)
+        ? `<button class="btn btn-sm ${approved ? 'btn-secondary' : 'btn-success'}" type="button" data-approve-uid="${u.uid}" data-approved="${approved}">
+             ${approved ? 'მოლოდინში' : '✅ დადასტურება'}
+           </button>`
+        : '';
       const adminToggleBtn = isSuperAdmin
         ? ''
         : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-admin-uid="${u.uid}" data-is-admin="${isUserAdmin}">
@@ -3801,10 +3968,11 @@
       return `
         <div class="admin-row">
           <div>
-            <div class="admin-row-title">${escapeHtml(name)}${roleBadge}</div>
+            <div class="admin-row-title">${escapeHtml(name)}${roleBadge}${statusBadge}${congBadge}</div>
             <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+            ${approveBtn}
             ${adminToggleBtn}
             <button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" type="button" data-block-uid="${u.uid}" data-blocked="${isBlocked}">
               ${isBlocked ? 'განბლოკვა' : 'დაბლოკვა'}
@@ -3812,6 +3980,20 @@
           </div>
         </div>`;
     }).join('');
+
+    els.adminUsersList.querySelectorAll('[data-approve-uid]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.dataset.approveUid;
+        const nextApproved = btn.dataset.approved !== 'true';
+        try {
+          await window.CloudSync.setUserApproved(uid, nextApproved);
+          await loadAdminUsers();
+          showToast(nextApproved ? 'წევრი დადასტურდა ✅' : 'წევრი გადაყვანილია მოლოდინში ⏳');
+        } catch {
+          showToast('დადასტურება ვერ მოხერხდა');
+        }
+      });
+    });
 
     els.adminUsersList.querySelectorAll('[data-admin-uid]').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -3836,6 +4018,32 @@
         showToast(nextBlocked ? 'მომხმარებელი დაიბლოკა' : 'წვდომა აღდგა');
       });
     });
+  }
+
+  if (els.adminUserFilters) {
+    els.adminUserFilters.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-user-filter]');
+      if (!chip) return;
+      adminUserFilter = chip.dataset.userFilter;
+      renderAdminUsersList();
+    });
+  }
+
+  async function loadAdminUsers() {
+    const users = await window.CloudSync.fetchAllUsers();
+    cachedAdminUsers = users;
+    window.CloudSync.backfillDirectoryFromUsers(users).catch(() => {});
+
+    // Populate territory assign dropdown
+    const options = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
+    for (const u of users) {
+      if (u.blocked) continue;
+      const uName = (u.profile && u.profile.name) || u.email || u.uid;
+      options.push(`<option value="${escapeHtml(u.uid)}" data-name="${escapeHtml(uName)}">${escapeHtml(uName)}</option>`);
+    }
+    els.adminTerrAssignSelect.innerHTML = options.join('');
+
+    renderAdminUsersList();
   }
 
   els.adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);

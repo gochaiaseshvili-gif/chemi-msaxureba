@@ -65,9 +65,9 @@
     return snap.exists ? snap.data() : null;
   }
 
-  async function syncUserToCloud(state) {
+  async function syncUserToCloud(state, extra = {}) {
     if (!db || !currentUser) return;
-    await db.collection('users').doc(currentUser.uid).set({
+    const payload = {
       email: currentUser.email || '',
       profile: state.profile,
       months: state.months,
@@ -76,15 +76,23 @@
       returnVisits: Array.isArray(state.returnVisits) ? state.returnVisits : [],
       schedule: state.schedule,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    };
+    const congStr = (extra && typeof extra.congregation === 'string') ? extra.congregation.trim().slice(0, 120) : '';
+    if (congStr) payload.congregation = congStr;
+    if (extra && extra.isNewUser) payload.approved = false;
+
+    await db.collection('users').doc(currentUser.uid).set(payload, { merge: true });
 
     const dirName = (state.profile && state.profile.name) || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'მაუწყებელი');
-    await db.collection('directory').doc(currentUser.uid).set({
+    const dirPayload = {
       uid: currentUser.uid,
       name: dirName,
       email: currentUser.email || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    };
+    if (congStr) dirPayload.congregation = congStr;
+    if (extra && extra.isNewUser) dirPayload.approved = false;
+    await db.collection('directory').doc(currentUser.uid).set(dirPayload, { merge: true });
   }
 
   async function loadSharedCongregation() {
@@ -129,6 +137,19 @@
     await db.collection('directory').doc(uid).set({ uid, blocked: Boolean(blocked) }, { merge: true });
   }
 
+  async function setUserApproved(uid, approved) {
+    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    await db.collection('users').doc(uid).set({ approved: Boolean(approved) }, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, approved: Boolean(approved) }, { merge: true });
+  }
+
+  async function setUserCongregation(uid, congregation) {
+    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    const clean = String(congregation || '').trim().slice(0, 120);
+    await db.collection('users').doc(uid).set({ congregation: clean }, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, congregation: clean }, { merge: true });
+  }
+
   async function setUserAdminRole(uid, makeAdmin) {
     if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
     const role = makeAdmin ? 'admin' : 'publisher';
@@ -152,6 +173,8 @@
         name,
         email: u.email || '',
         blocked: Boolean(u.blocked),
+        approved: Boolean(u.approved),
+        congregation: String(u.congregation || '').trim().slice(0, 120),
         role: u.role || 'publisher',
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
@@ -395,6 +418,8 @@
     fetchMonthReports,
     fetchAllUsers,
     setUserBlocked,
+    setUserApproved,
+    setUserCongregation,
     setUserAdminRole,
     fetchDirectory,
     backfillDirectoryFromUsers,

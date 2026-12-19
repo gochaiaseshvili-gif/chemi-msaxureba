@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=134">
+  <link rel="stylesheet" href="./styles.css?v=135">
 </head>
 <body>
   <div class="app-shell">
@@ -509,6 +509,7 @@
       <div class="modal-header">
         <h3>👋 კეთილი იყოს მობრძანება</h3>
       </div>
+      <div id="welcomeCongBadge" class="cong-invite-badge hidden"></div>
       <p class="muted-small" style="margin-bottom: 14px;">
         შედით Google-ით (მონაცემების სინქრონიზაციისთვის) ან შეიყვანეთ თქვენი სახელი ლოკალურად დასაწყებად.
       </p>
@@ -698,6 +699,22 @@
     </div>
   </div>
 
+  <!-- Modal: Approval / Congregation Gate -->
+  <div id="approvalGateModal" class="modal-backdrop hidden" style="z-index: 1200;">
+    <div class="modal-sheet" style="text-align: center;">
+      <div id="approvalGateIcon" style="font-size: 2.5rem; margin-bottom: 6px;">⏳</div>
+      <h3 id="approvalGateTitle" style="margin: 0 0 8px;">დადასტურების მოლოდინში</h3>
+      <div id="approvalGateCong" class="cong-invite-badge hidden" style="margin: 0 auto 10px;"></div>
+      <p id="approvalGateText" class="muted-small" style="margin-bottom: 16px; line-height: 1.5;">
+        თქვენი რეგისტრაცია მიღებულია. აპლიკაციაში შესასვლელად გთხოვთ დაელოდოთ ადმინის დადასტურებას.
+      </p>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <button id="approvalRecheckBtn" class="btn btn-primary btn-full" type="button">🔄 სტატუსის შემოწმება</button>
+        <button id="approvalSignOutBtn" class="btn btn-secondary btn-full" type="button">🚪 გამოსვლა</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Share App -->
   <div id="shareAppModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
@@ -706,6 +723,7 @@
         <button id="closeShareAppModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <div class="form-group">
+        <div id="shareAppCongHint" class="cong-invite-badge hidden" style="margin-bottom: 10px;"></div>
         <label for="shareAppUrlInput">აპლიკაციის ბმული</label>
         <div style="display:flex; gap:6px;">
           <input id="shareAppUrlInput" type="text" readonly style="flex:1; font-size:0.84rem;">
@@ -917,6 +935,10 @@
       <div id="admin-tab-shared" class="admin-panel active">
         <form id="adminSharedForm">
           <div class="form-group">
+            <label for="adminCongNameInput">🏛️ კრების დასახელება (აისახება მოწვევის ბმულში)</label>
+            <input id="adminCongNameInput" type="text" placeholder="მაგ: ჭიათურა">
+          </div>
+          <div class="form-group">
             <label for="adminAnnouncementInput">📢 კრების განცხადება (ყველასთვის)</label>
             <textarea id="adminAnnouncementInput" rows="2" placeholder="მაგ: შაბათს 10:30-ზე სამქადაგებლო შეხვედრა..."></textarea>
           </div>
@@ -1094,6 +1116,12 @@
           <span class="muted-label">რეგისტრირებული წევრები</span>
           <button id="adminRefreshUsersBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
         </div>
+        <div id="adminUserFilters" class="admin-filter-row">
+          <button class="admin-filter-chip active" data-user-filter="all" type="button">ყველა</button>
+          <button class="admin-filter-chip" data-user-filter="pending" type="button">⏳ მოლოდინში</button>
+          <button class="admin-filter-chip" data-user-filter="approved" type="button">✅ დადასტ.</button>
+          <button class="admin-filter-chip" data-user-filter="blocked" type="button">🚫 დაბლოკ.</button>
+        </div>
         <div id="adminUsersList" class="admin-list"></div>
       </div>
     </div>
@@ -1224,8 +1252,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js"></script>
-  <script src="./songs-ka.js?v=134"></script>
-  <script src="./app.js?v=134"></script>
+  <script src="./firebase-sync.js?v=135"></script>
+  <script src="./songs-ka.js?v=135"></script>
+  <script src="./app.js?v=135"></script>
 </body>
 </html>
