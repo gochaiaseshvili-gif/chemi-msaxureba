@@ -2697,6 +2697,13 @@
         };
         const normMwLbl = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
         const stripTrailColon = (s) => String(s || '').trim().replace(/:+$/, '');
+        const getAssignGroupCls = (lbl) => {
+          const t = String(lbl || '');
+          if (t.includes('საუბრის წამოწყება')) return 'mw-grp-amber';
+          if (t.includes('ინტერესის გაღვივება')) return 'mw-grp-blue';
+          if (t.includes('მრწამს')) return 'mw-grp-green';
+          return '';
+        };
         const renderMwSection = (rows) => {
           const list = Array.isArray(rows) ? rows : [];
           const html = [];
@@ -2716,8 +2723,9 @@
               const c1Color = ROW_COLOR_CLASS[c1.color || (c1.purple ? 'purple' : '')] || '';
               const c2Color = ROW_COLOR_CLASS[c2.color || (c2.purple ? 'purple' : '')] || 'mw-purple';
               const heading = stripTrailColon(c1.label || c2.label);
+              const grpCls = getAssignGroupCls(heading);
               html.push(`
-                <div class="mw-row mw-grouped-row">
+                <div class="mw-row mw-grouped-row ${grpCls}">
                   <div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>
                   <div class="mw-class-line ${c1Color}"><span class="mw-class-lbl">პირველი კლასი:</span> ${escapeHtml((c1.value || '').trim())}</div>
                   <div class="mw-class-line ${c2Color}"><span class="mw-class-lbl">მეორე კლასი:</span> ${escapeHtml((c2.value || '').trim())}</div>
@@ -2730,8 +2738,9 @@
               const heading = stripTrailColon(r.label);
               const classLbl = effRoom === 'class1' ? 'პირველი კლასი:' : 'მეორე კლასი:';
               const lineColor = colorCls || (effRoom === 'class2' ? 'mw-purple' : '');
+              const grpCls = getAssignGroupCls(heading);
               html.push(`
-                <div class="mw-row mw-grouped-row">
+                <div class="mw-row mw-grouped-row ${grpCls}">
                   ${heading ? `<div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>` : ''}
                   <div class="mw-class-line ${lineColor}"><span class="mw-class-lbl">${classLbl}</span> ${escapeHtml((r.value || '').trim())}</div>
                 </div>`);
@@ -4083,10 +4092,16 @@
         const c2 = r2.color || (r2.purple ? 'purple' : 'purple');
         const p1Cls = c1 ? `mw-row-preview-${c1}` : '';
         const p2Cls = c2 ? `mw-row-preview-${c2}` : 'mw-row-preview-purple';
+        const pairHeading = r1.label || r2.label || '';
+        const pairGrpCls = pairHeading.includes('ინტერესის გაღვივება')
+          ? 'prog-pair-grp-blue'
+          : (pairHeading.includes('მრწამს')
+            ? 'prog-pair-grp-green'
+            : (pairHeading.includes('საუბრის წამოწყება') ? 'prog-pair-grp-amber' : ''));
         htmlParts.push(`
-        <div class="prog-pair-box prog-pair-${secKey}">
+        <div class="prog-pair-box prog-pair-${secKey} ${pairGrpCls}">
           <div class="prog-pair-head">
-            <input class="prog-pair-label" data-pair-idx1="${i1}" data-pair-idx2="${i2}" type="text" placeholder="დავალების დასახელება" value="${escapeHtml(r1.label || r2.label || '')}">
+            <input class="prog-pair-label" data-pair-idx1="${i1}" data-pair-idx2="${i2}" type="text" placeholder="დავალების დასახელება" value="${escapeHtml(pairHeading)}">
             <button class="icon-btn" type="button" data-del-prog-pair="${i1},${i2}" style="color:var(--danger);" title="მთლიანი დავალების წაშლა">✕</button>
           </div>
           <div class="prog-pair-row ${p1Cls}" data-sec="${secKey}" data-idx="${i1}">
