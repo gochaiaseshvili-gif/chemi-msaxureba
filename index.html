@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=137">
+  <link rel="stylesheet" href="./styles.css?v=138">
 </head>
 <body>
   <div class="app-shell">
@@ -1143,6 +1143,51 @@
     </div>
   </div>
 
+  <!-- Modal: Admin Permissions (Super Admin Only) -->
+  <div id="adminPermsModal" class="modal-backdrop hidden" style="z-index: 1250;">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>🛡️ ადმინის უფლებები</h3>
+        <button id="closeAdminPermsModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="adminPermsUserInfo" class="cong-invite-badge" style="margin-bottom:12px;"></div>
+      <form id="adminPermsForm">
+        <input type="hidden" id="adminPermsUidInput">
+        <label class="perm-check-row perm-check-master">
+          <input id="permIsAdminToggle" type="checkbox">
+          <span>🛡️ <strong>ადმინის სტატუსი ჩართულია</strong></span>
+        </label>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="adminPermsCongInput">🏛️ რომელი კრების ადმინი იქნება</label>
+          <input id="adminPermsCongInput" list="adminCongDatalist" type="text" placeholder="მაგ: ჭიათურა">
+        </div>
+        <div id="adminPermsCheckboxes" class="perm-check-group">
+          <div class="admin-sub-heading" style="margin-bottom:6px;">რა უფლებები ექნება (მონიშნეთ მხოლოდ საჭირო):</div>
+          <label class="perm-check-row">
+            <input id="permCongregationChk" type="checkbox">
+            <span>📢 <strong>კრების მონაცემები</strong><br><small class="muted-small">განცხადებები, პროგრამა, მსახურების შეხვედრები</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permTerritoriesChk" type="checkbox">
+            <span>🗺️ <strong>უბნების დანაწილება</strong><br><small class="muted-small">უბნების დამატება, შეცვლა, გაცემა და წაშლა</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permReportsChk" type="checkbox">
+            <span>📊 <strong>ანგარიშები</strong><br><small class="muted-small">გაგზავნილი ანგარიშების ნახვა და CSV ექსპორტი</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permUsersChk" type="checkbox">
+            <span>👥 <strong>წევრების მართვა</strong><br><small class="muted-small">დადასტურება, დაბლოკვა, კრების მითითება</small></span>
+          </label>
+        </div>
+        <p class="muted-small" style="margin:10px 0;">
+          👑 ადმინების დამატება და უფლებების განსაზღვრა შეუძლია მხოლოდ <strong>მთავარ ადმინს</strong>.
+        </p>
+        <button class="btn btn-primary btn-full" type="submit">💾 უფლებების შენახვა</button>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Assign Territory (Pick Publisher or Type Name) -->
   <div id="assignTerritoryModal" class="modal-backdrop hidden">
     <div class="modal-sheet modal-sheet-scroll">
@@ -1268,8 +1313,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=137"></script>
-  <script src="./songs-ka.js?v=137"></script>
-  <script src="./app.js?v=137"></script>
+  <script src="./firebase-sync.js?v=138"></script>
+  <script src="./songs-ka.js?v=138"></script>
+  <script src="./app.js?v=138"></script>
 </body>
 </html>

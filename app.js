@@ -290,6 +290,19 @@
     adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
     adminUserCongFilter: document.getElementById('adminUserCongFilter'),
     adminUsersList: document.getElementById('adminUsersList'),
+    adminCongMenuBar: document.getElementById('adminCongMenuBar'),
+    adminPermsModal: document.getElementById('adminPermsModal'),
+    closeAdminPermsModalBtn: document.getElementById('closeAdminPermsModalBtn'),
+    adminPermsUserInfo: document.getElementById('adminPermsUserInfo'),
+    adminPermsForm: document.getElementById('adminPermsForm'),
+    adminPermsUidInput: document.getElementById('adminPermsUidInput'),
+    permIsAdminToggle: document.getElementById('permIsAdminToggle'),
+    adminPermsCongInput: document.getElementById('adminPermsCongInput'),
+    adminPermsCheckboxes: document.getElementById('adminPermsCheckboxes'),
+    permCongregationChk: document.getElementById('permCongregationChk'),
+    permTerritoriesChk: document.getElementById('permTerritoriesChk'),
+    permReportsChk: document.getElementById('permReportsChk'),
+    permUsersChk: document.getElementById('permUsersChk'),
     adminTerritoryForm: document.getElementById('adminTerritoryForm'),
     adminTerrEditId: document.getElementById('adminTerrEditId'),
     adminTerrFormHeading: document.getElementById('adminTerrFormHeading'),
@@ -3276,7 +3289,7 @@
       watchtowerLink: els.progWatchtowerLinkInput ? els.progWatchtowerLinkInput.value.trim() : ((state.program && state.program.watchtowerLink) || '')
     };
     saveState();
-    if (window.CloudSync && window.CloudSync.isAdmin()) {
+    if (window.CloudSync && window.CloudSync.hasAdminPerm('congregation')) {
       lastLocalSharedSaveMs = Date.now();
       window.CloudSync.saveSharedCongregation({
         programData: state.program,
@@ -3404,7 +3417,13 @@
       els.cloudSignedInBox.classList.remove('hidden');
       els.cloudUserEmail.textContent = user.email || user.displayName || 'დაკავშირებულია';
       els.submitToAdminBtn.classList.remove('hidden');
-      els.adminOpenBtn.classList.toggle('hidden', !isAdmin);
+      const perms = (window.CloudSync && window.CloudSync.getAdminPerms) ? window.CloudSync.getAdminPerms() : {};
+      const hasAnyAdmin = Boolean(window.CloudSync && (window.CloudSync.isSuperAdmin() || (isAdmin && Object.values(perms).some(Boolean))));
+      els.adminOpenBtn.classList.toggle('hidden', !hasAnyAdmin);
+      if (els.editProgramBtn) {
+        // Keep edit visible for personal offline use only when signed out; for signed-in users require congregation perm
+        els.editProgramBtn.classList.toggle('hidden', !window.CloudSync.hasAdminPerm('congregation'));
+      }
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -3417,6 +3436,7 @@
       els.cloudSignedInBox.classList.add('hidden');
       els.submitToAdminBtn.classList.add('hidden');
       els.adminOpenBtn.classList.add('hidden');
+      if (els.editProgramBtn) els.editProgramBtn.classList.remove('hidden');
     }
   }
 
@@ -3550,7 +3570,7 @@
             els.announcementImage.src = img;
             els.announcementImage.classList.remove('hidden');
             if (els.announcementImgDeleteBtn) {
-              els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.isAdmin()));
+              els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
             }
           } else {
             els.announcementImage.src = '';
@@ -3647,9 +3667,53 @@
     }
   });
 
-  // Admin Modal Tabs & Actions
+  // Admin Modal Tabs & Actions (with Role-Based Permissions)
+  const ADMIN_TAB_PERM_MAP = {
+    'admin-tab-shared': 'congregation',
+    'admin-tab-territories': 'territories',
+    'admin-tab-reports': 'reports',
+    'admin-tab-users': 'users'
+  };
+
+  function applyAdminPermVisibility() {
+    if (!window.CloudSync) return;
+    const isSuper = window.CloudSync.isSuperAdmin();
+    const perms = window.CloudSync.getAdminPerms();
+    if (els.adminCongMenuBar) {
+      els.adminCongMenuBar.classList.toggle('hidden', !(isSuper || perms.congregation));
+    }
+    let firstAllowedTabBtn = null;
+    let activeStillAllowed = false;
+    document.querySelectorAll('.admin-tab').forEach(btn => {
+      const tabId = btn.dataset.adminTab;
+      const neededPerm = ADMIN_TAB_PERM_MAP[tabId];
+      const allowed = isSuper || (neededPerm && Boolean(perms[neededPerm]));
+      btn.classList.toggle('hidden', !allowed);
+      const panelEl = document.getElementById(tabId);
+      if (!allowed && panelEl) {
+        panelEl.classList.remove('active');
+        btn.classList.remove('active');
+      } else if (allowed) {
+        if (!firstAllowedTabBtn) firstAllowedTabBtn = btn;
+        if (btn.classList.contains('active')) activeStillAllowed = true;
+      }
+    });
+    if (!activeStillAllowed && firstAllowedTabBtn) {
+      document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+      firstAllowedTabBtn.classList.add('active');
+      const p = document.getElementById(firstAllowedTabBtn.dataset.adminTab);
+      if (p) p.classList.add('active');
+    }
+  }
+
   document.querySelectorAll('.admin-tab').forEach(tabBtn => {
     tabBtn.addEventListener('click', () => {
+      const neededPerm = ADMIN_TAB_PERM_MAP[tabBtn.dataset.adminTab];
+      if (neededPerm && window.CloudSync && !window.CloudSync.hasAdminPerm(neededPerm)) {
+        showToast('ამ განყოფილებაზე წვდომა არ გაქვთ');
+        return;
+      }
       document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
       tabBtn.classList.add('active');
@@ -3660,13 +3724,15 @@
   function updateCloudUserCongBadge() {
     if (!els.cloudUserCongBadge || !window.CloudSync) return;
     const u = window.CloudSync.getUser();
+    const isSuper = window.CloudSync.isSuperAdmin();
     const isAdmin = window.CloudSync.isAdmin();
     const cong = ((state && state.userCongregation) || (state && state.congName) || getActiveInviteCong() || '').trim();
+    const rolePrefix = isSuper ? '👑 მთავარი ადმინი' : (isAdmin ? '🛡️ ადმინი' : '');
     if (u && cong) {
-      els.cloudUserCongBadge.textContent = isAdmin ? `🛡️ ადმინი — 🏛️ ${cong}` : `🏛️ კრება: ${cong}`;
+      els.cloudUserCongBadge.textContent = rolePrefix ? `${rolePrefix} — 🏛️ ${cong}` : `🏛️ კრება: ${cong}`;
       els.cloudUserCongBadge.classList.remove('hidden');
-    } else if (u && isAdmin) {
-      els.cloudUserCongBadge.textContent = '🛡️ ადმინი — კრება არ არის არჩეული (აირჩიეთ ადმინის პანელში)';
+    } else if (u && rolePrefix) {
+      els.cloudUserCongBadge.textContent = `${rolePrefix} — კრება არ არის არჩეული`;
       els.cloudUserCongBadge.classList.remove('hidden');
     } else {
       els.cloudUserCongBadge.classList.add('hidden');
@@ -3674,29 +3740,56 @@
   }
 
   els.adminOpenBtn.addEventListener('click', async () => {
+    const perms = window.CloudSync.getAdminPerms();
+    const isSuper = window.CloudSync.isSuperAdmin();
+    if (!isSuper && !Object.values(perms).some(Boolean)) {
+      showToast('თქვენ ჯერ არ გაქვთ მინიჭებული ადმინის უფლება');
+      return;
+    }
+    applyAdminPermVisibility();
     els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
     els.adminModal.classList.remove('hidden');
     try {
-      const shared = await window.CloudSync.loadSharedCongregation();
-      if (shared) {
-        const curCong = (shared.congName || state.userCongregation || state.congName || '').trim();
-        if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
-        if (els.adminCongNameInput) els.adminCongNameInput.value = curCong;
-        if (curCong) state.congName = curCong;
-        els.adminAnnouncementInput.value = shared.announcement || '';
-        setAdminAnnouncementImgUI(shared.announcementImage || '');
-        els.adminProgLinkInput.value = shared.progLink || '';
-        els.adminWeekTitleInput.value = shared.weekTitle || '';
-        if (els.adminBibleReadingInput) els.adminBibleReadingInput.value = shared.bibleReading || '';
-        if (els.adminBibleReaderInput) els.adminBibleReaderInput.value = shared.bibleReader || '';
-        if (Array.isArray(shared.serviceMeetings)) {
-          state.serviceMeetings = shared.serviceMeetings;
+      if (isSuper || perms.congregation) {
+        const shared = await window.CloudSync.loadSharedCongregation();
+        if (shared) {
+          const curCong = (shared.congName || state.userCongregation || state.congName || '').trim();
+          if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
+          if (els.adminCongNameInput) els.adminCongNameInput.value = curCong;
+          if (curCong) state.congName = curCong;
+          els.adminAnnouncementInput.value = shared.announcement || '';
+          setAdminAnnouncementImgUI(shared.announcementImage || '');
+          els.adminProgLinkInput.value = shared.progLink || '';
+          els.adminWeekTitleInput.value = shared.weekTitle || '';
+          if (els.adminBibleReadingInput) els.adminBibleReadingInput.value = shared.bibleReading || '';
+          if (els.adminBibleReaderInput) els.adminBibleReaderInput.value = shared.bibleReader || '';
+          if (Array.isArray(shared.serviceMeetings)) {
+            state.serviceMeetings = shared.serviceMeetings;
+          }
+        }
+        renderAdminMeetings();
+      }
+      if (isSuper || perms.users) {
+        await loadAdminUsers();
+      }
+      if (isSuper || perms.territories) {
+        await loadAdminTerritories();
+        if (!isSuper && !perms.users && els.adminTerrAssignSelect) {
+          try {
+            const dirUsers = await window.CloudSync.fetchDirectory();
+            const opts = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
+            for (const u of dirUsers) {
+              if (u.blocked) continue;
+              const uName = u.name || u.email || u.uid;
+              opts.push(`<option value="${escapeHtml(u.uid)}" data-name="${escapeHtml(uName)}">${escapeHtml(uName)}</option>`);
+            }
+            els.adminTerrAssignSelect.innerHTML = opts.join('');
+          } catch {}
         }
       }
-      renderAdminMeetings();
-      await loadAdminUsers();
-      await loadAdminTerritories();
-      await loadAdminReports();
+      if (isSuper || perms.reports) {
+        await loadAdminReports();
+      }
     } catch {}
   });
 
@@ -4079,6 +4172,7 @@
       return;
     }
 
+    const amISuperAdmin = window.CloudSync && window.CloudSync.isSuperAdmin();
     els.adminUsersList.innerHTML = filtered.map(u => {
       const name = (u.profile && u.profile.name) || u.email || u.uid;
       const isBlocked = Boolean(u.blocked);
@@ -4086,37 +4180,57 @@
       const isUserAdmin = isSuperAdmin || u.role === 'admin';
       const approved = isUserAdmin || u.approved === true;
       const congName = (u.congregation || '').trim();
-      const roleBadge = isUserAdmin ? ' <span class="state-badge running">🛡️ ადმინი</span>' : '';
+      const uPerms = (u.adminPerms && typeof u.adminPerms === 'object') ? u.adminPerms : {};
+      const roleBadge = isSuperAdmin
+        ? ' <span class="state-badge super-admin">👑 მთავარი ადმინი</span>'
+        : (isUserAdmin ? ' <span class="state-badge running">🛡️ ადმინი</span>' : '');
       const statusBadge = isBlocked
         ? ' <span class="state-badge danger">🚫 დაბლოკილი</span>'
         : (!approved ? ' <span class="state-badge pending">⏳ მოლოდინში</span>' : '');
       const congBadge = congName
         ? ` <span class="cong-member-pill">🏛️ ${escapeHtml(congName)}</span>`
         : '';
-      const congBtn = `<button class="btn btn-sm btn-secondary" type="button" data-cong-uid="${u.uid}" data-cong-cur="${escapeHtml(congName)}" title="კრების მითითება / შეცვლა">🏛️ ${congName ? 'შეცვლა' : 'კრება'}</button>`;
+      const permLabels = [];
+      if (!isSuperAdmin && isUserAdmin) {
+        if (uPerms.congregation) permLabels.push('📢 კრება');
+        if (uPerms.territories) permLabels.push('🗺️ უბნები');
+        if (uPerms.reports) permLabels.push('📊 ანგარიშები');
+        if (uPerms.users) permLabels.push('👥 წევრები');
+      }
+      const permsRow = (!isSuperAdmin && isUserAdmin)
+        ? `<div style="margin-top:4px;">${permLabels.length > 0 ? permLabels.map(pl => `<span class="perm-mini-pill">${pl}</span>`).join('') : '<span class="perm-mini-pill">⚠️ უფლებების გარეშე</span>'}</div>`
+        : '';
+      const canManageMember = amISuperAdmin || !isUserAdmin;
+      const congBtn = canManageMember
+        ? `<button class="btn btn-sm btn-secondary" type="button" data-cong-uid="${u.uid}" data-cong-cur="${escapeHtml(congName)}" title="კრების მითითება / შეცვლა">🏛️ ${congName ? 'შეცვლა' : 'კრება'}</button>`
+        : '';
       const approveBtn = (!isUserAdmin && !isBlocked)
         ? `<button class="btn btn-sm ${approved ? 'btn-secondary' : 'btn-success'}" type="button" data-approve-uid="${u.uid}" data-approved="${approved}">
              ${approved ? 'მოლოდინში' : '✅ დადასტურება'}
            </button>`
         : '';
-      const adminToggleBtn = isSuperAdmin
+      const adminToggleBtn = (!amISuperAdmin || isSuperAdmin)
         ? ''
-        : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-admin-uid="${u.uid}" data-is-admin="${isUserAdmin}" data-cong-cur="${escapeHtml(congName)}">
-             ${isUserAdmin ? '👤 ჩამორთმევა' : '🛡️ ადმინი'}
+        : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-perms-uid="${u.uid}">
+             ${isUserAdmin ? '🛡️ უფლებები' : '🛡️ ადმინი'}
            </button>`;
+      const blockBtn = (!isSuperAdmin && canManageMember)
+        ? `<button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" type="button" data-block-uid="${u.uid}" data-blocked="${isBlocked}">
+             ${isBlocked ? 'განბლოკვა' : 'დაბლოკვა'}
+           </button>`
+        : '';
       return `
         <div class="admin-row">
           <div>
             <div class="admin-row-title">${escapeHtml(name)}${roleBadge}${statusBadge}${congBadge}</div>
             <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
+            ${permsRow}
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
             ${congBtn}
             ${approveBtn}
             ${adminToggleBtn}
-            <button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" type="button" data-block-uid="${u.uid}" data-blocked="${isBlocked}">
-              ${isBlocked ? 'განბლოკვა' : 'დაბლოკვა'}
-            </button>
+            ${blockBtn}
           </div>
         </div>`;
     }).join('');
@@ -4157,24 +4271,24 @@
       });
     });
 
-    els.adminUsersList.querySelectorAll('[data-admin-uid]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const uid = btn.dataset.adminUid;
-        const makeAdmin = btn.dataset.isAdmin !== 'true';
-        const curCong = btn.dataset.congCur || '';
-        try {
-          if (makeAdmin) {
-            const pickedCong = prompt('რომელი კრების ადმინი იქნება? (მაგ: ჭიათურა):', curCong || state.congName || '');
-            if (pickedCong === null) return;
-            const cleanCong = pickedCong.trim();
-            if (cleanCong) await window.CloudSync.setUserCongregation(uid, cleanCong);
-          }
-          await window.CloudSync.setUserAdminRole(uid, makeAdmin);
-          await loadAdminUsers();
-          showToast(makeAdmin ? 'მიენიჭა ადმინის უფლება 🛡️' : 'ადმინის უფლება მოიხსნა');
-        } catch {
-          showToast('როლის შეცვლა ვერ მოხერხდა');
-        }
+    els.adminUsersList.querySelectorAll('[data-perms-uid]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const uid = btn.dataset.permsUid;
+        const target = (cachedAdminUsers || []).find(x => x.uid === uid);
+        if (!target || !els.adminPermsModal) return;
+        const name = (target.profile && target.profile.name) || target.email || uid;
+        const isUserAdmin = target.role === 'admin';
+        const p = (target.adminPerms && typeof target.adminPerms === 'object') ? target.adminPerms : {};
+        els.adminPermsUidInput.value = uid;
+        els.adminPermsUserInfo.textContent = `👤 ${name}${target.email ? ` (${target.email})` : ''}`;
+        els.permIsAdminToggle.checked = isUserAdmin;
+        els.adminPermsCongInput.value = target.congregation || state.congName || '';
+        els.permCongregationChk.checked = Boolean(p.congregation);
+        els.permTerritoriesChk.checked = Boolean(p.territories);
+        els.permReportsChk.checked = Boolean(p.reports);
+        els.permUsersChk.checked = Boolean(p.users);
+        els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked);
+        els.adminPermsModal.classList.remove('hidden');
       });
     });
 
@@ -4186,6 +4300,43 @@
         await loadAdminUsers();
         showToast(nextBlocked ? 'მომხმარებელი დაიბლოკა' : 'წვდომა აღდგა');
       });
+    });
+  }
+
+  if (els.permIsAdminToggle && els.adminPermsCheckboxes) {
+    els.permIsAdminToggle.addEventListener('change', () => {
+      els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked);
+    });
+  }
+  if (els.closeAdminPermsModalBtn && els.adminPermsModal) {
+    els.closeAdminPermsModalBtn.addEventListener('click', () => els.adminPermsModal.classList.add('hidden'));
+  }
+  if (els.adminPermsModal) {
+    els.adminPermsModal.addEventListener('click', (e) => {
+      if (e.target === els.adminPermsModal) els.adminPermsModal.classList.add('hidden');
+    });
+  }
+  if (els.adminPermsForm) {
+    els.adminPermsForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const uid = els.adminPermsUidInput.value;
+      if (!uid) return;
+      const makeAdmin = Boolean(els.permIsAdminToggle.checked);
+      const cong = els.adminPermsCongInput.value.trim();
+      const perms = {
+        congregation: Boolean(els.permCongregationChk.checked),
+        territories: Boolean(els.permTerritoriesChk.checked),
+        reports: Boolean(els.permReportsChk.checked),
+        users: Boolean(els.permUsersChk.checked)
+      };
+      try {
+        await window.CloudSync.setUserAdminRoleAndPerms(uid, makeAdmin, perms, cong);
+        els.adminPermsModal.classList.add('hidden');
+        await loadAdminUsers();
+        showToast(makeAdmin ? 'ადმინის უფლებები შენახულია 🛡️✓' : 'ადმინის უფლება მოიხსნა');
+      } catch {
+        showToast('უფლებების შენახვა ვერ მოხერხდა');
+      }
     });
   }
 
@@ -5630,7 +5781,7 @@
           els.announcementImage.src = shared.announcementImage;
           els.announcementImage.classList.remove('hidden');
           if (els.announcementImgDeleteBtn) {
-            els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.isAdmin()));
+            els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
           }
         } else {
           els.announcementImage.src = '';

@@ -2891,6 +2891,71 @@ body.dark .state-badge.pending {
   border-color: var(--primary);
 }
 
+.perm-check-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.perm-check-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-alt);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.perm-check-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.perm-check-master {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+}
+
+body.dark .perm-check-master {
+  background: #1e3a5f;
+  border-color: #1d4ed8;
+}
+
+.perm-mini-pill {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+body.dark .perm-mini-pill {
+  background: #1e293b;
+  color: #cbd5e1;
+  border-color: #475569;
+}
+
+.state-badge.super-admin {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+body.dark .state-badge.super-admin {
+  background: #451a03;
+  color: #fde68a;
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);

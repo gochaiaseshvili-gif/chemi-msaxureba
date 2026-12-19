@@ -6,15 +6,44 @@
   let db = null;
   let currentUser = null;
   let isRoleAdmin = false;
+  let currentAdminPerms = {};
   let onAuthChangeCb = null;
+
+  const ALL_ADMIN_PERMS = ['congregation', 'territories', 'reports', 'users'];
+
+  function isSuperAdminUser(user = currentUser) {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
+      return false;
+    }
+    if (!user || !user.email) return false;
+    const admins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
+    return admins.includes(user.email.toLowerCase());
+  }
 
   function isAdminUser(user = currentUser) {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
       return false;
     }
     if (!user || !user.email) return false;
-    const admins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
-    return admins.includes(user.email.toLowerCase()) || isRoleAdmin;
+    return isSuperAdminUser(user) || isRoleAdmin;
+  }
+
+  function hasAdminPerm(perm, user = currentUser) {
+    if (isSuperAdminUser(user)) return true;
+    if (!isRoleAdmin) return false;
+    return Boolean(currentAdminPerms && currentAdminPerms[perm] === true);
+  }
+
+  function getAdminPerms() {
+    if (isSuperAdminUser()) {
+      return { congregation: true, territories: true, reports: true, users: true };
+    }
+    return {
+      congregation: Boolean(currentAdminPerms.congregation),
+      territories: Boolean(currentAdminPerms.territories),
+      reports: Boolean(currentAdminPerms.reports),
+      users: Boolean(currentAdminPerms.users)
+    };
   }
 
   function init(onAuthChange) {
@@ -33,14 +62,24 @@
     auth.onAuthStateChanged(async (user) => {
       currentUser = user;
       isRoleAdmin = false;
-      if (user && !isAdminUser(user)) {
+      currentAdminPerms = {};
+      if (user && !isSuperAdminUser(user)) {
         try {
           const snap = await db.collection('users').doc(user.uid).get();
-          if (snap.exists && snap.data().role === 'admin' && !snap.data().blocked) {
+          const d = snap.exists ? snap.data() : null;
+          if (d && d.role === 'admin' && !d.blocked) {
             isRoleAdmin = true;
+            const rawPerms = (d.adminPerms && typeof d.adminPerms === 'object') ? d.adminPerms : {};
+            currentAdminPerms = {
+              congregation: Boolean(rawPerms.congregation),
+              territories: Boolean(rawPerms.territories),
+              reports: Boolean(rawPerms.reports),
+              users: Boolean(rawPerms.users)
+            };
           }
         } catch {
           isRoleAdmin = false;
+          currentAdminPerms = {};
         }
       }
       if (onAuthChangeCb) onAuthChangeCb(user, isAdminUser(user));
@@ -102,7 +141,7 @@
   }
 
   async function saveSharedCongregation(data) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('congregation')) throw new Error('არ გაქვთ კრების მართვის უფლება');
     await db.collection('congregation').doc('shared').set({
       ...data,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -120,41 +159,54 @@
   }
 
   async function fetchMonthReports(monthKey) {
-    if (!db || !isAdminUser()) return [];
+    if (!db || !hasAdminPerm('reports')) return [];
     const snap = await db.collection('reports').where('monthKey', '==', monthKey).get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function fetchAllUsers() {
-    if (!db || !isAdminUser()) return [];
+    if (!db || !hasAdminPerm('users')) return [];
     const snap = await db.collection('users').get();
     return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
   }
 
   async function setUserBlocked(uid, blocked) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('users')) throw new Error('არ გაქვთ წევრების მართვის უფლება');
     await db.collection('users').doc(uid).set({ blocked: Boolean(blocked) }, { merge: true });
     await db.collection('directory').doc(uid).set({ uid, blocked: Boolean(blocked) }, { merge: true });
   }
 
   async function setUserApproved(uid, approved) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('users')) throw new Error('არ გაქვთ წევრების მართვის უფლება');
     await db.collection('users').doc(uid).set({ approved: Boolean(approved) }, { merge: true });
     await db.collection('directory').doc(uid).set({ uid, approved: Boolean(approved) }, { merge: true });
   }
 
   async function setUserCongregation(uid, congregation) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('users')) throw new Error('არ გაქვთ კრების შეცვლის უფლება');
     const clean = String(congregation || '').trim().slice(0, 120);
     await db.collection('users').doc(uid).set({ congregation: clean }, { merge: true });
     await db.collection('directory').doc(uid).set({ uid, congregation: clean }, { merge: true });
   }
 
-  async function setUserAdminRole(uid, makeAdmin) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+  async function setUserAdminRoleAndPerms(uid, makeAdmin, perms = {}, congregation = null) {
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
     const role = makeAdmin ? 'admin' : 'publisher';
-    await db.collection('users').doc(uid).set({ role }, { merge: true });
-    await db.collection('directory').doc(uid).set({ uid, role }, { merge: true });
+    const cleanPerms = {};
+    for (const k of ALL_ADMIN_PERMS) {
+      cleanPerms[k] = Boolean(makeAdmin && perms && perms[k]);
+    }
+    const payload = { role, adminPerms: cleanPerms };
+    if (makeAdmin) payload.approved = true;
+    if (typeof congregation === 'string') {
+      payload.congregation = congregation.trim().slice(0, 120);
+    }
+    await db.collection('users').doc(uid).set(payload, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, ...payload }, { merge: true });
+  }
+
+  async function setUserAdminRole(uid, makeAdmin) {
+    return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? { congregation: true, territories: true, reports: true, users: true } : {});
   }
 
   // Messaging Directory, Groups & Real-Time Chat ("მისწერე")
@@ -165,7 +217,7 @@
   }
 
   async function backfillDirectoryFromUsers(users) {
-    if (!db || !isAdminUser() || !Array.isArray(users)) return;
+    if (!db || !isSuperAdminUser() || !Array.isArray(users)) return;
     for (const u of users) {
       const name = (u.profile && u.profile.name) || u.email || u.uid;
       await db.collection('directory').doc(u.uid).set({
@@ -183,7 +235,7 @@
 
   async function fetchMyGroups() {
     if (!db || !currentUser) return [];
-    const snap = isAdminUser()
+    const snap = isSuperAdminUser()
       ? await db.collection('groups').get()
       : await db.collection('groups').where('memberUids', 'array-contains', currentUser.uid).get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -379,13 +431,13 @@
   }
 
   async function fetchAllTerritories() {
-    if (!db || !isAdminUser()) return [];
+    if (!db || !hasAdminPerm('territories')) return [];
     const snap = await db.collection('territories').get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function saveTerritory(data, id = null) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('territories')) throw new Error('არ გაქვთ უბნების მართვის უფლება');
     const payload = {
       ...data,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -399,7 +451,7 @@
   }
 
   async function deleteTerritory(id) {
-    if (!db || !isAdminUser()) throw new Error('მხოლოდ ადმინისთვის');
+    if (!db || !hasAdminPerm('territories')) throw new Error('არ გაქვთ უბნების მართვის უფლება');
     await db.collection('territories').doc(id).delete();
   }
 
@@ -407,6 +459,9 @@
     isConfigured: () => isConfigured && typeof firebase !== 'undefined',
     getUser: () => currentUser,
     isAdmin: () => isAdminUser(),
+    isSuperAdmin: () => isSuperAdminUser(),
+    hasAdminPerm: (perm) => hasAdminPerm(perm),
+    getAdminPerms,
     init,
     signInWithGoogle,
     signOut,
@@ -421,6 +476,7 @@
     setUserApproved,
     setUserCongregation,
     setUserAdminRole,
+    setUserAdminRoleAndPerms,
     fetchDirectory,
     backfillDirectoryFromUsers,
     fetchMyGroups,
