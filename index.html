@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=149">
+  <link rel="stylesheet" href="./styles.css?v=150">
 </head>
 <body>
   <div class="app-shell">
@@ -229,6 +229,8 @@
           <div class="announcement-title">📢 კრების განცხადება</div>
           <div id="announcementText" class="announcement-text"></div>
           <img id="announcementImage" class="announcement-img hidden" alt="კრების განცხადების ფოტო">
+          <audio id="announcementAudioPlayer" class="ann-audio-player hidden" controls></audio>
+          <div id="announcementFileWrap" class="hidden" style="margin-top:8px;"></div>
           <button id="announcementImgDeleteBtn" class="btn btn-sm btn-danger hidden" type="button" style="margin-top:8px;">🗑️ ფოტოს წაშლა</button>
         </div>
 
@@ -732,6 +734,75 @@
         <button id="approvalRecheckBtn" class="btn btn-primary btn-full" type="button">🔄 სტატუსის შემოწმება</button>
         <button id="approvalSignOutBtn" class="btn btn-secondary btn-full" type="button">🚪 გამოსვლა</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Dedicated Announcement Composer (Admin Only) -->
+  <div id="announcementEditorModal" class="modal-backdrop hidden" style="z-index: 1250;">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>📢 კრების განცხადება</h3>
+        <button id="closeAnnEditorModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <form id="annEditorForm">
+        <div class="form-group">
+          <label for="annEditText">✍️ ტექსტი</label>
+          <textarea id="annEditText" rows="4" placeholder="დაწერეთ განცხადება მაუწყებლებისთვის..."></textarea>
+        </div>
+        <div id="annEmojiBar" class="ann-emoji-bar" aria-label="სმაილები">
+          <button type="button" class="ann-emoji-btn">😊</button>
+          <button type="button" class="ann-emoji-btn">🙏</button>
+          <button type="button" class="ann-emoji-btn">❤️</button>
+          <button type="button" class="ann-emoji-btn">👍</button>
+          <button type="button" class="ann-emoji-btn">📢</button>
+          <button type="button" class="ann-emoji-btn">📅</button>
+          <button type="button" class="ann-emoji-btn">⏰</button>
+          <button type="button" class="ann-emoji-btn">📍</button>
+          <button type="button" class="ann-emoji-btn">📖</button>
+          <button type="button" class="ann-emoji-btn">🏛️</button>
+          <button type="button" class="ann-emoji-btn">✅</button>
+          <button type="button" class="ann-emoji-btn">⚠️</button>
+          <button type="button" class="ann-emoji-btn">⭐</button>
+          <button type="button" class="ann-emoji-btn">🎉</button>
+          <button type="button" class="ann-emoji-btn">🎵</button>
+          <button type="button" class="ann-emoji-btn">☀️</button>
+        </div>
+
+        <div class="ann-attach-row">
+          <label class="btn btn-sm btn-secondary file-btn">
+            🖼️ ფოტო
+            <input id="annEditImgInput" type="file" accept="image/*" hidden>
+          </label>
+          <button id="annEditAudioBtn" class="btn btn-sm btn-secondary" type="button">
+            🎤 აუდიო
+          </button>
+          <label class="btn btn-sm btn-secondary file-btn">
+            📎 Word / Excel
+            <input id="annEditFileInput" type="file" accept=".doc,.docx,.xls,.xlsx,.pdf,.csv,.txt" hidden>
+          </label>
+        </div>
+        <div id="annAudioRecStatus" class="ann-rec-status hidden"></div>
+
+        <div id="annEditImgPreviewWrap" class="ann-preview-box hidden">
+          <img id="annEditImgPreview" class="announcement-img" alt="ფოტოს პრევიუ">
+          <button id="annEditImgClearBtn" class="btn btn-sm btn-danger" type="button" style="margin-top:6px;">✕ ფოტოს მოხსნა</button>
+        </div>
+
+        <div id="annEditAudioPreviewWrap" class="ann-preview-box hidden">
+          <audio id="annEditAudioPreview" class="ann-audio-player" controls></audio>
+          <button id="annEditAudioClearBtn" class="btn btn-sm btn-danger" type="button" style="margin-top:6px;">✕ აუდიოს მოხსნა</button>
+        </div>
+
+        <div id="annEditFilePreviewWrap" class="ann-preview-box hidden">
+          <div id="annEditFilePreviewInfo" class="muted-small" style="font-weight:700;"></div>
+          <button id="annEditFileClearBtn" class="btn btn-sm btn-danger" type="button" style="margin-top:6px;">✕ ფაილის მოხსნა</button>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
+          <button class="btn btn-primary btn-full" type="submit">📤 გამოქვეყნება</button>
+          <button id="annEditClearAllBtn" class="btn btn-ghost btn-full" type="button" style="color:var(--danger, #dc2626);">🗑️ განცხადების გასუფთავება</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1340,8 +1411,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=149"></script>
-  <script src="./songs-ka.js?v=149"></script>
-  <script src="./app.js?v=149"></script>
+  <script src="./firebase-sync.js?v=150"></script>
+  <script src="./songs-ka.js?v=150"></script>
+  <script src="./app.js?v=150"></script>
 </body>
 </html>

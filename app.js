@@ -37,7 +37,28 @@
     announcementBanner: document.getElementById('announcementBanner'),
     announcementText: document.getElementById('announcementText'),
     announcementImage: document.getElementById('announcementImage'),
+    announcementAudioPlayer: document.getElementById('announcementAudioPlayer'),
+    announcementFileWrap: document.getElementById('announcementFileWrap'),
     announcementImgDeleteBtn: document.getElementById('announcementImgDeleteBtn'),
+    announcementEditorModal: document.getElementById('announcementEditorModal'),
+    closeAnnEditorModalBtn: document.getElementById('closeAnnEditorModalBtn'),
+    annEditorForm: document.getElementById('annEditorForm'),
+    annEditText: document.getElementById('annEditText'),
+    annEmojiBar: document.getElementById('annEmojiBar'),
+    annEditImgInput: document.getElementById('annEditImgInput'),
+    annEditAudioBtn: document.getElementById('annEditAudioBtn'),
+    annEditFileInput: document.getElementById('annEditFileInput'),
+    annAudioRecStatus: document.getElementById('annAudioRecStatus'),
+    annEditImgPreviewWrap: document.getElementById('annEditImgPreviewWrap'),
+    annEditImgPreview: document.getElementById('annEditImgPreview'),
+    annEditImgClearBtn: document.getElementById('annEditImgClearBtn'),
+    annEditAudioPreviewWrap: document.getElementById('annEditAudioPreviewWrap'),
+    annEditAudioPreview: document.getElementById('annEditAudioPreview'),
+    annEditAudioClearBtn: document.getElementById('annEditAudioClearBtn'),
+    annEditFilePreviewWrap: document.getElementById('annEditFilePreviewWrap'),
+    annEditFilePreviewInfo: document.getElementById('annEditFilePreviewInfo'),
+    annEditFileClearBtn: document.getElementById('annEditFileClearBtn'),
+    annEditClearAllBtn: document.getElementById('annEditClearAllBtn'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     shareAppTopBtn: document.getElementById('shareAppTopBtn'),
     shareAppBtn: document.getElementById('shareAppBtn'),
@@ -2589,11 +2610,15 @@
     } else if (activeProgTab === 'announcements') {
       const annText = (els.announcementText && els.announcementText.textContent ? els.announcementText.textContent : (state.lastAnnouncementText || '')).trim();
       const annImg = (els.announcementImage && !els.announcementImage.classList.contains('hidden') && els.announcementImage.getAttribute('src')) || state.lastAnnouncementImage || '';
+      const annAudio = currentAnnAudio || '';
+      const annFile = currentAnnFile && currentAnnFile.data ? currentAnnFile : null;
+      const hasAnyAnn = Boolean(annText || annImg || annAudio || annFile);
       const canEditAnn = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
       const editAnnBtnHtml = canEditAnn
-        ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit style="align-self:flex-start;">✍️ ${annText || annImg ? 'განცხადების რედაქტირება' : 'განცხადების დაწერა'}</button>`
+        ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit style="align-self:flex-start;">✍️ ${hasAnyAnn ? 'განცხადების რედაქტირება' : 'განცხადების დაწერა'}</button>`
         : '';
-      if (annText || annImg) {
+      const fileCardHtml = annFile ? renderAnnouncementFileCardHtml(annFile) : '';
+      if (hasAnyAnn) {
         blocks.push(`
           <div class="bp-card" style="gap:10px;">
             <div class="bp-head-row">
@@ -2601,6 +2626,8 @@
             </div>
             ${annText ? `<div class="announcement-text" style="white-space:pre-wrap;">${escapeHtml(annText)}</div>` : ''}
             ${annImg ? `<img class="announcement-img" src="${escapeHtml(annImg)}" alt="კრების განცხადების ფოტო" data-prog-ann-img style="cursor:pointer;">` : ''}
+            ${annAudio ? `<audio class="ann-audio-player" controls src="${escapeHtml(annAudio)}"></audio>` : ''}
+            ${fileCardHtml}
             ${editAnnBtnHtml}
           </div>`);
       } else {
@@ -2964,26 +2991,355 @@
     return `${s.name} ${s.ch} – ${e.name} ${e.ch}`;
   }
 
+  let currentAnnAudio = '';
+  let currentAnnFile = null;
+  let annDraftImg = '';
+  let annDraftAudio = '';
+  let annDraftFile = null;
+  let annRecorder = null;
+  let annRecStream = null;
+  let annRecChunks = [];
+  let annRecTimer = null;
+  let annRecSeconds = 0;
+  let annRecCancelled = false;
+
+  function renderAnnouncementFileCardHtml(fileObj) {
+    if (!fileObj || !fileObj.data) return '';
+    const name = String(fileObj.name || 'document');
+    const info = typeof getFileBadgeInfo === 'function'
+      ? getFileBadgeInfo(name)
+      : { ext: 'FILE', color: '#475569', label: '📄 დოკუმენტი' };
+    return `
+      <a class="ann-file-card" href="${escapeHtml(fileObj.data)}" download="${escapeHtml(name)}">
+        <span class="ann-file-badge" style="background:${escapeHtml(info.color)};">${escapeHtml(info.ext)}</span>
+        <div class="ann-file-meta">
+          <div class="ann-file-name">${escapeHtml(name)}</div>
+          <div class="ann-file-sub">${escapeHtml(info.label)} • ⬇️ გახსნა / ჩამოწერა</div>
+        </div>
+      </a>`;
+  }
+
+  function applyAnnouncementUI(shared) {
+    if (!shared) return;
+    const text = (shared.announcement || '').trim();
+    const img = shared.announcementImage || '';
+    const audio = (typeof shared.announcementAudio === 'string') ? shared.announcementAudio : '';
+    const fileObj = (shared.announcementFile && typeof shared.announcementFile === 'object' && shared.announcementFile.data)
+      ? shared.announcementFile
+      : null;
+    state.lastAnnouncementText = text;
+    state.lastAnnouncementImage = img;
+    currentAnnAudio = audio;
+    currentAnnFile = fileObj;
+
+    const hasAny = Boolean(text || img || audio || fileObj);
+    if (hasAny) {
+      els.announcementText.textContent = text;
+      els.announcementText.classList.toggle('hidden', !text);
+      if (img) {
+        els.announcementImage.src = img;
+        els.announcementImage.classList.remove('hidden');
+        if (els.announcementImgDeleteBtn) {
+          els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
+        }
+      } else {
+        els.announcementImage.src = '';
+        els.announcementImage.classList.add('hidden');
+        if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
+      }
+      if (els.announcementAudioPlayer) {
+        if (audio) {
+          els.announcementAudioPlayer.src = audio;
+          els.announcementAudioPlayer.classList.remove('hidden');
+        } else {
+          els.announcementAudioPlayer.removeAttribute('src');
+          els.announcementAudioPlayer.classList.add('hidden');
+        }
+      }
+      if (els.announcementFileWrap) {
+        if (fileObj) {
+          els.announcementFileWrap.innerHTML = renderAnnouncementFileCardHtml(fileObj);
+          els.announcementFileWrap.classList.remove('hidden');
+        } else {
+          els.announcementFileWrap.innerHTML = '';
+          els.announcementFileWrap.classList.add('hidden');
+        }
+      }
+      els.announcementBanner.classList.remove('hidden');
+    } else {
+      els.announcementBanner.classList.add('hidden');
+    }
+  }
+
+  function refreshAnnEditorPreviews() {
+    if (els.annEditImgPreviewWrap && els.annEditImgPreview) {
+      if (annDraftImg) {
+        els.annEditImgPreview.src = annDraftImg;
+        els.annEditImgPreviewWrap.classList.remove('hidden');
+      } else {
+        els.annEditImgPreview.src = '';
+        els.annEditImgPreviewWrap.classList.add('hidden');
+      }
+    }
+    if (els.annEditAudioPreviewWrap && els.annEditAudioPreview) {
+      if (annDraftAudio) {
+        els.annEditAudioPreview.src = annDraftAudio;
+        els.annEditAudioPreviewWrap.classList.remove('hidden');
+      } else {
+        els.annEditAudioPreview.removeAttribute('src');
+        els.annEditAudioPreviewWrap.classList.add('hidden');
+      }
+    }
+    if (els.annEditFilePreviewWrap && els.annEditFilePreviewInfo) {
+      if (annDraftFile && annDraftFile.data) {
+        const info = typeof getFileBadgeInfo === 'function' ? getFileBadgeInfo(annDraftFile.name) : { label: '📄 დოკუმენტი' };
+        const kb = Math.max(1, Math.round((annDraftFile.data.length * 0.75) / 1024));
+        els.annEditFilePreviewInfo.textContent = `${info.label}: ${annDraftFile.name} (~${kb} KB)`;
+        els.annEditFilePreviewWrap.classList.remove('hidden');
+      } else {
+        els.annEditFilePreviewInfo.textContent = '';
+        els.annEditFilePreviewWrap.classList.add('hidden');
+      }
+    }
+  }
+
+  function stopAnnAudioRecorder(cancel = false) {
+    clearInterval(annRecTimer);
+    annRecTimer = null;
+    annRecCancelled = Boolean(cancel);
+    if (annRecorder && annRecorder.state === 'recording') {
+      if (cancel) annRecChunks = [];
+      try { annRecorder.stop(); } catch {}
+    }
+    if (annRecStream) {
+      annRecStream.getTracks().forEach(t => t.stop());
+      annRecStream = null;
+    }
+    if (els.annEditAudioBtn) els.annEditAudioBtn.textContent = '🎤 აუდიო';
+    if (els.annAudioRecStatus) els.annAudioRecStatus.classList.add('hidden');
+  }
+
+  function closeAdminAnnouncementEditor() {
+    stopAnnAudioRecorder(true);
+    if (els.announcementEditorModal) els.announcementEditorModal.classList.add('hidden');
+  }
+
   function openAdminAnnouncementEditor() {
     if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
       showToast('განცხადების დაწერის უფლება არ გაქვთ');
       return;
     }
-    if (els.adminOpenBtn) {
-      els.adminOpenBtn.click();
-    }
+    if (!els.announcementEditorModal) return;
+    if (els.annEditText) els.annEditText.value = (state.lastAnnouncementText || (els.announcementText ? els.announcementText.textContent : '') || '').trim();
+    annDraftImg = state.lastAnnouncementImage || '';
+    annDraftAudio = currentAnnAudio || '';
+    annDraftFile = currentAnnFile ? { ...currentAnnFile } : null;
+    refreshAnnEditorPreviews();
+    els.announcementEditorModal.classList.remove('hidden');
     setTimeout(() => {
-      document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
-      const sharedTabBtn = document.querySelector('.admin-tab[data-admin-tab="admin-tab-shared"]');
-      const sharedPanel = document.getElementById('admin-tab-shared');
-      if (sharedTabBtn) sharedTabBtn.classList.add('active');
-      if (sharedPanel) sharedPanel.classList.add('active');
-      if (els.adminAnnouncementInput) {
-        els.adminAnnouncementInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        els.adminAnnouncementInput.focus();
+      if (els.annEditText) els.annEditText.focus();
+    }, 80);
+  }
+
+  if (els.closeAnnEditorModalBtn) els.closeAnnEditorModalBtn.addEventListener('click', closeAdminAnnouncementEditor);
+  if (els.announcementEditorModal) {
+    els.announcementEditorModal.addEventListener('click', (e) => {
+      if (e.target === els.announcementEditorModal) closeAdminAnnouncementEditor();
+    });
+  }
+
+  if (els.annEmojiBar && els.annEditText) {
+    els.annEmojiBar.addEventListener('click', (e) => {
+      const btn = e.target.closest('.ann-emoji-btn');
+      if (!btn) return;
+      const emoji = btn.textContent || '';
+      const ta = els.annEditText;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      ta.value = ta.value.slice(0, start) + emoji + ta.value.slice(end);
+      ta.selectionStart = ta.selectionEnd = start + emoji.length;
+      ta.focus();
+    });
+  }
+
+  if (els.annEditImgInput) {
+    els.annEditImgInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        annDraftImg = await compressMapImage(file);
+        refreshAnnEditorPreviews();
+        showToast('ფოტო დამატებულია ✓');
+      } catch {
+        showToast('ფოტოს ჩატვირთვა ვერ მოხერხდა');
       }
-    }, 120);
+      e.target.value = '';
+    });
+  }
+  if (els.annEditImgClearBtn) {
+    els.annEditImgClearBtn.addEventListener('click', () => {
+      annDraftImg = '';
+      refreshAnnEditorPreviews();
+    });
+  }
+
+  if (els.annEditAudioBtn) {
+    els.annEditAudioBtn.addEventListener('click', async () => {
+      if (annRecorder && annRecorder.state === 'recording') {
+        stopAnnAudioRecorder(false);
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+        showToast('ხმის ჩაწერა ამ ბრაუზერში არ მუშაობს');
+        return;
+      }
+      try {
+        annRecStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+          ? 'audio/webm;codecs=opus'
+          : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+        const opts = mime ? { mimeType: mime, audioBitsPerSecond: 20000 } : { audioBitsPerSecond: 20000 };
+        annRecorder = new MediaRecorder(annRecStream, opts);
+        annRecChunks = [];
+        annRecSeconds = 0;
+        annRecCancelled = false;
+
+        annRecorder.ondataavailable = (ev) => {
+          if (!annRecCancelled && ev.data && ev.data.size > 0) annRecChunks.push(ev.data);
+        };
+        annRecorder.onstop = () => {
+          const wasCancelled = annRecCancelled;
+          const chunks = annRecChunks;
+          const recMime = (annRecorder && annRecorder.mimeType) || 'audio/webm';
+          if (wasCancelled || !chunks.length) return;
+          const blob = new Blob(chunks, { type: recMime });
+          const reader = new FileReader();
+          reader.onload = () => {
+            const url = String(reader.result || '');
+            if (url.length > 700000) {
+              showToast('აუდიო ძალიან გრძელია (მაქს. ~2 წთ)');
+              return;
+            }
+            annDraftAudio = url;
+            refreshAnnEditorPreviews();
+            showToast('აუდიო მზადაა ✓');
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        annRecorder.start();
+        els.annEditAudioBtn.textContent = '⏹️ გაჩერება';
+        if (els.annAudioRecStatus) {
+          els.annAudioRecStatus.textContent = '🔴 ჩაწერა: 0:00 (დააჭირეთ გასაჩერებლად)';
+          els.annAudioRecStatus.classList.remove('hidden');
+        }
+        annRecTimer = setInterval(() => {
+          annRecSeconds++;
+          const m = Math.floor(annRecSeconds / 60);
+          const s = String(annRecSeconds % 60).padStart(2, '0');
+          if (els.annAudioRecStatus) {
+            els.annAudioRecStatus.textContent = `🔴 ჩაწერა: ${m}:${s} (დააჭირეთ გასაჩერებლად)`;
+          }
+          if (annRecSeconds >= 120) stopAnnAudioRecorder(false);
+        }, 1000);
+      } catch {
+        showToast('მიკროფონზე წვდომა ვერ მოხერხდა');
+        stopAnnAudioRecorder(true);
+      }
+    });
+  }
+  if (els.annEditAudioClearBtn) {
+    els.annEditAudioClearBtn.addEventListener('click', () => {
+      annDraftAudio = '';
+      refreshAnnEditorPreviews();
+    });
+  }
+
+  if (els.annEditFileInput) {
+    els.annEditFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (file.size > 600 * 1024) {
+        showToast('ფაილი ძალიან დიდია (მაქს. 600 KB)');
+        e.target.value = '';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        annDraftFile = {
+          name: file.name.slice(0, 160),
+          mime: file.type || 'application/octet-stream',
+          data: String(reader.result || '')
+        };
+        refreshAnnEditorPreviews();
+        showToast('ფაილი დამატებულია ✓');
+      };
+      reader.onerror = () => showToast('ფაილის წაკითხვა ვერ მოხერხდა');
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    });
+  }
+  if (els.annEditFileClearBtn) {
+    els.annEditFileClearBtn.addEventListener('click', () => {
+      annDraftFile = null;
+      refreshAnnEditorPreviews();
+    });
+  }
+
+  if (els.annEditClearAllBtn) {
+    els.annEditClearAllBtn.addEventListener('click', async () => {
+      if (!confirm('ნამდვილად გსურთ განცხადების სრულად წაშლა?')) return;
+      lastLocalSharedSaveMs = Date.now();
+      try {
+        await window.CloudSync.saveSharedCongregation({
+          announcement: '',
+          announcementImage: '',
+          announcementAudio: '',
+          announcementFile: null
+        });
+        applyAnnouncementUI({ announcement: '', announcementImage: '', announcementAudio: '', announcementFile: null });
+        if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = '';
+        setAdminAnnouncementImgUI('');
+        renderProgram();
+        closeAdminAnnouncementEditor();
+        showToast('განცხადება წაიშალა 🗑️');
+      } catch {
+        showToast('წაშლა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  if (els.annEditorForm) {
+    els.annEditorForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      stopAnnAudioRecorder(true);
+      const newText = els.annEditText ? els.annEditText.value.trim() : '';
+      const totalMediaSize = (annDraftImg ? annDraftImg.length : 0)
+        + (annDraftAudio ? annDraftAudio.length : 0)
+        + (annDraftFile && annDraftFile.data ? annDraftFile.data.length : 0);
+      if (totalMediaSize > 850000) {
+        showToast('დანართების ჯამური ზომა ძალიან დიდია (მაქს. ~640 KB). შეამცირეთ ფაილი ან აუდიო.');
+        return;
+      }
+      lastLocalSharedSaveMs = Date.now();
+      try {
+        const payload = {
+          announcement: newText,
+          announcementImage: annDraftImg,
+          announcementAudio: annDraftAudio,
+          announcementFile: annDraftFile || null
+        };
+        await window.CloudSync.saveSharedCongregation(payload);
+        applyAnnouncementUI(payload);
+        if (els.adminAnnouncementInput) els.adminAnnouncementInput.value = newText;
+        setAdminAnnouncementImgUI(annDraftImg);
+        renderProgram();
+        closeAdminAnnouncementEditor();
+        showToast('განცხადება გამოქვეყნდა 📢');
+      } catch {
+        showToast('გამოქვეყნება ვერ მოხერხდა');
+      }
+    });
   }
 
   els.programView.addEventListener('click', (e) => {
@@ -3801,28 +4157,7 @@
           updateWelcomeCongBadge();
         }
         updateCloudUserCongBadge();
-        const text = (shared.announcement || '').trim();
-        const img = shared.announcementImage || '';
-        state.lastAnnouncementText = text;
-        state.lastAnnouncementImage = img;
-        if (text || img) {
-          els.announcementText.textContent = text;
-          els.announcementText.classList.toggle('hidden', !text);
-          if (img) {
-            els.announcementImage.src = img;
-            els.announcementImage.classList.remove('hidden');
-            if (els.announcementImgDeleteBtn) {
-              els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
-            }
-          } else {
-            els.announcementImage.src = '';
-            els.announcementImage.classList.add('hidden');
-            if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
-          }
-          els.announcementBanner.classList.remove('hidden');
-        } else {
-          els.announcementBanner.classList.add('hidden');
-        }
+        applyAnnouncementUI(shared);
         if (shared.programData && typeof shared.programData === 'object') {
           state.program = { ...state.program, ...shared.programData };
         }
@@ -6066,25 +6401,8 @@
 
     unsubSharedNotif = window.CloudSync.subscribeSharedCongregation((shared) => {
       if (Date.now() - lastLocalSharedSaveMs < 4000) return;
-      const text = (shared.announcement || '').trim();
-      if (text || shared.announcementImage) {
-        els.announcementText.textContent = text;
-        els.announcementText.classList.toggle('hidden', !text);
-        if (shared.announcementImage) {
-          els.announcementImage.src = shared.announcementImage;
-          els.announcementImage.classList.remove('hidden');
-          if (els.announcementImgDeleteBtn) {
-            els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
-          }
-        } else {
-          els.announcementImage.src = '';
-          els.announcementImage.classList.add('hidden');
-          if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
-        }
-        els.announcementBanner.classList.remove('hidden');
-      } else {
-        els.announcementBanner.classList.add('hidden');
-      }
+      applyAnnouncementUI(shared);
+      renderProgram();
       if (Array.isArray(shared.serviceMeetings)) {
         state.serviceMeetings = shared.serviceMeetings;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
