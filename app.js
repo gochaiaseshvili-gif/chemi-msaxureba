@@ -2431,18 +2431,7 @@
 
   function renderBibleReading() {
     if (!els.personalBibleView) return;
-    const p = state.program || defaultState().program;
     const blocks = [];
-    const sec = getProgramSections(p);
-    const bibleRows = sec.treasures.filter(r => (r.label || '').includes('ბიბლ') || (r.label || '').includes('კითხვ'));
-    if (bibleRows.length > 0) {
-      blocks.push(...bibleRows.map(r => `<div class="prog-block treasures"><div class="prog-block-title">📖 ${escapeHtml(r.label || 'ბიბლიის კითხვა')}</div><div class="prog-block-text">${escapeHtml(r.value || '')}</div></div>`));
-    } else if (p.bibleReading || p.bibleReader) {
-      const brLines = [];
-      if (p.bibleReading) brLines.push(escapeHtml(p.bibleReading));
-      if (p.bibleReader) brLines.push(`👤 ვინ წაიკითხავს: <strong>${escapeHtml(p.bibleReader)}</strong>`);
-      blocks.push(`<div class="prog-block treasures"><div class="prog-block-title">📖 ბიბლიის კითხვა</div><div class="prog-block-text">${brLines.join('<br>')}</div></div>`);
-    }
 
     const bp = state.biblePlan || { years: 1, currentDay: 1, startDate: '', startOffset: 0, doneDays: {}, planPicked: false };
     const years = [1, 2, 3, 4, 5].includes(bp.years) ? bp.years : 1;
