@@ -2513,6 +2513,16 @@
   }
   let activeProgTab = getDefaultProgTab();
   let lastProgAutoDay = new Date().toDateString();
+  let hasActiveEventsBanner = false;
+
+  function updateAnnouncementBannerVisibility() {
+    if (!els.announcementBanner) return;
+    const shouldShow = hasActiveEventsBanner && activeProgTab === 'announcements';
+    els.announcementBanner.classList.toggle('hidden', !shouldShow);
+    if (!shouldShow && els.announcementAudioPlayer && !els.announcementAudioPlayer.paused) {
+      els.announcementAudioPlayer.pause();
+    }
+  }
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
@@ -2530,6 +2540,7 @@
     if (els.progTabAnnouncements) els.progTabAnnouncements.classList.toggle('active', activeProgTab === 'announcements');
     els.progTabMidweek.classList.toggle('active', activeProgTab === 'midweek');
     els.progTabWeekend.classList.toggle('active', activeProgTab === 'weekend');
+    updateAnnouncementBannerVisibility();
 
     const blocks = [];
     if (p.weekTitle) {
@@ -3198,10 +3209,11 @@
           els.announcementFileWrap.classList.add('hidden');
         }
       }
-      els.announcementBanner.classList.remove('hidden');
+      hasActiveEventsBanner = true;
     } else {
-      els.announcementBanner.classList.add('hidden');
+      hasActiveEventsBanner = false;
     }
+    updateAnnouncementBannerVisibility();
   }
 
   if (els.editEventsBannerBtn) {
@@ -4380,6 +4392,7 @@
 
   els.googleSignOutBtn.addEventListener('click', async () => {
     await window.CloudSync.signOut();
+    hasActiveEventsBanner = false;
     els.announcementBanner.classList.add('hidden');
     stopRealtimeNotifications();
     showToast('გამოხვედით ანგარიშიდან');
@@ -4600,6 +4613,7 @@
         els.announcementImage.classList.add('hidden');
         els.announcementImgDeleteBtn.classList.add('hidden');
         if (!els.announcementText.textContent.trim()) {
+          hasActiveEventsBanner = false;
           els.announcementBanner.classList.add('hidden');
         }
         showToast('განცხადების ფოტო წაიშალა 🗑️');
