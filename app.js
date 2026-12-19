@@ -4239,7 +4239,7 @@
       btn.addEventListener('click', async () => {
         const uid = btn.dataset.congUid;
         const cur = btn.dataset.congCur || state.congName || '';
-        const entered = prompt('მიუთითეთ რომელი კრებაა (მაგ: ჭიათურა):', cur);
+        const entered = prompt('მიუთითეთ კრების სახელი:', cur);
         if (entered === null) return;
         const clean = entered.trim();
         try {

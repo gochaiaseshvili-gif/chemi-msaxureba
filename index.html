@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=138">
+  <link rel="stylesheet" href="./styles.css?v=139">
 </head>
 <body>
   <div class="app-shell">
@@ -929,7 +929,7 @@
       <div id="adminCongMenuBar" class="admin-cong-bar">
         <div class="admin-cong-bar-label">🏛️ რომელი კრების ადმინი ხართ:</div>
         <div class="admin-cong-bar-row">
-          <input id="adminTopCongInput" list="adminCongDatalist" type="text" placeholder="მაგ: ჭიათურა">
+          <input id="adminTopCongInput" list="adminCongDatalist" type="text" placeholder="კრების სახელი">
           <datalist id="adminCongDatalist"></datalist>
           <button id="adminTopCongSaveBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
         </div>
@@ -947,7 +947,7 @@
         <form id="adminSharedForm">
           <div class="form-group">
             <label for="adminCongNameInput">🏛️ კრების დასახელება (აისახება მოწვევის ბმულში)</label>
-            <input id="adminCongNameInput" type="text" placeholder="მაგ: ჭიათურა">
+            <input id="adminCongNameInput" type="text" placeholder="კრების სახელი">
           </div>
           <div class="form-group">
             <label for="adminAnnouncementInput">📢 კრების განცხადება (ყველასთვის)</label>
@@ -1159,7 +1159,7 @@
         </label>
         <div class="form-group" style="margin-top:10px;">
           <label for="adminPermsCongInput">🏛️ რომელი კრების ადმინი იქნება</label>
-          <input id="adminPermsCongInput" list="adminCongDatalist" type="text" placeholder="მაგ: ჭიათურა">
+          <input id="adminPermsCongInput" list="adminCongDatalist" type="text" placeholder="კრების სახელი">
         </div>
         <div id="adminPermsCheckboxes" class="perm-check-group">
           <div class="admin-sub-heading" style="margin-bottom:6px;">რა უფლებები ექნება (მონიშნეთ მხოლოდ საჭირო):</div>
@@ -1313,8 +1313,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=138"></script>
-  <script src="./songs-ka.js?v=138"></script>
-  <script src="./app.js?v=138"></script>
+  <script src="./firebase-sync.js?v=139"></script>
+  <script src="./songs-ka.js?v=139"></script>
+  <script src="./app.js?v=139"></script>
 </body>
 </html>
