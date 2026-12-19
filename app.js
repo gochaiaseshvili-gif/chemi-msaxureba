@@ -1616,7 +1616,7 @@
   updateWelcomeCongBadge();
 
   function buildShareAppPayload(overrideCong = '') {
-    const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+    const baseUrl = 'https://chemi-msaxureba.web.app/';
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong ? `${baseUrl}?cong=${encodeURIComponent(cong)}` : baseUrl;
@@ -1675,7 +1675,7 @@
   }
   if (els.copyShareAppUrlBtn) {
     els.copyShareAppUrlBtn.addEventListener('click', async () => {
-      const appUrl = (els.shareAppUrlInput && els.shareAppUrlInput.value) || 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+      const appUrl = (els.shareAppUrlInput && els.shareAppUrlInput.value) || 'https://chemi-msaxureba.web.app/';
       try {
         await navigator.clipboard.writeText(appUrl);
         showToast('აპლიკაციის ბმული დაკოპირდა 📋');
@@ -4023,7 +4023,7 @@
       els.adminCongInviteWrap.classList.add('hidden');
       return;
     }
-    const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+    const baseUrl = 'https://chemi-msaxureba.web.app/';
     const url = `${baseUrl}?cong=${encodeURIComponent(typed)}`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
