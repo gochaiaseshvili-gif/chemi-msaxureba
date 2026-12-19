@@ -113,6 +113,7 @@
 
     editProgramBtn: document.getElementById('editProgramBtn'),
     progTabDaily: document.getElementById('progTabDaily'),
+    progTabAnnouncements: document.getElementById('progTabAnnouncements'),
     progTabMidweek: document.getElementById('progTabMidweek'),
     progTabWeekend: document.getElementById('progTabWeekend'),
     progTabBible: document.getElementById('progTabBible'),
@@ -2331,6 +2332,7 @@
   function renderProgram() {
     const p = state.program || defaultState().program;
     if (els.progTabDaily) els.progTabDaily.classList.toggle('active', activeProgTab === 'daily');
+    if (els.progTabAnnouncements) els.progTabAnnouncements.classList.toggle('active', activeProgTab === 'announcements');
     els.progTabMidweek.classList.toggle('active', activeProgTab === 'midweek');
     els.progTabWeekend.classList.toggle('active', activeProgTab === 'weekend');
 
@@ -2364,6 +2366,25 @@
             ${isDailyDone ? '✅ დღევანდელი წაკითხულია' : '☑️ დღევანდელი წავიკითხე'}
           </button>
         </div>`);
+    } else if (activeProgTab === 'announcements') {
+      const annText = (els.announcementText && els.announcementText.textContent ? els.announcementText.textContent : (state.lastAnnouncementText || '')).trim();
+      const annImg = (els.announcementImage && !els.announcementImage.classList.contains('hidden') && els.announcementImage.getAttribute('src')) || state.lastAnnouncementImage || '';
+      if (annText || annImg) {
+        blocks.push(`
+          <div class="bp-card" style="gap:10px;">
+            <div class="bp-head-row">
+              <div class="bp-title">📢 კრების განცხადებები</div>
+            </div>
+            ${annText ? `<div class="announcement-text" style="white-space:pre-wrap;">${escapeHtml(annText)}</div>` : ''}
+            ${annImg ? `<img class="announcement-img" src="${escapeHtml(annImg)}" alt="კრების განცხადების ფოტო" data-prog-ann-img style="cursor:pointer;">` : ''}
+          </div>`);
+      } else {
+        blocks.push(`
+          <div class="bp-card" style="gap:8px; text-align:center;">
+            <div style="font-size:1.8rem;">📢</div>
+            <p class="muted-small" style="margin:0;">განცხადებები ჯერ არ არის გამოქვეყნებული.</p>
+          </div>`);
+      }
     } else if (activeProgTab === 'midweek') {
       const sec = getProgramSections(p);
       const hasAny = [...sec.top, ...sec.treasures, ...sec.ministry, ...sec.living].some(r => r.label || r.value);
@@ -2463,6 +2484,13 @@
   if (els.progTabDaily) {
     els.progTabDaily.addEventListener('click', () => {
       activeProgTab = 'daily';
+      renderProgram();
+    });
+  }
+
+  if (els.progTabAnnouncements) {
+    els.progTabAnnouncements.addEventListener('click', () => {
+      activeProgTab = 'announcements';
       renderProgram();
     });
   }
@@ -2711,6 +2739,11 @@
   }
 
   els.programView.addEventListener('click', (e) => {
+    const annImgEl = e.target.closest('[data-prog-ann-img]');
+    if (annImgEl && annImgEl.src) {
+      openImageViewer('📢 კრების განცხადება', [annImgEl.src], 0);
+      return;
+    }
     const dailyBtn = e.target.closest('[data-daily-toggle]');
     if (dailyBtn) {
       const iso = dailyBtn.dataset.dailyToggle;
@@ -3498,6 +3531,8 @@
         }
         const text = (shared.announcement || '').trim();
         const img = shared.announcementImage || '';
+        state.lastAnnouncementText = text;
+        state.lastAnnouncementImage = img;
         if (text || img) {
           els.announcementText.textContent = text;
           els.announcementText.classList.toggle('hidden', !text);
