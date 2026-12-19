@@ -3054,6 +3054,159 @@ body.dark .excel-group-num {
   color: #94a3b8;
 }
 
+/* Weekly Daily Text Plan */
+.dt-week-box {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.dt-week-head {
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+.dt-week-summary {
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  background: #dcfce7;
+  color: #166534;
+  border-bottom: 1px solid var(--border);
+}
+
+.dt-week-summary.has-missed {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+body.dark .dt-week-summary {
+  background: #052e16;
+  color: #86efac;
+}
+
+body.dark .dt-week-summary.has-missed {
+  background: #451a03;
+  color: #fcd34d;
+}
+
+.dt-week-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dt-week-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s ease;
+}
+
+.dt-week-row:last-child {
+  border-bottom: none;
+}
+
+.dt-week-row.done {
+  background: rgba(34, 197, 94, 0.1);
+}
+
+.dt-week-row.today {
+  background: rgba(59, 130, 246, 0.1);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.dt-week-row.missed {
+  background: rgba(239, 68, 68, 0.08);
+  box-shadow: inset 3px 0 0 #ef4444;
+}
+
+.dt-week-link {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--text);
+  min-width: 0;
+}
+
+.dt-week-day {
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+
+.dt-week-date {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.dt-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.dt-tag.done {
+  background: #bbf7d0;
+  color: #166534;
+}
+
+.dt-tag.today {
+  background: #bfdbfe;
+  color: #1e40af;
+}
+
+.dt-tag.missed {
+  background: #fecaca;
+  color: #991b1b;
+}
+
+body.dark .dt-tag.done {
+  background: #14532d;
+  color: #86efac;
+}
+
+body.dark .dt-tag.today {
+  background: #1e3a8a;
+  color: #93c5fd;
+}
+
+body.dark .dt-tag.missed {
+  background: #7f1d1d;
+  color: #fca5a5;
+}
+
+.dt-week-check {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid #94a3b8;
+  background: var(--surface);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.dt-week-check.checked {
+  background: #16a34a;
+  border-color: #16a34a;
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);

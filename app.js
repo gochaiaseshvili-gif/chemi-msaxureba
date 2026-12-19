@@ -2518,23 +2518,75 @@
       const d = now.getDate();
       const todayIso = getTodayIsoLocal();
       const mName = MONTHS_KA[now.getMonth()] || '';
-      const isDailyDone = Boolean(state.dailyTextDone && state.dailyTextDone[todayIso]);
       const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
       const jwlUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=es${String(y).slice(-2)}&srcid=share`;
+
+      const WEEKDAYS_FULL_KA = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
+      const dow = now.getDay();
+      const diffToMon = dow === 0 ? -6 : 1 - dow;
+      const weekMonday = new Date(y, now.getMonth(), d + diffToMon);
+      const todayMid = new Date(y, now.getMonth(), d).getTime();
+
+      let doneWeekCount = 0;
+      let missedWeekCount = 0;
+      const dayRows = [];
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + i);
+        const dy = dt.getFullYear();
+        const dm = dt.getMonth() + 1;
+        const dd = dt.getDate();
+        const iso = `${dy}-${String(dm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        const dmName = MONTHS_KA[dt.getMonth()] || '';
+        const isDone = Boolean(state.dailyTextDone && state.dailyTextDone[iso]);
+        const isToday = iso === todayIso;
+        const isPast = dt.getTime() < todayMid;
+        const isMissed = !isDone && isPast;
+        if (isDone) doneWeekCount++;
+        if (isMissed) missedWeekCount++;
+        const rowCls = isDone ? 'done' : (isToday ? 'today' : (isMissed ? 'missed' : 'future'));
+        const statusTag = isDone
+          ? '<span class="dt-tag done">წაკითხულია</span>'
+          : (isToday
+            ? '<span class="dt-tag today">დღეს</span>'
+            : (isMissed ? '<span class="dt-tag missed">გამოგრჩათ</span>' : ''));
+        const dayWolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${dy}/${dm}/${dd}`;
+        dayRows.push(`
+          <div class="dt-week-row ${rowCls}">
+            <a class="dt-week-link" href="${dayWolUrl}" target="_blank" rel="noopener" title="გახსნა JW.org-ზე">
+              <span class="dt-week-day">${WEEKDAYS_FULL_KA[dt.getDay()]}</span>
+              <span class="dt-week-date">${dd} ${escapeHtml(dmName)}</span>
+              ${statusTag}
+            </a>
+            <button type="button" class="dt-week-check ${isDone ? 'checked' : ''}" data-daily-toggle="${iso}" aria-label="${WEEKDAYS_FULL_KA[dt.getDay()]} მონიშვნა" title="${isDone ? 'წაკითხულია (მოხსნა)' : 'მონიშვნა წაკითხულად'}">
+              ${isDone ? '✓' : ''}
+            </button>
+          </div>`);
+      }
+
+      const weekStartLbl = `${weekMonday.getDate()} ${MONTHS_KA[weekMonday.getMonth()] || ''}`;
+      const weekEndDate = new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + 6);
+      const weekEndLbl = `${weekEndDate.getDate()} ${MONTHS_KA[weekEndDate.getMonth()] || ''}`;
+      const summaryHtml = missedWeekCount > 0
+        ? `⚠️ გამოგრჩათ <strong>${missedWeekCount} დღე</strong> • წაკითხულია <strong>${doneWeekCount}/7</strong>`
+        : `✅ კვირის გეგმა: <strong>${doneWeekCount}/7</strong> წაკითხულია`;
+
       blocks.push(`
         <div class="bp-card" style="gap:10px;">
           <div class="bp-head-row">
             <div class="bp-title">☀️ წმინდა წერილების განხილვა</div>
             <span class="bp-plan-pill">${d} ${escapeHtml(mName)}, ${y}</span>
           </div>
-          <p class="muted-small" style="margin:0;">გახსენით დღევანდელი მუხლი და კომენტარი პირდაპირ:</p>
           <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <a class="btn btn-primary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
-            <a class="btn btn-secondary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 160px; text-align:center; text-decoration:none;">📲 JW Library</a>
+            <a class="btn btn-primary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 150px; text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
+            <a class="btn btn-secondary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 150px; text-align:center; text-decoration:none;">📲 JW Library</a>
           </div>
-          <button type="button" class="btn btn-sm ${isDailyDone ? 'btn-secondary' : 'btn-primary'}" data-daily-toggle="${todayIso}" style="align-self:flex-start;">
-            ${isDailyDone ? '✅ დღევანდელი წაკითხულია' : '☑️ დღევანდელი წავიკითხე'}
-          </button>
+          <div class="dt-week-box">
+            <div class="dt-week-head">
+              <span>📅 კვირის გეგმა (${escapeHtml(weekStartLbl)} – ${escapeHtml(weekEndLbl)})</span>
+            </div>
+            <div class="dt-week-summary ${missedWeekCount > 0 ? 'has-missed' : ''}">${summaryHtml}</div>
+            <div class="dt-week-list">${dayRows.join('')}</div>
+          </div>
         </div>`);
     } else if (activeProgTab === 'announcements') {
       const annText = (els.announcementText && els.announcementText.textContent ? els.announcementText.textContent : (state.lastAnnouncementText || '')).trim();
