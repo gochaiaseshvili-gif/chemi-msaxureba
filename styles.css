@@ -2853,6 +2853,44 @@ body.dark .state-badge.pending {
   color: #fcd34d;
 }
 
+.admin-cong-bar {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+
+.admin-cong-bar-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.admin-cong-bar-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.admin-cong-bar-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.admin-cong-bar-row input:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);

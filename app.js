@@ -221,6 +221,7 @@
     cloudSignedOutBox: document.getElementById('cloudSignedOutBox'),
     cloudSignedInBox: document.getElementById('cloudSignedInBox'),
     cloudUserEmail: document.getElementById('cloudUserEmail'),
+    cloudUserCongBadge: document.getElementById('cloudUserCongBadge'),
     googleSignInBtn: document.getElementById('googleSignInBtn'),
     googleSignOutBtn: document.getElementById('googleSignOutBtn'),
     syncNowBtn: document.getElementById('syncNowBtn'),
@@ -228,6 +229,9 @@
     adminModal: document.getElementById('adminModal'),
     closeAdminModalBtn: document.getElementById('closeAdminModalBtn'),
     adminSharedForm: document.getElementById('adminSharedForm'),
+    adminTopCongInput: document.getElementById('adminTopCongInput'),
+    adminCongDatalist: document.getElementById('adminCongDatalist'),
+    adminTopCongSaveBtn: document.getElementById('adminTopCongSaveBtn'),
     adminCongNameInput: document.getElementById('adminCongNameInput'),
     adminAnnouncementInput: document.getElementById('adminAnnouncementInput'),
     adminAnnouncementImgInput: document.getElementById('adminAnnouncementImgInput'),
@@ -283,6 +287,8 @@
     deleteRvBtn: document.getElementById('deleteRvBtn'),
     adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
     adminUserFilters: document.getElementById('adminUserFilters'),
+    adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
+    adminUserCongFilter: document.getElementById('adminUserCongFilter'),
     adminUsersList: document.getElementById('adminUsersList'),
     adminTerritoryForm: document.getElementById('adminTerritoryForm'),
     adminTerrEditId: document.getElementById('adminTerrEditId'),
@@ -3509,6 +3515,9 @@
       const shared = await window.CloudSync.loadSharedCongregation();
 
       if (userData) {
+        if (userData.congregation && typeof userData.congregation === 'string' && userData.congregation.trim()) {
+          state.userCongregation = userData.congregation.trim();
+        }
         if (userData.profile) state.profile = { ...state.profile, ...userData.profile };
         if (userData.months) state.months = { ...userData.months, ...state.months };
         if (Array.isArray(userData.maps) && userData.maps.length > 0 && state.maps.length === 0) {
@@ -3529,6 +3538,7 @@
           state.congName = shared.congName.trim();
           updateWelcomeCongBadge();
         }
+        updateCloudUserCongBadge();
         const text = (shared.announcement || '').trim();
         const img = shared.announcementImage || '';
         state.lastAnnouncementText = text;
@@ -3647,13 +3657,32 @@
     });
   });
 
+  function updateCloudUserCongBadge() {
+    if (!els.cloudUserCongBadge || !window.CloudSync) return;
+    const u = window.CloudSync.getUser();
+    const isAdmin = window.CloudSync.isAdmin();
+    const cong = ((state && state.userCongregation) || (state && state.congName) || getActiveInviteCong() || '').trim();
+    if (u && cong) {
+      els.cloudUserCongBadge.textContent = isAdmin ? `🛡️ ადმინი — 🏛️ ${cong}` : `🏛️ კრება: ${cong}`;
+      els.cloudUserCongBadge.classList.remove('hidden');
+    } else if (u && isAdmin) {
+      els.cloudUserCongBadge.textContent = '🛡️ ადმინი — კრება არ არის არჩეული (აირჩიეთ ადმინის პანელში)';
+      els.cloudUserCongBadge.classList.remove('hidden');
+    } else {
+      els.cloudUserCongBadge.classList.add('hidden');
+    }
+  }
+
   els.adminOpenBtn.addEventListener('click', async () => {
     els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
     els.adminModal.classList.remove('hidden');
     try {
       const shared = await window.CloudSync.loadSharedCongregation();
       if (shared) {
-        if (els.adminCongNameInput) els.adminCongNameInput.value = shared.congName || state.congName || '';
+        const curCong = (shared.congName || state.userCongregation || state.congName || '').trim();
+        if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
+        if (els.adminCongNameInput) els.adminCongNameInput.value = curCong;
+        if (curCong) state.congName = curCong;
         els.adminAnnouncementInput.value = shared.announcement || '';
         setAdminAnnouncementImgUI(shared.announcementImage || '');
         els.adminProgLinkInput.value = shared.progLink || '';
@@ -3739,12 +3768,49 @@
     });
   }
 
+  if (els.adminTopCongSaveBtn && els.adminTopCongInput) {
+    els.adminTopCongSaveBtn.addEventListener('click', async () => {
+      const newCong = els.adminTopCongInput.value.trim();
+      if (!newCong) {
+        showToast('გთხოვთ ჩაწეროთ კრების დასახელება');
+        return;
+      }
+      try {
+        const u = window.CloudSync && window.CloudSync.getUser();
+        state.congName = newCong;
+        state.userCongregation = newCong;
+        if (els.adminCongNameInput) els.adminCongNameInput.value = newCong;
+        saveState();
+        updateWelcomeCongBadge();
+        updateCloudUserCongBadge();
+        await window.CloudSync.saveSharedCongregation({ congName: newCong });
+        if (u && window.CloudSync.setUserCongregation) {
+          await window.CloudSync.setUserCongregation(u.uid, newCong);
+        }
+        await loadAdminUsers();
+        showToast(`კრება შენახულია: 🏛️ ${newCong} ✓`);
+      } catch {
+        showToast('კრების შენახვა ვერ მოხერხდა');
+      }
+    });
+  }
+
   els.adminSharedForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     lastLocalSharedSaveMs = Date.now();
     try {
       const newCongName = els.adminCongNameInput ? els.adminCongNameInput.value.trim() : (state.congName || '');
-      if (newCongName) state.congName = newCongName;
+      if (newCongName) {
+        state.congName = newCongName;
+        state.userCongregation = newCongName;
+        if (els.adminTopCongInput) els.adminTopCongInput.value = newCongName;
+        updateWelcomeCongBadge();
+        updateCloudUserCongBadge();
+        const u = window.CloudSync && window.CloudSync.getUser();
+        if (u && window.CloudSync.setUserCongregation) {
+          window.CloudSync.setUserCongregation(u.uid, newCongName).catch(() => {});
+        }
+      }
       await window.CloudSync.saveSharedCongregation({
         congName: newCongName,
         announcement: els.adminAnnouncementInput.value.trim(),
@@ -3938,18 +4004,53 @@
 
   let cachedAdminUsers = [];
   let adminUserFilter = 'all';
+  let adminUserCongFilterVal = '';
+
+  function refreshAdminCongLists() {
+    const congSet = new Set();
+    if (state.congName && state.congName.trim()) congSet.add(state.congName.trim());
+    if (state.userCongregation && state.userCongregation.trim()) congSet.add(state.userCongregation.trim());
+    for (const u of (cachedAdminUsers || [])) {
+      const c = (u.congregation || '').trim();
+      if (c) congSet.add(c);
+    }
+    const congList = Array.from(congSet).sort((a, b) => a.localeCompare(b, 'ka'));
+    if (els.adminCongDatalist) {
+      els.adminCongDatalist.innerHTML = congList.map(c => `<option value="${escapeHtml(c)}"></option>`).join('');
+    }
+    if (els.adminUserCongFilterWrap && els.adminUserCongFilter) {
+      const showFilter = congList.length >= 1;
+      els.adminUserCongFilterWrap.classList.toggle('hidden', !showFilter);
+      if (showFilter) {
+        const opts = ['<option value="">🏛️ ყველა კრება</option>'];
+        for (const c of congList) {
+          opts.push(`<option value="${escapeHtml(c)}" ${c === adminUserCongFilterVal ? 'selected' : ''}>🏛️ ${escapeHtml(c)}</option>`);
+        }
+        opts.push(`<option value="__none__" ${adminUserCongFilterVal === '__none__' ? 'selected' : ''}>— კრების გარეშე</option>`);
+        els.adminUserCongFilter.innerHTML = opts.join('');
+      }
+    }
+  }
 
   function renderAdminUsersList() {
+    refreshAdminCongLists();
     const users = cachedAdminUsers || [];
     const superAdmins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
     const isRowAdmin = (u) => (u.email && superAdmins.includes(u.email.toLowerCase())) || u.role === 'admin';
     const isRowApproved = (u) => isRowAdmin(u) || u.approved === true;
 
+    const congFiltered = users.filter(u => {
+      if (!adminUserCongFilterVal) return true;
+      const c = (u.congregation || '').trim();
+      if (adminUserCongFilterVal === '__none__') return !c;
+      return c.toLowerCase() === adminUserCongFilterVal.toLowerCase();
+    });
+
     const counts = {
-      all: users.length,
-      pending: users.filter(u => !u.blocked && !isRowApproved(u)).length,
-      approved: users.filter(u => !u.blocked && isRowApproved(u)).length,
-      blocked: users.filter(u => Boolean(u.blocked)).length
+      all: congFiltered.length,
+      pending: congFiltered.filter(u => !u.blocked && !isRowApproved(u)).length,
+      approved: congFiltered.filter(u => !u.blocked && isRowApproved(u)).length,
+      blocked: congFiltered.filter(u => Boolean(u.blocked)).length
     };
 
     if (els.adminUserFilters) {
@@ -3966,7 +4067,7 @@
       });
     }
 
-    const filtered = users.filter(u => {
+    const filtered = congFiltered.filter(u => {
       if (adminUserFilter === 'pending') return !u.blocked && !isRowApproved(u);
       if (adminUserFilter === 'approved') return !u.blocked && isRowApproved(u);
       if (adminUserFilter === 'blocked') return Boolean(u.blocked);
@@ -3989,7 +4090,10 @@
       const statusBadge = isBlocked
         ? ' <span class="state-badge danger">🚫 დაბლოკილი</span>'
         : (!approved ? ' <span class="state-badge pending">⏳ მოლოდინში</span>' : '');
-      const congBadge = congName ? ` <span class="cong-member-pill">🏛️ ${escapeHtml(congName)}</span>` : '';
+      const congBadge = congName
+        ? ` <span class="cong-member-pill">🏛️ ${escapeHtml(congName)}</span>`
+        : '';
+      const congBtn = `<button class="btn btn-sm btn-secondary" type="button" data-cong-uid="${u.uid}" data-cong-cur="${escapeHtml(congName)}" title="კრების მითითება / შეცვლა">🏛️ ${congName ? 'შეცვლა' : 'კრება'}</button>`;
       const approveBtn = (!isUserAdmin && !isBlocked)
         ? `<button class="btn btn-sm ${approved ? 'btn-secondary' : 'btn-success'}" type="button" data-approve-uid="${u.uid}" data-approved="${approved}">
              ${approved ? 'მოლოდინში' : '✅ დადასტურება'}
@@ -3997,7 +4101,7 @@
         : '';
       const adminToggleBtn = isSuperAdmin
         ? ''
-        : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-admin-uid="${u.uid}" data-is-admin="${isUserAdmin}">
+        : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-admin-uid="${u.uid}" data-is-admin="${isUserAdmin}" data-cong-cur="${escapeHtml(congName)}">
              ${isUserAdmin ? '👤 ჩამორთმევა' : '🛡️ ადმინი'}
            </button>`;
       return `
@@ -4007,6 +4111,7 @@
             <div class="admin-row-sub">${escapeHtml(u.email || '')}</div>
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+            ${congBtn}
             ${approveBtn}
             ${adminToggleBtn}
             <button class="btn btn-sm ${isBlocked ? 'btn-success' : 'btn-danger'}" type="button" data-block-uid="${u.uid}" data-blocked="${isBlocked}">
@@ -4015,6 +4120,28 @@
           </div>
         </div>`;
     }).join('');
+
+    els.adminUsersList.querySelectorAll('[data-cong-uid]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uid = btn.dataset.congUid;
+        const cur = btn.dataset.congCur || state.congName || '';
+        const entered = prompt('მიუთითეთ რომელი კრებაა (მაგ: ჭიათურა):', cur);
+        if (entered === null) return;
+        const clean = entered.trim();
+        try {
+          await window.CloudSync.setUserCongregation(uid, clean);
+          const myUid = window.CloudSync.getUser() && window.CloudSync.getUser().uid;
+          if (myUid === uid) {
+            state.userCongregation = clean;
+            updateCloudUserCongBadge();
+          }
+          await loadAdminUsers();
+          showToast(clean ? `კრება მიენიჭა: 🏛️ ${clean}` : 'კრების ჩანაწერი გასუფთავდა');
+        } catch {
+          showToast('კრების შეცვლა ვერ მოხერხდა');
+        }
+      });
+    });
 
     els.adminUsersList.querySelectorAll('[data-approve-uid]').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -4034,7 +4161,14 @@
       btn.addEventListener('click', async () => {
         const uid = btn.dataset.adminUid;
         const makeAdmin = btn.dataset.isAdmin !== 'true';
+        const curCong = btn.dataset.congCur || '';
         try {
+          if (makeAdmin) {
+            const pickedCong = prompt('რომელი კრების ადმინი იქნება? (მაგ: ჭიათურა):', curCong || state.congName || '');
+            if (pickedCong === null) return;
+            const cleanCong = pickedCong.trim();
+            if (cleanCong) await window.CloudSync.setUserCongregation(uid, cleanCong);
+          }
           await window.CloudSync.setUserAdminRole(uid, makeAdmin);
           await loadAdminUsers();
           showToast(makeAdmin ? 'მიენიჭა ადმინის უფლება 🛡️' : 'ადმინის უფლება მოიხსნა');
@@ -4052,6 +4186,13 @@
         await loadAdminUsers();
         showToast(nextBlocked ? 'მომხმარებელი დაიბლოკა' : 'წვდომა აღდგა');
       });
+    });
+  }
+
+  if (els.adminUserCongFilter) {
+    els.adminUserCongFilter.addEventListener('change', () => {
+      adminUserCongFilterVal = els.adminUserCongFilter.value || '';
+      renderAdminUsersList();
     });
   }
 

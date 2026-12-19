@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=136">
+  <link rel="stylesheet" href="./styles.css?v=137">
 </head>
 <body>
   <div class="app-shell">
@@ -378,6 +378,7 @@
               <span id="cloudUserEmail" class="muted-label"></span>
               <button id="googleSignOutBtn" class="btn btn-sm btn-ghost" type="button">გასვლა</button>
             </div>
+            <div id="cloudUserCongBadge" class="cong-invite-badge hidden" style="margin-top:8px; margin-bottom:0;"></div>
             <button id="syncNowBtn" class="btn btn-secondary btn-full" style="margin-top:8px;" type="button">
               🔄 სინქრონიზაცია ახლავე
             </button>
@@ -925,6 +926,15 @@
         <button id="closeAdminModalBtn" class="icon-btn" type="button">✕</button>
       </div>
 
+      <div id="adminCongMenuBar" class="admin-cong-bar">
+        <div class="admin-cong-bar-label">🏛️ რომელი კრების ადმინი ხართ:</div>
+        <div class="admin-cong-bar-row">
+          <input id="adminTopCongInput" list="adminCongDatalist" type="text" placeholder="მაგ: ჭიათურა">
+          <datalist id="adminCongDatalist"></datalist>
+          <button id="adminTopCongSaveBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
+        </div>
+      </div>
+
       <div class="admin-tabs admin-tabs-4">
         <button class="admin-tab active" data-admin-tab="admin-tab-shared" type="button">📢 კრება</button>
         <button class="admin-tab" data-admin-tab="admin-tab-territories" type="button">🗺️ უბნები</button>
@@ -1123,6 +1133,11 @@
           <button class="admin-filter-chip" data-user-filter="approved" type="button">✅ დადასტ.</button>
           <button class="admin-filter-chip" data-user-filter="blocked" type="button">🚫 დაბლოკ.</button>
         </div>
+        <div id="adminUserCongFilterWrap" class="hidden" style="margin-bottom:8px;">
+          <select id="adminUserCongFilter" class="bp-select" style="width:100%;" aria-label="კრებით ფილტრაცია">
+            <option value="">🏛️ ყველა კრება</option>
+          </select>
+        </div>
         <div id="adminUsersList" class="admin-list"></div>
       </div>
     </div>
@@ -1253,8 +1268,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=136"></script>
-  <script src="./songs-ka.js?v=136"></script>
-  <script src="./app.js?v=136"></script>
+  <script src="./firebase-sync.js?v=137"></script>
+  <script src="./songs-ka.js?v=137"></script>
+  <script src="./app.js?v=137"></script>
 </body>
 </html>
