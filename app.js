@@ -2253,7 +2253,22 @@
   });
 
   // Congregation Meeting Program
-  let activeProgTab = 'midweek';
+  function getDefaultProgTab() {
+    const day = new Date().getDay();
+    return (day === 0 || day === 6) ? 'weekend' : 'midweek';
+  }
+  let activeProgTab = getDefaultProgTab();
+  let lastProgAutoDay = new Date().toDateString();
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    const todayStr = new Date().toDateString();
+    if (todayStr !== lastProgAutoDay) {
+      lastProgAutoDay = todayStr;
+      activeProgTab = getDefaultProgTab();
+      renderProgram();
+    }
+  });
 
   function renderProgram() {
     const p = state.program || defaultState().program;
