@@ -2627,14 +2627,23 @@
            </div>`
         : '';
       if (visibleList.length > 0) {
+        const WEEKDAYS_FULL_KA = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
+        const formatIsoDateKa = (isoStr) => {
+          const m = String(isoStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+          if (!m) return '';
+          const dt = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+          if (isNaN(dt.getTime())) return '';
+          return `${WEEKDAYS_FULL_KA[dt.getDay()]}, ${dt.getDate()} ${MONTHS_KA[dt.getMonth()] || ''}, ${dt.getFullYear()}`;
+        };
         const cardsHtml = visibleList.map(a => {
           const isExpired = Boolean(a.expiresAt && a.expiresAt < todayIso);
           const createdDt = a.createdAt ? new Date(a.createdAt) : null;
-          const dateLbl = (createdDt && !isNaN(createdDt.getTime()))
+          const eventDateLbl = a.expiresAt ? formatIsoDateKa(a.expiresAt) : '';
+          const dateLbl = eventDateLbl || ((createdDt && !isNaN(createdDt.getTime()))
             ? `${createdDt.getDate()} ${MONTHS_KA[createdDt.getMonth()] || ''}`
-            : '';
-          const expLbl = a.expiresAt
-            ? `<span class="ann-item-expiry ${isExpired ? 'expired' : ''}">${isExpired ? '⏰ ვადაგასულია' : `⏰ ${escapeHtml(a.expiresAt)}-მდე`}</span>`
+            : '');
+          const expLbl = isExpired
+            ? '<span class="ann-item-expiry expired">⏰ ვადაგასულია</span>'
             : '';
           const actionsHtml = canEditAnn
             ? `<div class="ann-item-actions">
