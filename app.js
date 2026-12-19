@@ -6605,7 +6605,8 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderProgram();
       }
-      const notifBody = text || 'ახალი განცხადება / ფოტო კრებისთვის';
+      const notifText = (state.lastAnnouncementText || shared.announcement || '').trim();
+      const notifBody = notifText || 'ახალი განცხადება / ფოტო კრებისთვის';
       playMessageNotificationSound();
       showToast(`📢 კრების განცხადება: ${notifBody.slice(0, 45)}`);
       showSystemNotification('📢 კრების განცხადება', notifBody, 'cong_shared');
