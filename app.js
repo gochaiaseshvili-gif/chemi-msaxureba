@@ -35,6 +35,7 @@
     adminOpenBtn: document.getElementById('adminOpenBtn'),
     installBtn: document.getElementById('installBtn'),
     announcementBanner: document.getElementById('announcementBanner'),
+    editEventsBannerBtn: document.getElementById('editEventsBannerBtn'),
     announcementText: document.getElementById('announcementText'),
     announcementImage: document.getElementById('announcementImage'),
     announcementAudioPlayer: document.getElementById('announcementAudioPlayer'),
@@ -2616,35 +2617,20 @@
         </div>`);
     } else if (activeProgTab === 'announcements') {
       const canEditAnn = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
-      const todayIso = getTodayIsoLocal();
       const allList = Array.isArray(currentAnnouncementsList) ? currentAnnouncementsList : [];
-      const visibleList = canEditAnn
-        ? allList
-        : allList.filter(a => !a.expiresAt || a.expiresAt >= todayIso);
-      const addBtnHtml = canEditAnn
-        ? `<div style="display:flex; justify-content:flex-end; margin-bottom:2px;">
-             <button type="button" class="btn btn-sm btn-primary" data-open-announcement-new>➕ ახალი განცხადება</button>
-           </div>`
-        : '';
-      if (visibleList.length > 0) {
-        const WEEKDAYS_FULL_KA = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
-        const formatIsoDateKa = (isoStr) => {
-          const m = String(isoStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-          if (!m) return '';
-          const dt = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
-          if (isNaN(dt.getTime())) return '';
-          return `${WEEKDAYS_FULL_KA[dt.getDay()]}, ${dt.getDate()} ${MONTHS_KA[dt.getMonth()] || ''}, ${dt.getFullYear()}`;
-        };
-        const cardsHtml = visibleList.map(a => {
-          const isExpired = Boolean(a.expiresAt && a.expiresAt < todayIso);
+      // Show ONLY regular/temporary announcements here (scheduled events with expiresAt appear in top "მომავალი ღონისძიებები" box)
+      const regularList = allList.filter(a => !a.expiresAt && !a.hideHeaderDate);
+      const headerRowHtml = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+          <span style="font-size:0.86rem; font-weight:800; color:var(--text);">📢 კრების განცხადებები</span>
+          ${canEditAnn ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-new>➕ ახალი განცხადება</button>` : ''}
+        </div>`;
+      if (regularList.length > 0) {
+        const cardsHtml = regularList.map(a => {
           const createdDt = a.createdAt ? new Date(a.createdAt) : null;
-          const eventDateLbl = a.hideHeaderDate ? '' : (a.expiresAt ? formatIsoDateKa(a.expiresAt) : '');
-          const dateLbl = a.customHeader || eventDateLbl || ((createdDt && !isNaN(createdDt.getTime()))
+          const dateLbl = a.customHeader || ((createdDt && !isNaN(createdDt.getTime()))
             ? `${createdDt.getDate()} ${MONTHS_KA[createdDt.getMonth()] || ''}`
             : '');
-          const expLbl = isExpired
-            ? '<span class="ann-item-expiry expired">⏰ ვადაგასულია</span>'
-            : '';
           const actionsHtml = canEditAnn
             ? `<div class="ann-item-actions">
                  <button type="button" class="btn btn-sm btn-secondary" data-edit-ann-id="${escapeHtml(a.id)}" title="შესწორება">✏️</button>
@@ -2652,10 +2638,9 @@
                </div>`
             : '';
           return `
-            <div class="ann-item-card ${isExpired ? 'expired' : ''}">
+            <div class="ann-item-card">
               <div class="ann-item-head">
                 <span class="ann-item-date">📢 ${escapeHtml(dateLbl)}</span>
-                ${expLbl}
               </div>
               ${a.text ? `<div class="announcement-text" style="white-space:pre-wrap; font-size:0.86rem;">${escapeHtml(a.text)}</div>` : ''}
               ${a.image ? `<img class="announcement-img" src="${escapeHtml(a.image)}" alt="განცხადების ფოტო" data-prog-ann-img>` : ''}
@@ -2664,13 +2649,12 @@
               ${actionsHtml}
             </div>`;
         }).join('');
-        blocks.push(`${addBtnHtml}<div class="ann-cards-grid ${visibleList.length === 1 ? 'single' : ''}">${cardsHtml}</div>`);
+        blocks.push(`${headerRowHtml}<div class="ann-cards-grid ${regularList.length === 1 ? 'single' : ''}">${cardsHtml}</div>`);
       } else {
         blocks.push(`
-          <div class="bp-card" style="gap:10px; align-items:center; text-align:center;">
-            <div style="font-size:1.8rem;">📢</div>
-            <p class="muted-small" style="margin:0;">განცხადებები ჯერ არ არის გამოქვეყნებული.</p>
-            ${canEditAnn ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-new>➕ ახალი განცხადება</button>` : ''}
+          ${headerRowHtml}
+          <div class="bp-card" style="gap:8px; align-items:center; text-align:center;">
+            <p class="muted-small" style="margin:0;">დროებითი განცხადებები ჯერ არ არის.</p>
           </div>`);
       }
     } else if (activeProgTab === 'midweek') {
@@ -3151,35 +3135,45 @@
       </a>`;
   }
 
+  let currentEventsBannerId = '';
+
   function applyAnnouncementUI(shared) {
     if (!shared) return;
     currentAnnouncementsList = normalizeAnnouncementsFromShared(shared);
     const todayIso = getTodayIsoLocal();
-    const activeList = currentAnnouncementsList.filter(a => !a.expiresAt || a.expiresAt >= todayIso);
-    const first = activeList[0] || null;
+    const canEditAnn = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
+    // Top box ("📅 მომავალი ღონისძიებები") shows ONLY active scheduled events (with expiresAt / hideHeaderDate)
+    const eventItems = currentAnnouncementsList.filter(a => (a.expiresAt || a.hideHeaderDate) && (!a.expiresAt || a.expiresAt >= todayIso));
+    const regularItems = currentAnnouncementsList.filter(a => !a.expiresAt && !a.hideHeaderDate);
+    const topEvent = eventItems[0] || null;
+    const firstRegular = regularItems[0] || null;
 
-    const text = first ? (first.text || '').trim() : '';
-    const img = first ? (first.image || '') : '';
-    const audio = first ? (first.audio || '') : '';
-    const fileObj = first && first.file && first.file.data ? first.file : null;
-    state.lastAnnouncementText = text;
-    state.lastAnnouncementImage = img;
-    currentAnnAudio = audio;
-    currentAnnFile = fileObj;
+    currentEventsBannerId = topEvent ? topEvent.id : '';
+    state.lastAnnouncementText = firstRegular ? (firstRegular.text || '').trim() : '';
+    state.lastAnnouncementImage = firstRegular ? (firstRegular.image || '') : '';
+    currentAnnAudio = firstRegular ? (firstRegular.audio || '') : '';
+    currentAnnFile = firstRegular && firstRegular.file && firstRegular.file.data ? firstRegular.file : null;
 
-    const hasAny = activeList.length > 0;
-    if (hasAny) {
-      const moreCount = activeList.length - 1;
-      const bannerText = moreCount > 0
-        ? `${text ? text + '\n\n' : ''}➕ კიდევ ${moreCount} განცხადება — სანახავად გახსენით „📢 განცხადებები“`
-        : text;
-      els.announcementText.textContent = bannerText;
-      els.announcementText.classList.toggle('hidden', !bannerText);
-      if (img) {
-        els.announcementImage.src = img;
+    if (els.editEventsBannerBtn) {
+      els.editEventsBannerBtn.classList.toggle('hidden', !canEditAnn);
+    }
+
+    if (eventItems.length > 0) {
+      const combinedText = eventItems
+        .map(ev => (ev.text || '').trim())
+        .filter(Boolean)
+        .join('\n\n');
+      const firstImg = (eventItems.find(ev => ev.image) || {}).image || '';
+      const firstAudio = (eventItems.find(ev => ev.audio) || {}).audio || '';
+      const firstFile = (eventItems.find(ev => ev.file && ev.file.data) || {}).file || null;
+
+      els.announcementText.textContent = combinedText;
+      els.announcementText.classList.toggle('hidden', !combinedText);
+      if (firstImg) {
+        els.announcementImage.src = firstImg;
         els.announcementImage.classList.remove('hidden');
         if (els.announcementImgDeleteBtn) {
-          els.announcementImgDeleteBtn.classList.toggle('hidden', !(window.CloudSync && window.CloudSync.hasAdminPerm('congregation')));
+          els.announcementImgDeleteBtn.classList.toggle('hidden', !canEditAnn);
         }
       } else {
         els.announcementImage.src = '';
@@ -3187,8 +3181,8 @@
         if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
       }
       if (els.announcementAudioPlayer) {
-        if (audio) {
-          els.announcementAudioPlayer.src = audio;
+        if (firstAudio) {
+          els.announcementAudioPlayer.src = firstAudio;
           els.announcementAudioPlayer.classList.remove('hidden');
         } else {
           els.announcementAudioPlayer.removeAttribute('src');
@@ -3196,8 +3190,8 @@
         }
       }
       if (els.announcementFileWrap) {
-        if (fileObj) {
-          els.announcementFileWrap.innerHTML = renderAnnouncementFileCardHtml(fileObj);
+        if (firstFile) {
+          els.announcementFileWrap.innerHTML = renderAnnouncementFileCardHtml(firstFile);
           els.announcementFileWrap.classList.remove('hidden');
         } else {
           els.announcementFileWrap.innerHTML = '';
@@ -3208,6 +3202,12 @@
     } else {
       els.announcementBanner.classList.add('hidden');
     }
+  }
+
+  if (els.editEventsBannerBtn) {
+    els.editEventsBannerBtn.addEventListener('click', () => {
+      openAdminAnnouncementEditor(currentEventsBannerId || '');
+    });
   }
 
   function refreshAnnEditorPreviews() {
