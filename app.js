@@ -1601,7 +1601,7 @@
   }
   updateWelcomeCongBadge();
 
-  function openShareAppModal(overrideCong = '') {
+  function buildShareAppPayload(overrideCong = '') {
     const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
@@ -1609,6 +1609,24 @@
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+    return { cong, appUrl, shareText };
+  }
+
+  async function shareAppWithNativePicker(overrideCong = '') {
+    const { cong, appUrl, shareText } = buildShareAppPayload(overrideCong);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: appUrl });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    openShareAppModal(cong);
+  }
+
+  function openShareAppModal(overrideCong = '') {
+    const { cong, appUrl, shareText } = buildShareAppPayload(overrideCong);
     if (els.shareAppCongHint) {
       if (cong) {
         els.shareAppCongHint.textContent = `🏛️ მოწვევის ბმული კრებისთვის: ${cong}`;
@@ -1631,8 +1649,8 @@
     if (els.shareAppModal) els.shareAppModal.classList.remove('hidden');
   }
 
-  if (els.shareAppTopBtn) els.shareAppTopBtn.addEventListener('click', openShareAppModal);
-  if (els.shareAppBtn) els.shareAppBtn.addEventListener('click', openShareAppModal);
+  if (els.shareAppTopBtn) els.shareAppTopBtn.addEventListener('click', () => shareAppWithNativePicker());
+  if (els.shareAppBtn) els.shareAppBtn.addEventListener('click', () => shareAppWithNativePicker());
   if (els.closeShareAppModalBtn) {
     els.closeShareAppModalBtn.addEventListener('click', () => els.shareAppModal.classList.add('hidden'));
   }
@@ -1658,11 +1676,12 @@
   }
   if (els.nativeShareAppBtn) {
     els.nativeShareAppBtn.addEventListener('click', async () => {
-      const appUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
-      const shareText = 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
+      const urlVal = (els.shareAppUrlInput && els.shareAppUrlInput.value) || '';
+      const { appUrl, shareText } = buildShareAppPayload();
+      const finalUrl = urlVal || appUrl;
       if (!navigator.share) return;
       try {
-        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: appUrl });
+        await navigator.share({ title: 'ჩემი მსახურება', text: shareText, url: finalUrl });
       } catch {}
     });
   }
@@ -4022,7 +4041,7 @@
   if (els.adminCongShareLinkBtn) {
     els.adminCongShareLinkBtn.addEventListener('click', () => {
       const typed = ((els.adminTopCongInput && els.adminTopCongInput.value) || state.congName || '').trim();
-      openShareAppModal(typed);
+      shareAppWithNativePicker(typed);
     });
   }
 
