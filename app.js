@@ -2589,6 +2589,10 @@
     } else if (activeProgTab === 'announcements') {
       const annText = (els.announcementText && els.announcementText.textContent ? els.announcementText.textContent : (state.lastAnnouncementText || '')).trim();
       const annImg = (els.announcementImage && !els.announcementImage.classList.contains('hidden') && els.announcementImage.getAttribute('src')) || state.lastAnnouncementImage || '';
+      const canEditAnn = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
+      const editAnnBtnHtml = canEditAnn
+        ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit style="align-self:flex-start;">✍️ ${annText || annImg ? 'განცხადების რედაქტირება' : 'განცხადების დაწერა'}</button>`
+        : '';
       if (annText || annImg) {
         blocks.push(`
           <div class="bp-card" style="gap:10px;">
@@ -2597,12 +2601,14 @@
             </div>
             ${annText ? `<div class="announcement-text" style="white-space:pre-wrap;">${escapeHtml(annText)}</div>` : ''}
             ${annImg ? `<img class="announcement-img" src="${escapeHtml(annImg)}" alt="კრების განცხადების ფოტო" data-prog-ann-img style="cursor:pointer;">` : ''}
+            ${editAnnBtnHtml}
           </div>`);
       } else {
         blocks.push(`
-          <div class="bp-card" style="gap:8px; text-align:center;">
+          <div class="bp-card" style="gap:10px; align-items:center; text-align:center;">
             <div style="font-size:1.8rem;">📢</div>
             <p class="muted-small" style="margin:0;">განცხადებები ჯერ არ არის გამოქვეყნებული.</p>
+            ${canEditAnn ? `<button type="button" class="btn btn-sm btn-primary" data-open-announcement-edit>✍️ განცხადების დაწერა</button>` : ''}
           </div>`);
       }
     } else if (activeProgTab === 'midweek') {
@@ -2958,7 +2964,33 @@
     return `${s.name} ${s.ch} – ${e.name} ${e.ch}`;
   }
 
+  function openAdminAnnouncementEditor() {
+    if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
+      showToast('განცხადების დაწერის უფლება არ გაქვთ');
+      return;
+    }
+    if (els.adminOpenBtn) {
+      els.adminOpenBtn.click();
+    }
+    setTimeout(() => {
+      document.querySelectorAll('.admin-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+      const sharedTabBtn = document.querySelector('.admin-tab[data-admin-tab="admin-tab-shared"]');
+      const sharedPanel = document.getElementById('admin-tab-shared');
+      if (sharedTabBtn) sharedTabBtn.classList.add('active');
+      if (sharedPanel) sharedPanel.classList.add('active');
+      if (els.adminAnnouncementInput) {
+        els.adminAnnouncementInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        els.adminAnnouncementInput.focus();
+      }
+    }, 120);
+  }
+
   els.programView.addEventListener('click', (e) => {
+    if (e.target.closest('[data-open-announcement-edit]')) {
+      openAdminAnnouncementEditor();
+      return;
+    }
     const annImgEl = e.target.closest('[data-prog-ann-img]');
     if (annImgEl && annImgEl.src) {
       openImageViewer('📢 კრების განცხადება', [annImgEl.src], 0);
@@ -3452,7 +3484,13 @@
     els.programModal.classList.remove('hidden');
   }
 
-  els.editProgramBtn.addEventListener('click', openProgramModal);
+  els.editProgramBtn.addEventListener('click', () => {
+    if (activeProgTab === 'announcements') {
+      openAdminAnnouncementEditor();
+      return;
+    }
+    openProgramModal();
+  });
   if (els.adminOpenProgramBtn) {
     els.adminOpenProgramBtn.addEventListener('click', () => {
       els.adminModal.classList.add('hidden');
@@ -4155,9 +4193,12 @@
           window.CloudSync.setUserCongregation(u.uid, newCongName).catch(() => {});
         }
       }
+      const newAnnText = els.adminAnnouncementInput.value.trim();
+      state.lastAnnouncementText = newAnnText;
+      state.lastAnnouncementImage = adminPendingAnnouncementImg;
       await window.CloudSync.saveSharedCongregation({
         congName: newCongName,
-        announcement: els.adminAnnouncementInput.value.trim(),
+        announcement: newAnnText,
         announcementImage: adminPendingAnnouncementImg,
         progLink: els.adminProgLinkInput.value.trim(),
         weekTitle: els.adminWeekTitleInput.value.trim(),
@@ -4165,6 +4206,7 @@
         bibleReader: els.adminBibleReaderInput ? els.adminBibleReaderInput.value.trim() : ''
       });
       await pullCloudData(window.CloudSync.getUser());
+      renderProgram();
       showToast('გამოქვეყნდა ყველასთვის 📢');
     } catch {
       showToast('შენახვა ვერ მოხერხდა');
