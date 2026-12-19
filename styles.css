@@ -2956,6 +2956,104 @@ body.dark .state-badge.super-admin {
   color: #fde68a;
 }
 
+/* Excel-style My Group Table (22 rows) */
+.excel-group-wrap {
+  border: 1.5px solid #94a3b8;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.excel-group-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.excel-group-table th {
+  background: #e2e8f0;
+  color: #1e293b;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 6px 8px;
+  border-bottom: 1.5px solid #94a3b8;
+  border-right: 1px solid #94a3b8;
+  text-align: left;
+}
+
+.excel-group-table th:first-child {
+  width: 40px;
+  text-align: center;
+}
+
+.excel-group-table th:last-child {
+  border-right: none;
+}
+
+.excel-group-table td {
+  border-bottom: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+  padding: 0;
+  height: 36px;
+}
+
+.excel-group-table td:last-child {
+  border-right: none;
+}
+
+.excel-group-table tr:last-child td {
+  border-bottom: none;
+}
+
+.excel-group-table tbody tr:nth-child(even) td {
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.excel-group-num {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: #f1f5f9 !important;
+  user-select: none;
+}
+
+.excel-group-input {
+  width: 100%;
+  height: 35px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  padding: 4px 10px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.excel-group-input:focus {
+  background: rgba(59, 130, 246, 0.08);
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+body.dark .excel-group-wrap {
+  border-color: #475569;
+}
+
+body.dark .excel-group-table th {
+  background: #1e293b;
+  color: #e2e8f0;
+  border-color: #475569;
+}
+
+body.dark .excel-group-table td {
+  border-color: #334155;
+}
+
+body.dark .excel-group-num {
+  background: #0f172a !important;
+  color: #94a3b8;
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);

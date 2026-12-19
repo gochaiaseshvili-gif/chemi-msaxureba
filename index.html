@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=139">
+  <link rel="stylesheet" href="./styles.css?v=140">
 </head>
 <body>
   <div class="app-shell">
@@ -44,7 +44,7 @@
     <main class="app-main">
       <!-- TAB 1: PERSONAL SPACE (პირადი სივრცე) -->
       <section id="tab-home" class="tab-panel">
-        <div class="territory-mode-bar cols-3" style="margin-bottom: 10px;">
+        <div id="personalModeBar" class="territory-mode-bar cols-3" style="margin-bottom: 10px;">
           <button id="showPersonalBibleBtn" class="terr-mode-btn" type="button">
             📖 ბიბლია
           </button>
@@ -54,10 +54,27 @@
           <button id="showPersonalNotesBtn" class="terr-mode-btn" type="button">
             📝 ჩანაწერები
           </button>
+          <button id="showPersonalMyGroupBtn" class="terr-mode-btn hidden" type="button">
+            👥 ჩემი ჯგუფი
+          </button>
         </div>
 
         <div id="personalBiblePanel" class="hidden">
           <div id="personalBibleView" class="program-view" style="gap:10px;"></div>
+        </div>
+
+        <div id="personalMyGroupPanel" class="hidden">
+          <div class="card">
+            <div class="card-header-row" style="margin-bottom:8px;">
+              <h2 style="margin:0;">👥 ჩემი ჯგუფი</h2>
+              <div style="display:flex; gap:6px;">
+                <button id="copyMyGroupBtn" class="btn btn-sm btn-secondary" type="button">📋 კოპირება</button>
+                <button id="saveMyGroupBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
+              </div>
+            </div>
+            <div id="myGroupExcelWrap" class="excel-group-wrap"></div>
+            <p id="myGroupCountLabel" class="muted-small" style="margin:8px 0 0; text-align:right;"></p>
+          </div>
         </div>
 
         <div id="personalServicePanel">
@@ -1313,8 +1330,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=139"></script>
-  <script src="./songs-ka.js?v=139"></script>
-  <script src="./app.js?v=139"></script>
+  <script src="./firebase-sync.js?v=140"></script>
+  <script src="./songs-ka.js?v=140"></script>
+  <script src="./app.js?v=140"></script>
 </body>
 </html>

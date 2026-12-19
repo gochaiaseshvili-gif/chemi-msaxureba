@@ -258,13 +258,20 @@
     adminMeetingsList: document.getElementById('adminMeetingsList'),
     serviceMeetingsCard: document.getElementById('serviceMeetingsCard'),
     serviceMeetingsList: document.getElementById('serviceMeetingsList'),
+    personalModeBar: document.getElementById('personalModeBar'),
     showPersonalBibleBtn: document.getElementById('showPersonalBibleBtn'),
     showPersonalServiceBtn: document.getElementById('showPersonalServiceBtn'),
     showPersonalNotesBtn: document.getElementById('showPersonalNotesBtn'),
+    showPersonalMyGroupBtn: document.getElementById('showPersonalMyGroupBtn'),
     personalBiblePanel: document.getElementById('personalBiblePanel'),
     personalBibleView: document.getElementById('personalBibleView'),
     personalServicePanel: document.getElementById('personalServicePanel'),
     personalNotesPanel: document.getElementById('personalNotesPanel'),
+    personalMyGroupPanel: document.getElementById('personalMyGroupPanel'),
+    myGroupExcelWrap: document.getElementById('myGroupExcelWrap'),
+    myGroupCountLabel: document.getElementById('myGroupCountLabel'),
+    saveMyGroupBtn: document.getElementById('saveMyGroupBtn'),
+    copyMyGroupBtn: document.getElementById('copyMyGroupBtn'),
     showNotesTabBtn: document.getElementById('showNotesTabBtn'),
     showRvTabBtn: document.getElementById('showRvTabBtn'),
     rvCountBadge: document.getElementById('rvCountBadge'),
@@ -863,16 +870,117 @@
     showToast('ჩანაწერი წაიშალა');
   });
 
-  // Personal Space switcher (📖 ბიბლიის კითხვა | ⏱️ მსახურება | 📝 ჩანაწერები)
+  // Personal Space switcher (📖 ბიბლია | ⏱️ მსახურება | 📝 ჩანაწერები | 👥 ჩემი ჯგუფი)
+  function getMyGroupRows() {
+    const raw = state.schedule && Array.isArray(state.schedule.myGroup) ? state.schedule.myGroup : [];
+    const rows = Array.from({ length: 22 }, (_, i) => (typeof raw[i] === 'string' ? raw[i] : ''));
+    return rows;
+  }
+
+  function updateMyGroupCount() {
+    if (!els.myGroupCountLabel) return;
+    const filled = getMyGroupRows().filter(x => x.trim().length > 0).length;
+    els.myGroupCountLabel.textContent = `შევსებულია: ${filled} / 22`;
+  }
+
+  function renderMyGroupTable() {
+    if (!els.myGroupExcelWrap) return;
+    const rows = getMyGroupRows();
+    const tbody = rows.map((val, idx) => `
+      <tr>
+        <td class="excel-group-num">${idx + 1}</td>
+        <td><input type="text" class="excel-group-input" data-group-row="${idx}" value="${escapeHtml(val)}" placeholder="სახელი და გვარი"></td>
+      </tr>`).join('');
+    els.myGroupExcelWrap.innerHTML = `
+      <table class="excel-group-table">
+        <thead>
+          <tr><th>№</th><th>სახელი და გვარი</th></tr>
+        </thead>
+        <tbody>${tbody}</tbody>
+      </table>`;
+    updateMyGroupCount();
+  }
+
+  let myGroupSaveTimer = null;
+  function commitMyGroupFromInputs(showMsg = false) {
+    if (!els.myGroupExcelWrap) return;
+    const inputs = els.myGroupExcelWrap.querySelectorAll('[data-group-row]');
+    if (!state.schedule || typeof state.schedule !== 'object') state.schedule = {};
+    const rows = Array.from({ length: 22 }, () => '');
+    inputs.forEach(inp => {
+      const idx = parseInt(inp.dataset.groupRow, 10);
+      if (idx >= 0 && idx < 22) rows[idx] = inp.value.trim().slice(0, 120);
+    });
+    state.schedule.myGroup = rows;
+    saveState();
+    updateMyGroupCount();
+    if (showMsg) showToast('ჯგუფის სია შენახულია ✓');
+  }
+
+  if (els.myGroupExcelWrap) {
+    els.myGroupExcelWrap.addEventListener('input', (e) => {
+      if (!e.target.closest('[data-group-row]')) return;
+      clearTimeout(myGroupSaveTimer);
+      myGroupSaveTimer = setTimeout(() => commitMyGroupFromInputs(false), 500);
+    });
+    els.myGroupExcelWrap.addEventListener('keydown', (e) => {
+      const inp = e.target.closest('[data-group-row]');
+      if (!inp || e.key !== 'Enter') return;
+      e.preventDefault();
+      const idx = parseInt(inp.dataset.groupRow, 10);
+      const next = els.myGroupExcelWrap.querySelector(`[data-group-row="${idx + 1}"]`);
+      if (next) next.focus();
+      else commitMyGroupFromInputs(true);
+    });
+  }
+  if (els.saveMyGroupBtn) {
+    els.saveMyGroupBtn.addEventListener('click', () => commitMyGroupFromInputs(true));
+  }
+  if (els.copyMyGroupBtn) {
+    els.copyMyGroupBtn.addEventListener('click', async () => {
+      commitMyGroupFromInputs(false);
+      const lines = getMyGroupRows()
+        .map((v, i) => (v.trim() ? `${i + 1}. ${v.trim()}` : ''))
+        .filter(Boolean);
+      if (lines.length === 0) {
+        showToast('სია ცარიელია');
+        return;
+      }
+      const txt = `ჩემი ჯგუფი:\n${lines.join('\n')}`;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('ჯგუფის სია დაკოპირდა 📋');
+      } catch {
+        showToast('კოპირება ვერ მოხერხდა');
+      }
+    });
+  }
+
+  function updateMyGroupBtnVisibility() {
+    const canSee = Boolean(window.CloudSync && window.CloudSync.isAdmin());
+    if (els.showPersonalMyGroupBtn) {
+      els.showPersonalMyGroupBtn.classList.toggle('hidden', !canSee);
+    }
+    if (els.personalModeBar) {
+      els.personalModeBar.classList.toggle('cols-3', !canSee);
+    }
+    if (!canSee && els.personalMyGroupPanel && !els.personalMyGroupPanel.classList.contains('hidden')) {
+      setPersonalViewMode('service');
+    }
+  }
+
   function setPersonalViewMode(mode) {
     if (!els.personalServicePanel || !els.personalNotesPanel) return;
     const isNotes = mode === 'notes';
     const isBible = mode === 'bible';
-    const isService = !isNotes && !isBible;
+    const isGroup = mode === 'group' && Boolean(window.CloudSync && window.CloudSync.isAdmin());
+    const isService = !isNotes && !isBible && !isGroup;
     if (els.showPersonalBibleBtn) els.showPersonalBibleBtn.classList.toggle('active', isBible);
     if (els.showPersonalServiceBtn) els.showPersonalServiceBtn.classList.toggle('active', isService);
     if (els.showPersonalNotesBtn) els.showPersonalNotesBtn.classList.toggle('active', isNotes);
+    if (els.showPersonalMyGroupBtn) els.showPersonalMyGroupBtn.classList.toggle('active', isGroup);
     if (els.personalBiblePanel) els.personalBiblePanel.classList.toggle('hidden', !isBible);
+    if (els.personalMyGroupPanel) els.personalMyGroupPanel.classList.toggle('hidden', !isGroup);
     els.personalServicePanel.classList.toggle('hidden', !isService);
     els.personalNotesPanel.classList.toggle('hidden', !isNotes);
     if (isNotes) {
@@ -880,11 +988,14 @@
       renderReturnVisits();
     } else if (isBible) {
       renderBibleReading();
+    } else if (isGroup) {
+      renderMyGroupTable();
     }
   }
   if (els.showPersonalBibleBtn) els.showPersonalBibleBtn.addEventListener('click', () => setPersonalViewMode('bible'));
   if (els.showPersonalServiceBtn) els.showPersonalServiceBtn.addEventListener('click', () => setPersonalViewMode('service'));
   if (els.showPersonalNotesBtn) els.showPersonalNotesBtn.addEventListener('click', () => setPersonalViewMode('notes'));
+  if (els.showPersonalMyGroupBtn) els.showPersonalMyGroupBtn.addEventListener('click', () => setPersonalViewMode('group'));
 
   // Return Visits (განმეორებითი მონახულებები)
   let logsViewMode = 'notes'; // 'notes' | 'rv'
@@ -3424,6 +3535,7 @@
         // Keep edit visible for personal offline use only when signed out; for signed-in users require congregation perm
         els.editProgramBtn.classList.toggle('hidden', !window.CloudSync.hasAdminPerm('congregation'));
       }
+      updateMyGroupBtnVisibility();
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -3437,6 +3549,7 @@
       els.submitToAdminBtn.classList.add('hidden');
       els.adminOpenBtn.classList.add('hidden');
       if (els.editProgramBtn) els.editProgramBtn.classList.remove('hidden');
+      updateMyGroupBtnVisibility();
     }
   }
 
