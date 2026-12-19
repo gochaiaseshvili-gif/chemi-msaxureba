@@ -1590,14 +1590,19 @@
     }
   }
   function updateWelcomeCongBadge() {
-    if (!els.welcomeCongBadge) return;
-    const cong = getActiveInviteCong() || (state.congName || '').trim();
-    if (cong) {
-      els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით: ${cong}`;
-      els.welcomeCongBadge.classList.remove('hidden');
-    } else {
-      els.welcomeCongBadge.classList.add('hidden');
+    const cong = (getActiveInviteCong() || state.userCongregation || state.congName || '').trim();
+    if (els.welcomeCongBadge) {
+      if (cong) {
+        els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით: ${cong}`;
+        els.welcomeCongBadge.classList.remove('hidden');
+      } else {
+        els.welcomeCongBadge.classList.add('hidden');
+      }
     }
+    if (els.showCongInfoBtn) {
+      els.showCongInfoBtn.textContent = cong ? `🏛️ ${cong}` : '🏛️ კრება';
+    }
+    document.title = cong ? `${cong} — ჩემი მსახურება` : 'ჩემი მსახურება';
   }
   updateWelcomeCongBadge();
 
@@ -3676,6 +3681,7 @@
       if (userData) {
         if (userData.congregation && typeof userData.congregation === 'string' && userData.congregation.trim()) {
           state.userCongregation = userData.congregation.trim();
+          updateWelcomeCongBadge();
         }
         if (userData.profile) state.profile = { ...state.profile, ...userData.profile };
         if (userData.months) state.months = { ...userData.months, ...state.months };
