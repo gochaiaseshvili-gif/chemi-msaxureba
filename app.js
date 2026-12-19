@@ -2519,7 +2519,6 @@
       const todayIso = getTodayIsoLocal();
       const mName = MONTHS_KA[now.getMonth()] || '';
       const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
-      const jwlUrl = `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=es${String(y).slice(-2)}&srcid=share`;
 
       const WEEKDAYS_FULL_KA = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
       const dow = now.getDay();
@@ -2576,9 +2575,8 @@
             <div class="bp-title">☀️ წმინდა წერილების განხილვა</div>
             <span class="bp-plan-pill">${d} ${escapeHtml(mName)}, ${y}</span>
           </div>
-          <div style="display:flex; flex-wrap:wrap; gap:8px;">
-            <a class="btn btn-primary" href="${wolUrl}" target="_blank" rel="noopener" style="flex:1 1 150px; text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
-            <a class="btn btn-secondary" href="${jwlUrl}" target="_blank" rel="noopener" style="flex:1 1 150px; text-align:center; text-decoration:none;">📲 JW Library</a>
+          <div style="display:flex;">
+            <a class="btn btn-primary btn-full" href="${wolUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
           </div>
           <div class="dt-week-box">
             <div class="dt-week-head">
