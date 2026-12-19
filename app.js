@@ -128,6 +128,7 @@
     progWeekendList: document.getElementById('progWeekendList'),
     progMyAssignment: document.getElementById('progMyAssignment'),
     progLinkInput: document.getElementById('progLinkInput'),
+    progWatchtowerLinkInput: document.getElementById('progWatchtowerLinkInput'),
     programLinkBtn: document.getElementById('programLinkBtn'),
 
     addMapBtn: document.getElementById('addMapBtn'),
@@ -2476,8 +2477,9 @@
             renderedRows.push(`<div class="wt-sec-center wt-sec-public">საჯარო</div>`);
             renderedRows.push(`<div class="wt-talk-group">${grp.join('')}</div>`);
           } else if (curLbl.includes('საგუშაგო')) {
+            const wtUrl = getWatchtowerWeekUrl(p);
             const valPart = cur.value ? `: ${escapeHtml(cur.value)}` : '';
-            renderedRows.push(`<div class="wt-row wt-sec-center"><strong>საგუშაგო კოშკის შესწავლა</strong>${valPart}</div>`);
+            renderedRows.push(`<div class="wt-row wt-sec-center wt-sec-watchtower"><a class="wt-sec-link" href="${escapeHtml(wtUrl)}" target="_blank" rel="noopener" title="გახსნა JW Library-ში">📘 საგუშაგო კოშკის შესწავლა</a>${valPart}</div>`);
           } else {
             const lbl = curLbl ? `<strong>${escapeHtml(curLbl)}</strong> ` : '';
             renderedRows.push(`<div class="wt-row"><span>${lbl}${escapeHtml(cur.value || '')}</span></div>`);
@@ -2808,6 +2810,39 @@
     }
   });
 
+  function getWatchtowerWeekUrl(p) {
+    if (p && p.watchtowerLink && p.watchtowerLink.trim()) {
+      return p.watchtowerLink.trim();
+    }
+    const rawDate = ((p && p.weekendDate) || (p && p.weekTitle) || '').trim();
+    let targetDate = null;
+    if (rawDate) {
+      const isoMatch = rawDate.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (isoMatch) {
+        targetDate = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10));
+      } else {
+        const mIdx = MONTHS_KA.findIndex(m => rawDate.includes(m));
+        if (mIdx >= 0) {
+          const dayMatch = rawDate.match(/(\d{1,2})/);
+          const yearMatch = rawDate.match(/(\d{4})/);
+          const y = yearMatch ? parseInt(yearMatch[1], 10) : new Date().getFullYear();
+          const d = dayMatch ? parseInt(dayMatch[1], 10) : 1;
+          targetDate = new Date(y, mIdx, d);
+        }
+      }
+    }
+    if (!targetDate || isNaN(targetDate.getTime())) {
+      targetDate = new Date();
+    }
+    // Use the Monday of the study week, then subtract 2 months for the Study Edition issue
+    const dayOfWeek = targetDate.getDay();
+    const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const studyMonday = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate() + diffToMon);
+    const issueDate = new Date(studyMonday.getFullYear(), studyMonday.getMonth() - 2, 1);
+    const issueStr = `${issueDate.getFullYear()}${String(issueDate.getMonth() + 1).padStart(2, '0')}00`;
+    return `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=w&issue=${issueStr}&srcid=share`;
+  }
+
   function getProgramSections(p) {
     if (p && p.sections && typeof p.sections === 'object') {
       const wk = Array.isArray(p.sections.weekend) ? [...p.sections.weekend] : [];
@@ -3013,6 +3048,7 @@
     ['top', 'treasures', 'ministry', 'living', 'weekend'].forEach(renderProgDynSection);
     els.progMyAssignment.value = p.myAssignment || '';
     els.progLinkInput.value = p.link || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407';
+    if (els.progWatchtowerLinkInput) els.progWatchtowerLinkInput.value = p.watchtowerLink || '';
     els.programModal.classList.remove('hidden');
   }
 
@@ -3047,7 +3083,8 @@
       weekendLayoutV3: true,
       sections: cleanSec,
       myAssignment: els.progMyAssignment.value.trim(),
-      link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407'
+      link: els.progLinkInput.value.trim() || 'https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&docid=202026407',
+      watchtowerLink: els.progWatchtowerLinkInput ? els.progWatchtowerLinkInput.value.trim() : ((state.program && state.program.watchtowerLink) || '')
     };
     saveState();
     if (window.CloudSync && window.CloudSync.isAdmin()) {

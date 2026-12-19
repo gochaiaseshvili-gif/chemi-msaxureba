@@ -1984,6 +1984,46 @@ body.dark .wt-sec-center {
   border-color: var(--border);
 }
 
+.wt-sec-watchtower {
+  background: #dbeafe;
+  transition: background 0.15s ease;
+}
+
+.wt-sec-watchtower:hover {
+  background: #bfdbfe;
+}
+
+.wt-sec-link {
+  color: #1d4ed8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.wt-sec-link:hover {
+  color: #1e40af;
+}
+
+body.dark .wt-sec-watchtower {
+  background: #1d3557;
+}
+
+body.dark .wt-sec-watchtower:hover {
+  background: #254673;
+}
+
+body.dark .wt-sec-link {
+  color: #93c5fd;
+}
+
+body.dark .wt-sec-link:hover {
+  color: #bfdbfe;
+}
+
 .prog-edit-subhead {
   font-size: 0.78rem;
   font-weight: 800;
