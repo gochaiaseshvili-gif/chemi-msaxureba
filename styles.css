@@ -2773,6 +2773,16 @@ body.dark #adminTerritoriesList .admin-row.terr-completed {
   margin-bottom: 4px;
 }
 
+.territory-mode-bar.cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.territory-mode-bar.cols-3 .terr-mode-btn {
+  padding: 9px 4px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
 .terr-mode-btn {
   border: 1.5px solid var(--border);
   background: var(--surface);
