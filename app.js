@@ -2890,13 +2890,14 @@
     if (!targetDate || isNaN(targetDate.getTime())) {
       targetDate = new Date();
     }
-    // Use the Monday of the study week, then subtract 2 months for the Study Edition issue
-    const dayOfWeek = targetDate.getDay();
-    const diffToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const studyMonday = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate() + diffToMon);
-    const issueDate = new Date(studyMonday.getFullYear(), studyMonday.getMonth() - 2, 1);
-    const issueStr = `${issueDate.getFullYear()}${String(issueDate.getMonth() + 1).padStart(2, '0')}00`;
-    return `https://www.jw.org/finder?wtlocale=GE&prefer=lang&pub=w&issue=${issueStr}&srcid=share`;
+    // Calculate ISO week number of the study week (works reliably for every week on WOL)
+    const tmp = new Date(Date.UTC(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const isoYear = tmp.getUTCFullYear();
+    const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+    const isoWeek = Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+    return `https://wol.jw.org/ka/wol/meetings/r20/lp-ge/${isoYear}/${isoWeek}`;
   }
 
   function getProgramSections(p) {
