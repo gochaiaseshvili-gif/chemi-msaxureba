@@ -232,6 +232,11 @@
     adminTopCongInput: document.getElementById('adminTopCongInput'),
     adminCongDatalist: document.getElementById('adminCongDatalist'),
     adminTopCongSaveBtn: document.getElementById('adminTopCongSaveBtn'),
+    adminCongInviteWrap: document.getElementById('adminCongInviteWrap'),
+    adminCongInviteLabel: document.getElementById('adminCongInviteLabel'),
+    adminCongInviteUrl: document.getElementById('adminCongInviteUrl'),
+    adminCongCopyLinkBtn: document.getElementById('adminCongCopyLinkBtn'),
+    adminCongShareLinkBtn: document.getElementById('adminCongShareLinkBtn'),
     adminCongNameInput: document.getElementById('adminCongNameInput'),
     adminAnnouncementInput: document.getElementById('adminAnnouncementInput'),
     adminAnnouncementImgInput: document.getElementById('adminAnnouncementImgInput'),
@@ -1595,9 +1600,10 @@
   }
   updateWelcomeCongBadge();
 
-  function openShareAppModal() {
+  function openShareAppModal(overrideCong = '') {
     const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
-    const cong = ((state && state.congName) || getActiveInviteCong() || '').trim();
+    const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
+    const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong ? `${baseUrl}?cong=${encodeURIComponent(cong)}` : baseUrl;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
@@ -3870,6 +3876,7 @@
           if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
           if (els.adminCongNameInput) els.adminCongNameInput.value = curCong;
           if (curCong) state.congName = curCong;
+          updateAdminCongInvitePreview();
           els.adminAnnouncementInput.value = shared.announcement || '';
           setAdminAnnouncementImgUI(shared.announcementImage || '');
           els.adminProgLinkInput.value = shared.progLink || '';
@@ -3974,6 +3981,46 @@
     });
   }
 
+  function updateAdminCongInvitePreview() {
+    if (!els.adminCongInviteWrap || !els.adminCongInviteUrl) return;
+    const typed = ((els.adminTopCongInput && els.adminTopCongInput.value) || state.congName || '').trim();
+    if (!typed) {
+      els.adminCongInviteWrap.classList.add('hidden');
+      return;
+    }
+    const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}`;
+    els.adminCongInviteUrl.value = url;
+    if (els.adminCongInviteLabel) {
+      els.adminCongInviteLabel.textContent = `🔗 მოწვევის ბმული (${typed}):`;
+    }
+    els.adminCongInviteWrap.classList.remove('hidden');
+  }
+
+  if (els.adminTopCongInput) {
+    els.adminTopCongInput.addEventListener('input', updateAdminCongInvitePreview);
+  }
+  if (els.adminCongCopyLinkBtn && els.adminCongInviteUrl) {
+    els.adminCongCopyLinkBtn.addEventListener('click', async () => {
+      const url = els.adminCongInviteUrl.value;
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('კრების მოწვევის ბმული დაკოპირდა 📋');
+      } catch {
+        els.adminCongInviteUrl.select();
+        document.execCommand('copy');
+        showToast('კრების მოწვევის ბმული დაკოპირდა 📋');
+      }
+    });
+  }
+  if (els.adminCongShareLinkBtn) {
+    els.adminCongShareLinkBtn.addEventListener('click', () => {
+      const typed = ((els.adminTopCongInput && els.adminTopCongInput.value) || state.congName || '').trim();
+      openShareAppModal(typed);
+    });
+  }
+
   if (els.adminTopCongSaveBtn && els.adminTopCongInput) {
     els.adminTopCongSaveBtn.addEventListener('click', async () => {
       const newCong = els.adminTopCongInput.value.trim();
@@ -3989,6 +4036,7 @@
         saveState();
         updateWelcomeCongBadge();
         updateCloudUserCongBadge();
+        updateAdminCongInvitePreview();
         await window.CloudSync.saveSharedCongregation({ congName: newCong });
         if (u && window.CloudSync.setUserCongregation) {
           await window.CloudSync.setUserCongregation(u.uid, newCong);
@@ -4012,6 +4060,7 @@
         if (els.adminTopCongInput) els.adminTopCongInput.value = newCongName;
         updateWelcomeCongBadge();
         updateCloudUserCongBadge();
+        updateAdminCongInvitePreview();
         const u = window.CloudSync && window.CloudSync.getUser();
         if (u && window.CloudSync.setUserCongregation) {
           window.CloudSync.setUserCongregation(u.uid, newCongName).catch(() => {});

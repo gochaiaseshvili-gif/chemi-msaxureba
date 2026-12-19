@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=140">
+  <link rel="stylesheet" href="./styles.css?v=141">
 </head>
 <body>
   <div class="app-shell">
@@ -950,6 +950,14 @@
           <datalist id="adminCongDatalist"></datalist>
           <button id="adminTopCongSaveBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
         </div>
+        <div id="adminCongInviteWrap" class="admin-cong-invite hidden">
+          <div id="adminCongInviteLabel" class="admin-cong-bar-label" style="margin:8px 0 4px;"></div>
+          <div class="admin-cong-bar-row">
+            <input id="adminCongInviteUrl" type="text" readonly style="font-size:0.78rem; font-weight:600;">
+            <button id="adminCongCopyLinkBtn" class="btn btn-sm btn-secondary" type="button" title="ბმულის კოპირება">📋</button>
+            <button id="adminCongShareLinkBtn" class="btn btn-sm btn-primary" type="button">📤 გაზიარება</button>
+          </div>
+        </div>
       </div>
 
       <div class="admin-tabs admin-tabs-4">
@@ -1330,8 +1338,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=140"></script>
-  <script src="./songs-ka.js?v=140"></script>
-  <script src="./app.js?v=140"></script>
+  <script src="./firebase-sync.js?v=141"></script>
+  <script src="./songs-ka.js?v=141"></script>
+  <script src="./app.js?v=141"></script>
 </body>
 </html>
