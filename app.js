@@ -58,6 +58,7 @@
     shareAppWaLink: document.getElementById('shareAppWaLink'),
     shareAppTgLink: document.getElementById('shareAppTgLink'),
     userRoleBadge: document.getElementById('userRoleBadge'),
+    headerCongBadge: document.getElementById('headerCongBadge'),
 
     greetingName: document.getElementById('greetingName'),
     totalHoursDisplay: document.getElementById('totalHoursDisplay'),
@@ -1601,6 +1602,14 @@
     }
     if (els.showCongInfoBtn) {
       els.showCongInfoBtn.textContent = cong ? `🏛️ ${cong}` : '🏛️ კრება';
+    }
+    if (els.headerCongBadge) {
+      if (cong) {
+        els.headerCongBadge.textContent = `🏛️ ${cong}`;
+        els.headerCongBadge.classList.remove('hidden');
+      } else {
+        els.headerCongBadge.classList.add('hidden');
+      }
     }
     document.title = cong ? `${cong} — ჩემი მსახურება` : 'ჩემი მსახურება';
   }
