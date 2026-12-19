@@ -236,6 +236,7 @@
     adminCongInviteLabel: document.getElementById('adminCongInviteLabel'),
     adminCongInviteUrl: document.getElementById('adminCongInviteUrl'),
     adminCongCopyLinkBtn: document.getElementById('adminCongCopyLinkBtn'),
+    adminCongWaLinkBtn: document.getElementById('adminCongWaLinkBtn'),
     adminCongShareLinkBtn: document.getElementById('adminCongShareLinkBtn'),
     adminCongNameInput: document.getElementById('adminCongNameInput'),
     adminAnnouncementInput: document.getElementById('adminAnnouncementInput'),
@@ -3991,6 +3992,10 @@
     const baseUrl = 'https://gochaiaseshvili-gif.github.io/chemi-msaxureba/';
     const url = `${baseUrl}?cong=${encodeURIComponent(typed)}`;
     els.adminCongInviteUrl.value = url;
+    if (els.adminCongWaLinkBtn) {
+      const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
+      els.adminCongWaLinkBtn.href = `https://wa.me/?text=${encodeURIComponent(shareText + ' ' + url)}`;
+    }
     if (els.adminCongInviteLabel) {
       els.adminCongInviteLabel.textContent = `🔗 მოწვევის ბმული (${typed}):`;
     }
