@@ -2697,6 +2697,25 @@ body.dark .announcement-card {
   grid-template-columns: repeat(4, 1fr);
 }
 
+.admin-tabs.admin-tabs-5 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-tabs.admin-tabs-5 .admin-tab {
+  flex: 1 1 30%;
+  min-width: 80px;
+}
+
+.claim-admin-box {
+  margin-top: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft, rgba(30, 58, 95, 0.05));
+}
+
 .admin-tab,
 .admin-subtab {
   border: 1px solid var(--border);

@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=158">
+  <link rel="stylesheet" href="./styles.css?v=159">
 </head>
 <body>
   <div class="app-shell">
@@ -744,6 +744,23 @@
       </p>
       <div style="display:flex; flex-direction:column; gap:8px;">
         <button id="approvalRecheckBtn" class="btn btn-primary btn-full" type="button">🔄 სტატუსის შემოწმება</button>
+        <button id="toggleClaimAdminBtn" class="btn btn-secondary btn-full" type="button">🛡️ კრების ადმინი ვარ — კოდის შეყვანა</button>
+        <form id="claimCongAdminForm" class="claim-admin-box hidden" style="text-align:left;">
+          <div class="admin-sub-heading" style="margin-bottom:6px;">🏛️ კრების ადმინად გააქტიურება</div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="claimCongNumberInput">კრების ნომერი</label>
+            <input id="claimCongNumberInput" type="text" placeholder="მაგ: 12345" autocomplete="off">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="claimCongCodeInput">1-ჯერადი კოდი</label>
+            <input id="claimCongCodeInput" type="text" placeholder="მაგ: K7M9-P2X4" autocomplete="off" style="text-transform:uppercase;">
+          </div>
+          <small class="muted-small" style="display:block; margin-bottom:8px;">
+            კოდი და კრების ნომერი გაიცემა მთავარი ადმინის მიერ. გააქტიურებისთანავე კოდი იხურება.
+          </small>
+          <div id="claimCongAdminError" class="hidden" style="color:var(--danger, #c0392b); font-size:0.82rem; font-weight:700; margin-bottom:8px;"></div>
+          <button id="claimCongAdminSubmitBtn" class="btn btn-success btn-full" type="submit">✅ გააქტიურება და შესვლა</button>
+        </form>
         <button id="approvalSignOutBtn" class="btn btn-secondary btn-full" type="button">🚪 გამოსვლა</button>
       </div>
     </div>
@@ -1052,11 +1069,12 @@
         </div>
       </div>
 
-      <div class="admin-tabs admin-tabs-4">
+      <div id="adminTabsBar" class="admin-tabs admin-tabs-4">
         <button class="admin-tab active" data-admin-tab="admin-tab-shared" type="button">📢 კრება</button>
         <button class="admin-tab" data-admin-tab="admin-tab-territories" type="button">🗺️ უბნები</button>
         <button class="admin-tab" data-admin-tab="admin-tab-reports" type="button">📊 ანგარიშები</button>
         <button class="admin-tab" data-admin-tab="admin-tab-users" type="button">👥 წევრები</button>
+        <button class="admin-tab hidden" data-admin-tab="admin-tab-cong-keys" type="button">🔑 კოდები</button>
       </div>
 
       <!-- Admin Tab 1: Shared Announcement & Program -->
@@ -1257,6 +1275,38 @@
         </div>
         <div id="adminUsersList" class="admin-list"></div>
       </div>
+
+      <!-- Admin Tab 5: Congregation Admin Keys (Super Admin Only) -->
+      <div id="admin-tab-cong-keys" class="admin-panel">
+        <form id="adminCongKeyForm" style="margin-bottom:12px;">
+          <div class="admin-sub-heading" style="margin-bottom:6px;">➕ ახალი კრების ადმინის კოდი</div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="keyCongNameInput">🏛️ კრების სახელი</label>
+            <input id="keyCongNameInput" list="adminCongDatalist" type="text" placeholder="მაგ: თბილისი-1" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="keyCongNumberInput">🔢 კრების ნომერი</label>
+            <input id="keyCongNumberInput" type="text" placeholder="მაგ: 12345" autocomplete="off" required>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="keyClaimCodeInput">🔑 1-ჯერადი კოდი</label>
+            <div style="display:flex; gap:6px;">
+              <input id="keyClaimCodeInput" type="text" placeholder="XXXX-XXXX" autocomplete="off" style="flex:1; text-transform:uppercase; font-weight:700;" required>
+              <button id="keyGenerateCodeBtn" class="btn btn-sm btn-secondary" type="button" title="ახალი კოდის გენერაცია">🎲</button>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label for="keyAllowedEmailInput">📧 დაშვებული Gmail (არასავალდებულო)</label>
+            <input id="keyAllowedEmailInput" type="email" placeholder="ცარიელი = ნებისმიერი Gmail სწორი კოდით" autocomplete="off">
+          </div>
+          <button class="btn btn-primary btn-full" type="submit">🔑 კოდის შექმნა</button>
+        </form>
+        <div class="admin-reports-bar">
+          <span class="muted-label">შექმნილი კოდები</span>
+          <button id="adminRefreshKeysBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+        </div>
+        <div id="adminCongKeysList" class="admin-list"></div>
+      </div>
     </div>
   </div>
 
@@ -1273,6 +1323,10 @@
         <label class="perm-check-row perm-check-master">
           <input id="permIsAdminToggle" type="checkbox">
           <span>🛡️ <strong>ადმინის სტატუსი ჩართულია</strong></span>
+        </label>
+        <label id="permIsCongAdminWrap" class="perm-check-row hidden" style="margin-top:6px;">
+          <input id="permIsCongAdminChk" type="checkbox">
+          <span>🏛️ <strong>კრების მთავარი ადმინი</strong><br><small class="muted-small">ყველა უფლება თავის კრებაში + დამხმარე ადმინების დანიშვნა</small></span>
         </label>
         <div class="form-group" style="margin-top:10px;">
           <label for="adminPermsCongInput">🏛️ რომელი კრების ადმინი იქნება</label>
@@ -1297,8 +1351,8 @@
             <span>👥 <strong>წევრების მართვა</strong><br><small class="muted-small">დადასტურება, დაბლოკვა, კრების მითითება</small></span>
           </label>
         </div>
-        <p class="muted-small" style="margin:10px 0;">
-          👑 ადმინების დამატება და უფლებების განსაზღვრა შეუძლია მხოლოდ <strong>მთავარ ადმინს</strong>.
+        <p id="adminPermsHintText" class="muted-small" style="margin:10px 0;">
+          👑 კრების მთავარ ადმინს ნიშნავს მთავარი ადმინი; თავისი კრების მთავარ ადმინს შეუძლია დამხმარე ადმინების დანიშვნა.
         </p>
         <button class="btn btn-primary btn-full" type="submit">💾 უფლებების შენახვა</button>
       </form>
@@ -1430,8 +1484,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=158"></script>
-  <script src="./songs-ka.js?v=158"></script>
-  <script src="./app.js?v=158"></script>
+  <script src="./firebase-sync.js?v=159"></script>
+  <script src="./songs-ka.js?v=159"></script>
+  <script src="./app.js?v=159"></script>
 </body>
 </html>

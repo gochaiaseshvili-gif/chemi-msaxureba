@@ -6,10 +6,62 @@
   let db = null;
   let currentUser = null;
   let isRoleAdmin = false;
+  let isCongAdminFlag = false;
   let currentAdminPerms = {};
+  let currentUserCongregation = '';
+  let currentUserCongId = '';
   let onAuthChangeCb = null;
 
   const ALL_ADMIN_PERMS = ['congregation', 'territories', 'reports', 'users'];
+
+  function normalizeCongNumber(num) {
+    return String(num || '').trim().toUpperCase().replace(/[^A-Z0-9\u10A0-\u10FF_-]/g, '').slice(0, 40);
+  }
+
+  function normalizeClaimCode(code) {
+    return String(code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 24);
+  }
+
+  function buildCongKeyDocId(congNumber, claimCode) {
+    const n = normalizeCongNumber(congNumber);
+    const c = normalizeClaimCode(claimCode);
+    if (!n || !c) return '';
+    return `${n}__${c}`;
+  }
+
+  function generateClaimCode() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const bytes = new Uint8Array(8);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      crypto.getRandomValues(bytes);
+    } else {
+      for (let i = 0; i < 8; i++) bytes[i] = Math.floor(Math.random() * 256);
+    }
+    let out = '';
+    for (let i = 0; i < 8; i++) out += alphabet[bytes[i] % alphabet.length];
+    return `${out.slice(0, 4)}-${out.slice(4, 8)}`;
+  }
+
+  function normalizeCongId(name) {
+    return String(name || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\//g, '_')
+      .slice(0, 120);
+  }
+
+  function setActiveCongregation(name) {
+    currentUserCongregation = String(name || '').trim().slice(0, 120);
+    currentUserCongId = normalizeCongId(currentUserCongregation);
+  }
+
+  function getActiveCongId() {
+    return currentUserCongId;
+  }
+
+  function getActiveCongregation() {
+    return currentUserCongregation;
+  }
 
   function isSuperAdminUser(user = currentUser) {
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
@@ -28,14 +80,20 @@
     return isSuperAdminUser(user) || isRoleAdmin;
   }
 
+  function isCongAdminUser(user = currentUser) {
+    if (isSuperAdminUser(user)) return true;
+    return Boolean(isRoleAdmin && isCongAdminFlag);
+  }
+
   function hasAdminPerm(perm, user = currentUser) {
     if (isSuperAdminUser(user)) return true;
     if (!isRoleAdmin) return false;
+    if (isCongAdminFlag) return true;
     return Boolean(currentAdminPerms && currentAdminPerms[perm] === true);
   }
 
   function getAdminPerms() {
-    if (isSuperAdminUser()) {
+    if (isSuperAdminUser() || (isRoleAdmin && isCongAdminFlag)) {
       return { congregation: true, territories: true, reports: true, users: true };
     }
     return {
@@ -62,23 +120,33 @@
     auth.onAuthStateChanged(async (user) => {
       currentUser = user;
       isRoleAdmin = false;
+      isCongAdminFlag = false;
       currentAdminPerms = {};
-      if (user && !isSuperAdminUser(user)) {
+      currentUserCongregation = '';
+      currentUserCongId = '';
+      if (user) {
         try {
           const snap = await db.collection('users').doc(user.uid).get();
           const d = snap.exists ? snap.data() : null;
-          if (d && d.role === 'admin' && !d.blocked) {
+          if (d && typeof d.congregation === 'string' && d.congregation.trim()) {
+            setActiveCongregation(d.congregation);
+          }
+          if (!isSuperAdminUser(user) && d && d.role === 'admin' && !d.blocked) {
             isRoleAdmin = true;
+            isCongAdminFlag = Boolean(d.isCongAdmin);
             const rawPerms = (d.adminPerms && typeof d.adminPerms === 'object') ? d.adminPerms : {};
-            currentAdminPerms = {
-              congregation: Boolean(rawPerms.congregation),
-              territories: Boolean(rawPerms.territories),
-              reports: Boolean(rawPerms.reports),
-              users: Boolean(rawPerms.users)
-            };
+            currentAdminPerms = isCongAdminFlag
+              ? { congregation: true, territories: true, reports: true, users: true }
+              : {
+                  congregation: Boolean(rawPerms.congregation),
+                  territories: Boolean(rawPerms.territories),
+                  reports: Boolean(rawPerms.reports),
+                  users: Boolean(rawPerms.users)
+                };
           }
         } catch {
           isRoleAdmin = false;
+          isCongAdminFlag = false;
           currentAdminPerms = {};
         }
       }
@@ -117,7 +185,12 @@
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     const congStr = (extra && typeof extra.congregation === 'string') ? extra.congregation.trim().slice(0, 120) : '';
-    if (congStr) payload.congregation = congStr;
+    const congId = normalizeCongId(congStr);
+    if (congStr) {
+      payload.congregation = congStr;
+      payload.congId = congId;
+      if (!currentUserCongId) setActiveCongregation(congStr);
+    }
     if (extra && extra.isNewUser) payload.approved = false;
 
     await db.collection('users').doc(currentUser.uid).set(payload, { merge: true });
@@ -129,30 +202,171 @@
       email: currentUser.email || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
-    if (congStr) dirPayload.congregation = congStr;
+    if (congStr) {
+      dirPayload.congregation = congStr;
+      dirPayload.congId = congId;
+    }
     if (extra && extra.isNewUser) dirPayload.approved = false;
     await db.collection('directory').doc(currentUser.uid).set(dirPayload, { merge: true });
   }
 
-  async function loadSharedCongregation() {
+  async function loadSharedCongregation(congOverride = null) {
     if (!db || !currentUser) return null;
-    const snap = await db.collection('congregation').doc('shared').get();
+    const isSuper = isSuperAdminUser();
+    const targetCongId = (isSuper && congOverride !== null)
+      ? normalizeCongId(congOverride)
+      : currentUserCongId;
+    if (!targetCongId) {
+      if (isSuper) {
+        const legacySnap = await db.collection('congregation').doc('shared').get();
+        return legacySnap.exists ? legacySnap.data() : null;
+      }
+      return null;
+    }
+    const snap = await db.collection('congregation').doc(targetCongId).get();
     return snap.exists ? snap.data() : null;
   }
 
-  async function saveSharedCongregation(data) {
+  async function saveSharedCongregation(data, congOverride = null) {
     if (!db || !hasAdminPerm('congregation')) throw new Error('არ გაქვთ კრების მართვის უფლება');
-    await db.collection('congregation').doc('shared').set({
+    const isSuper = isSuperAdminUser();
+    const requestedName = congOverride !== null
+      ? String(congOverride || '').trim()
+      : (isSuper && data && typeof data.congName === 'string' && data.congName.trim() ? data.congName.trim() : currentUserCongregation);
+    const targetCongId = isSuper ? normalizeCongId(requestedName) : currentUserCongId;
+    if (!targetCongId) throw new Error('ჯერ მიუთითეთ კრების დასახელება');
+    const payload = {
       ...data,
+      congId: targetCongId,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    if (requestedName && !payload.congName) payload.congName = requestedName.slice(0, 120);
+    if (!isSuper && currentUserCongregation) payload.congName = currentUserCongregation;
+    await db.collection('congregation').doc(targetCongId).set(payload, { merge: true });
+  }
+
+  async function commitBatchOps(ops) {
+    const CHUNK = 400;
+    for (let i = 0; i < ops.length; i += CHUNK) {
+      const batch = db.batch();
+      for (const fn of ops.slice(i, i + CHUNK)) fn(batch);
+      await batch.commit();
+    }
+  }
+
+  async function migrateLegacyDataToCongIds(defaultCongName = '') {
+    if (!db || !isSuperAdminUser()) return { migrated: false };
+    const sharedRef = db.collection('congregation').doc('shared');
+    const sharedSnap = await sharedRef.get();
+    if (!sharedSnap.exists) return { migrated: false, noLegacyDoc: true };
+    const sharedData = sharedSnap.data() || {};
+    if (sharedData.legacyMigratedV1 === true) return { migrated: false, already: true };
+
+    const congName = String(defaultCongName || sharedData.congName || currentUserCongregation || '').trim().slice(0, 120);
+    const defaultCongId = normalizeCongId(congName);
+    if (!defaultCongId) return { migrated: false, needsCongName: true };
+
+    const targetRef = db.collection('congregation').doc(defaultCongId);
+    const targetSnap = await targetRef.get();
+    if (!targetSnap.exists) {
+      const copy = { ...sharedData };
+      delete copy.legacyMigratedV1;
+      delete copy.legacyMigratedCongId;
+      delete copy.legacyMigratedAt;
+      copy.congName = congName;
+      copy.congId = defaultCongId;
+      copy.updatedAt = firebase.firestore.FieldValue.serverTimestamp();
+      await targetRef.set(copy, { merge: true });
+    }
+
+    const [usersSnap, dirSnap, terrSnap, repSnap, grpSnap, chatSnap] = await Promise.all([
+      db.collection('users').get(),
+      db.collection('directory').get(),
+      db.collection('territories').get(),
+      db.collection('reports').get(),
+      db.collection('groups').get(),
+      db.collection('chats').get()
+    ]);
+
+    const userCongMap = new Map();
+    const ops = [];
+
+    usersSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      const cName = String(d.congregation || congName).trim().slice(0, 120);
+      const cId = normalizeCongId(cName) || defaultCongId;
+      userCongMap.set(doc.id, { congName: cName, congId: cId });
+      if (!d.congId) {
+        ops.push((b) => b.set(doc.ref, { congregation: cName, congId: cId }, { merge: true }));
+      }
+    });
+
+    dirSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      const mapped = userCongMap.get(doc.id);
+      const cName = String(d.congregation || (mapped && mapped.congName) || congName).trim().slice(0, 120);
+      const cId = normalizeCongId(cName) || (mapped && mapped.congId) || defaultCongId;
+      if (!d.congId) {
+        ops.push((b) => b.set(doc.ref, { congregation: cName, congId: cId }, { merge: true }));
+      }
+    });
+
+    terrSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      if (!d.congId) {
+        const mapped = d.assignedToUid ? userCongMap.get(d.assignedToUid) : null;
+        ops.push((b) => b.set(doc.ref, { congId: (mapped && mapped.congId) || defaultCongId }, { merge: true }));
+      }
+    });
+
+    repSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      if (!d.congId) {
+        const mapped = d.uid ? userCongMap.get(d.uid) : null;
+        ops.push((b) => b.set(doc.ref, {
+          congId: (mapped && mapped.congId) || defaultCongId,
+          congregation: (mapped && mapped.congName) || congName
+        }, { merge: true }));
+      }
+    });
+
+    grpSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      if (!d.congId) {
+        const mapped = d.createdByUid ? userCongMap.get(d.createdByUid) : null;
+        ops.push((b) => b.set(doc.ref, { congId: (mapped && mapped.congId) || defaultCongId }, { merge: true }));
+      }
+    });
+
+    chatSnap.forEach((doc) => {
+      const d = doc.data() || {};
+      if (!d.congId) {
+        const firstUid = Array.isArray(d.participants) && d.participants.length > 0 ? d.participants[0] : '';
+        const mapped = firstUid ? userCongMap.get(firstUid) : null;
+        ops.push((b) => b.set(doc.ref, { congId: (mapped && mapped.congId) || defaultCongId }, { merge: true }));
+      }
+    });
+
+    if (ops.length > 0) await commitBatchOps(ops);
+
+    await sharedRef.set({
+      legacyMigratedV1: true,
+      legacyMigratedCongId: defaultCongId,
+      legacyMigratedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
+
+    setActiveCongregation(congName);
+    return { migrated: true, congId: defaultCongId, congName, updatedDocs: ops.length };
   }
 
   async function submitReportToCloud(reportData) {
     if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    if (!currentUserCongId) throw new Error('თქვენს ანგარიშს კრება ჯერ არ აქვს მითითებული');
     const docId = `${reportData.monthKey}_${currentUser.uid}`;
     await db.collection('reports').doc(docId).set({
       uid: currentUser.uid,
+      congId: currentUserCongId,
+      congregation: currentUserCongregation,
       ...reportData,
       submittedAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
@@ -160,13 +374,26 @@
 
   async function fetchMonthReports(monthKey) {
     if (!db || !hasAdminPerm('reports')) return [];
-    const snap = await db.collection('reports').where('monthKey', '==', monthKey).get();
+    let q = db.collection('reports').where('monthKey', '==', monthKey);
+    if (currentUserCongId) {
+      q = db.collection('reports')
+        .where('congId', '==', currentUserCongId)
+        .where('monthKey', '==', monthKey);
+    } else if (!isSuperAdminUser()) {
+      return [];
+    }
+    const snap = await q.get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function fetchAllUsers() {
     if (!db || !hasAdminPerm('users')) return [];
-    const snap = await db.collection('users').get();
+    if (isSuperAdminUser()) {
+      const snap = await db.collection('users').get();
+      return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+    }
+    if (!currentUserCongId) return [];
+    const snap = await db.collection('users').where('congId', '==', currentUserCongId).get();
     return snap.docs.map(d => ({ uid: d.id, ...d.data() }));
   }
 
@@ -183,23 +410,37 @@
   }
 
   async function setUserCongregation(uid, congregation) {
-    if (!db || !hasAdminPerm('users')) throw new Error('არ გაქვთ კრების შეცვლის უფლება');
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
     const clean = String(congregation || '').trim().slice(0, 120);
-    await db.collection('users').doc(uid).set({ congregation: clean }, { merge: true });
-    await db.collection('directory').doc(uid).set({ uid, congregation: clean }, { merge: true });
+    const cleanId = normalizeCongId(clean);
+    await db.collection('users').doc(uid).set({ congregation: clean, congId: cleanId }, { merge: true });
+    await db.collection('directory').doc(uid).set({ uid, congregation: clean, congId: cleanId }, { merge: true });
+    if (currentUser && uid === currentUser.uid) {
+      setActiveCongregation(clean);
+    }
   }
 
-  async function setUserAdminRoleAndPerms(uid, makeAdmin, perms = {}, congregation = null) {
-    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+  async function setUserAdminRoleAndPerms(uid, makeAdmin, perms = {}, congregation = null, makeCongAdmin = null) {
+    const isSuper = isSuperAdminUser();
+    const isCongAdm = isCongAdminUser();
+    if (!db || (!isSuper && !isCongAdm)) throw new Error('მხოლოდ მთავარი ან კრების ადმინისთვის');
     const role = makeAdmin ? 'admin' : 'publisher';
+    const nextIsCongAdmin = isSuper
+      ? Boolean(makeAdmin && (makeCongAdmin === null ? false : makeCongAdmin))
+      : false;
     const cleanPerms = {};
     for (const k of ALL_ADMIN_PERMS) {
-      cleanPerms[k] = Boolean(makeAdmin && perms && perms[k]);
+      cleanPerms[k] = Boolean(makeAdmin && (nextIsCongAdmin || (perms && perms[k])));
     }
     const payload = { role, adminPerms: cleanPerms };
+    if (isSuper) {
+      payload.isCongAdmin = nextIsCongAdmin;
+    }
     if (makeAdmin) payload.approved = true;
-    if (typeof congregation === 'string') {
-      payload.congregation = congregation.trim().slice(0, 120);
+    if (isSuper && typeof congregation === 'string') {
+      const clean = congregation.trim().slice(0, 120);
+      payload.congregation = clean;
+      payload.congId = normalizeCongId(clean);
     }
     await db.collection('users').doc(uid).set(payload, { merge: true });
     await db.collection('directory').doc(uid).set({ uid, ...payload }, { merge: true });
@@ -209,10 +450,136 @@
     return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? { congregation: true, territories: true, reports: true, users: true } : {});
   }
 
+  // Congregation Registration Keys (3-tier hierarchy: Super Admin -> Cong Admin -> Helper Admin)
+  async function fetchCongregationKeys() {
+    if (!db || !isSuperAdminUser()) return [];
+    const snap = await db.collection('congregationKeys').get();
+    return snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => {
+        const at = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0;
+        const bt = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0;
+        return bt - at;
+      });
+  }
+
+  async function createCongregationKey({ congName, congNumber, claimCode, allowedEmail = '' }) {
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    const cleanName = String(congName || '').trim().slice(0, 120);
+    const cleanCongId = normalizeCongId(cleanName);
+    const cleanNum = normalizeCongNumber(congNumber);
+    const cleanCode = normalizeClaimCode(claimCode);
+    const cleanEmail = String(allowedEmail || '').trim().toLowerCase().slice(0, 254);
+    if (!cleanName || !cleanCongId) throw new Error('ჩაწერეთ კრების სახელი');
+    if (!cleanNum) throw new Error('ჩაწერეთ კრების ნომერი');
+    if (cleanCode.length < 6) throw new Error('კოდი მინიმუმ 6 სიმბოლო უნდა იყოს');
+    const docId = buildCongKeyDocId(cleanNum, cleanCode);
+    const ref = db.collection('congregationKeys').doc(docId);
+    const existing = await ref.get();
+    if (existing.exists) throw new Error('ეს კრების ნომერი და კოდი უკვე არსებობს');
+    const formattedCode = cleanCode.length === 8 ? `${cleanCode.slice(0, 4)}-${cleanCode.slice(4, 8)}` : cleanCode;
+    const payload = {
+      congName: cleanName,
+      congId: cleanCongId,
+      congNumber: cleanNum,
+      claimCode: cleanCode,
+      displayCode: formattedCode,
+      allowedEmail: cleanEmail,
+      claimed: false,
+      claimedByUid: '',
+      claimedByEmail: '',
+      revoked: false,
+      createdByUid: currentUser.uid,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    };
+    await ref.set(payload);
+    return { id: docId, ...payload };
+  }
+
+  async function setCongregationKeyRevoked(docId, revoked) {
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    await db.collection('congregationKeys').doc(docId).update({
+      revoked: Boolean(revoked)
+    });
+  }
+
+  async function deleteCongregationKey(docId) {
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    await db.collection('congregationKeys').doc(docId).delete();
+  }
+
+  async function claimCongregationAdmin(congNumber, claimCode, profileName = '') {
+    if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    const docId = buildCongKeyDocId(congNumber, claimCode);
+    if (!docId || normalizeClaimCode(claimCode).length < 6) {
+      throw new Error('შეიყვანეთ სწორი კრების ნომერი და კოდი');
+    }
+    const keyRef = db.collection('congregationKeys').doc(docId);
+    let snap;
+    try {
+      snap = await keyRef.get();
+    } catch {
+      throw new Error('კრების ნომერი, კოდი ან Gmail არ ემთხვევა (ან კოდი უკვე გამოყენებულია)');
+    }
+    if (!snap.exists) {
+      throw new Error('კრების ნომერი ან კოდი არ მოიძებნა');
+    }
+    const d = snap.data() || {};
+    if (d.revoked === true) throw new Error('ეს კოდი გაუქმებულია მთავარი ადმინის მიერ');
+    if (d.claimed === true) throw new Error('ეს 1-ჯერადი კოდი უკვე გამოყენებულია');
+    const myEmail = String(currentUser.email || '').trim().toLowerCase();
+    if (d.allowedEmail && d.allowedEmail !== myEmail) {
+      throw new Error('ეს კოდი მიბმულია სხვა Gmail ანგარიშზე');
+    }
+
+    const fullPerms = { congregation: true, territories: true, reports: true, users: true };
+    const dirName = String(profileName || currentUser.displayName || (myEmail ? myEmail.split('@')[0] : 'კრების ადმინი')).trim().slice(0, 120);
+    const batch = db.batch();
+    batch.update(keyRef, {
+      claimed: true,
+      claimedByUid: currentUser.uid,
+      claimedByEmail: myEmail,
+      claimedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    batch.set(db.collection('users').doc(currentUser.uid), {
+      email: currentUser.email || '',
+      role: 'admin',
+      isCongAdmin: true,
+      approved: true,
+      congregation: d.congName,
+      congId: d.congId,
+      claimKey: docId,
+      adminPerms: fullPerms,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    batch.set(db.collection('directory').doc(currentUser.uid), {
+      uid: currentUser.uid,
+      name: dirName,
+      email: currentUser.email || '',
+      role: 'admin',
+      isCongAdmin: true,
+      approved: true,
+      congregation: d.congName,
+      congId: d.congId,
+      adminPerms: fullPerms,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    }, { merge: true });
+    await batch.commit();
+
+    isRoleAdmin = true;
+    isCongAdminFlag = true;
+    currentAdminPerms = { ...fullPerms };
+    setActiveCongregation(d.congName);
+    if (onAuthChangeCb) onAuthChangeCb(currentUser, true);
+    return { congName: d.congName, congId: d.congId, congNumber: d.congNumber };
+  }
+
   // Messaging Directory, Groups & Real-Time Chat ("მისწერე")
   async function fetchDirectory() {
-    if (!db || !currentUser) return [];
-    const snap = await db.collection('directory').get();
+    if (!db || !currentUser || !currentUserCongId) return [];
+    const snap = await db.collection('directory')
+      .where('congId', '==', currentUserCongId)
+      .get();
     return snap.docs.map(d => ({ uid: d.id, ...d.data() })).filter(u => !u.blocked);
   }
 
@@ -220,14 +587,17 @@
     if (!db || !isSuperAdminUser() || !Array.isArray(users)) return;
     for (const u of users) {
       const name = (u.profile && u.profile.name) || u.email || u.uid;
+      const congName = String(u.congregation || '').trim().slice(0, 120);
       await db.collection('directory').doc(u.uid).set({
         uid: u.uid,
         name,
         email: u.email || '',
         blocked: Boolean(u.blocked),
         approved: Boolean(u.approved),
-        congregation: String(u.congregation || '').trim().slice(0, 120),
+        congregation: congName,
+        congId: normalizeCongId(congName),
         role: u.role || 'publisher',
+        isCongAdmin: Boolean(u.isCongAdmin),
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
       }, { merge: true });
     }
@@ -235,17 +605,27 @@
 
   async function fetchMyGroups() {
     if (!db || !currentUser) return [];
-    const snap = isSuperAdminUser()
-      ? await db.collection('groups').get()
-      : await db.collection('groups').where('memberUids', 'array-contains', currentUser.uid).get();
+    if (isSuperAdminUser()) {
+      const snap = currentUserCongId
+        ? await db.collection('groups').where('congId', '==', currentUserCongId).get()
+        : await db.collection('groups').get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+    if (!currentUserCongId) return [];
+    const snap = await db.collection('groups')
+      .where('congId', '==', currentUserCongId)
+      .where('memberUids', 'array-contains', currentUser.uid)
+      .get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function saveGroup(data, id = null) {
     if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    if (!currentUserCongId) throw new Error('თქვენს ანგარიშს კრება ჯერ არ აქვს მითითებული');
     const members = Array.from(new Set([...(data.memberUids || []), currentUser.uid]));
     const payload = {
       name: String(data.name || '').trim().slice(0, 80),
+      congId: currentUserCongId,
       memberUids: members,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
@@ -265,13 +645,14 @@
   }
 
   async function ensureChatDoc(chatId, meta) {
-    if (!db || !currentUser) return;
+    if (!db || !currentUser || !currentUserCongId) return;
     const ref = db.collection('chats').doc(chatId);
     const snap = await ref.get();
     if (snap.exists) return;
     const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
     const payload = {
       type: meta.type === 'group' ? 'group' : 'dm',
+      congId: currentUserCongId,
       participants,
       title: String(meta.title || '').slice(0, 120),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -292,9 +673,10 @@
   }
 
   function subscribeMyChats(onChatUpdate) {
-    if (!db || !currentUser) return () => {};
+    if (!db || !currentUser || !currentUserCongId) return () => {};
     let isFirst = true;
     return db.collection('chats')
+      .where('congId', '==', currentUserCongId)
       .where('participants', 'array-contains', currentUser.uid)
       .onSnapshot((snap) => {
         if (isFirst) {
@@ -310,9 +692,9 @@
   }
 
   function subscribeSharedCongregation(onSharedUpdate) {
-    if (!db || !currentUser) return () => {};
+    if (!db || !currentUser || !currentUserCongId) return () => {};
     let isFirst = true;
-    return db.collection('congregation').doc('shared')
+    return db.collection('congregation').doc(currentUserCongId)
       .onSnapshot((doc) => {
         if (isFirst) {
           isFirst = false;
@@ -326,6 +708,7 @@
 
   async function sendChatMessage(chatId, meta, textOrPayload, senderName) {
     if (!db || !currentUser) throw new Error('საჭიროა Google-ით შესვლა');
+    if (!currentUserCongId) throw new Error('თქვენს ანგარიშს კრება ჯერ არ აქვს მითითებული');
     const isObj = typeof textOrPayload === 'object' && textOrPayload !== null;
     const clean = String(isObj ? (textOrPayload.text || '') : (textOrPayload || '')).trim().slice(0, 2000);
     const mediaType = isObj && textOrPayload.mediaType ? String(textOrPayload.mediaType) : '';
@@ -343,6 +726,7 @@
     const participants = Array.from(new Set([...(meta.participants || []), currentUser.uid]));
     const chatPayload = {
       type: meta.type === 'group' ? 'group' : 'dm',
+      congId: currentUserCongId,
       participants,
       title: String(meta.title || '').slice(0, 120),
       lastText: previewText.slice(0, 500),
@@ -388,16 +772,18 @@
 
   // Territories (Admin assign, visibility & return + Publisher self-claim)
   async function fetchAssignedTerritories() {
-    if (!db || !currentUser) return [];
+    if (!db || !currentUser || !currentUserCongId) return [];
     const snap = await db.collection('territories')
+      .where('congId', '==', currentUserCongId)
       .where('assignedToUid', '==', currentUser.uid)
       .get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function fetchAvailableTerritories() {
-    if (!db || !currentUser) return [];
+    if (!db || !currentUser || !currentUserCongId) return [];
     const snap = await db.collection('territories')
+      .where('congId', '==', currentUserCongId)
       .where('status', '==', 'available')
       .where('visibleToPublishers', '==', true)
       .get();
@@ -432,14 +818,21 @@
 
   async function fetchAllTerritories() {
     if (!db || !hasAdminPerm('territories')) return [];
+    if (currentUserCongId) {
+      const snap = await db.collection('territories').where('congId', '==', currentUserCongId).get();
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+    if (!isSuperAdminUser()) return [];
     const snap = await db.collection('territories').get();
     return snap.docs.map(d => ({ id: d.id, ...d.data() }));
   }
 
   async function saveTerritory(data, id = null) {
     if (!db || !hasAdminPerm('territories')) throw new Error('არ გაქვთ უბნების მართვის უფლება');
+    if (!currentUserCongId) throw new Error('ჯერ მიუთითეთ კრების დასახელება');
     const payload = {
       ...data,
+      congId: currentUserCongId,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     if (id) {
@@ -460,8 +853,23 @@
     getUser: () => currentUser,
     isAdmin: () => isAdminUser(),
     isSuperAdmin: () => isSuperAdminUser(),
+    isCongAdmin: () => isCongAdminUser(),
     hasAdminPerm: (perm) => hasAdminPerm(perm),
     getAdminPerms,
+    normalizeCongId,
+    normalizeCongNumber,
+    normalizeClaimCode,
+    buildCongKeyDocId,
+    generateClaimCode,
+    setActiveCongregation,
+    getActiveCongId,
+    getActiveCongregation,
+    migrateLegacyDataToCongIds,
+    fetchCongregationKeys,
+    createCongregationKey,
+    setCongregationKeyRevoked,
+    deleteCongregationKey,
+    claimCongregationAdmin,
     init,
     signInWithGoogle,
     signOut,

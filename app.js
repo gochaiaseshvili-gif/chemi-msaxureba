@@ -76,6 +76,12 @@
     approvalGateCong: document.getElementById('approvalGateCong'),
     approvalGateText: document.getElementById('approvalGateText'),
     approvalRecheckBtn: document.getElementById('approvalRecheckBtn'),
+    toggleClaimAdminBtn: document.getElementById('toggleClaimAdminBtn'),
+    claimCongAdminForm: document.getElementById('claimCongAdminForm'),
+    claimCongNumberInput: document.getElementById('claimCongNumberInput'),
+    claimCongCodeInput: document.getElementById('claimCongCodeInput'),
+    claimCongAdminError: document.getElementById('claimCongAdminError'),
+    claimCongAdminSubmitBtn: document.getElementById('claimCongAdminSubmitBtn'),
     approvalSignOutBtn: document.getElementById('approvalSignOutBtn'),
     shareAppUrlInput: document.getElementById('shareAppUrlInput'),
     copyShareAppUrlBtn: document.getElementById('copyShareAppUrlBtn'),
@@ -327,7 +333,16 @@
     adminUserFilters: document.getElementById('adminUserFilters'),
     adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
     adminUserCongFilter: document.getElementById('adminUserCongFilter'),
+    adminTabsBar: document.getElementById('adminTabsBar'),
     adminUsersList: document.getElementById('adminUsersList'),
+    adminCongKeyForm: document.getElementById('adminCongKeyForm'),
+    keyCongNameInput: document.getElementById('keyCongNameInput'),
+    keyCongNumberInput: document.getElementById('keyCongNumberInput'),
+    keyClaimCodeInput: document.getElementById('keyClaimCodeInput'),
+    keyGenerateCodeBtn: document.getElementById('keyGenerateCodeBtn'),
+    keyAllowedEmailInput: document.getElementById('keyAllowedEmailInput'),
+    adminRefreshKeysBtn: document.getElementById('adminRefreshKeysBtn'),
+    adminCongKeysList: document.getElementById('adminCongKeysList'),
     adminCongMenuBar: document.getElementById('adminCongMenuBar'),
     adminPermsModal: document.getElementById('adminPermsModal'),
     closeAdminPermsModalBtn: document.getElementById('closeAdminPermsModalBtn'),
@@ -335,6 +350,8 @@
     adminPermsForm: document.getElementById('adminPermsForm'),
     adminPermsUidInput: document.getElementById('adminPermsUidInput'),
     permIsAdminToggle: document.getElementById('permIsAdminToggle'),
+    permIsCongAdminWrap: document.getElementById('permIsCongAdminWrap'),
+    permIsCongAdminChk: document.getElementById('permIsCongAdminChk'),
     adminPermsCongInput: document.getElementById('adminPermsCongInput'),
     adminPermsCheckboxes: document.getElementById('adminPermsCheckboxes'),
     permCongregationChk: document.getElementById('permCongregationChk'),
@@ -4236,17 +4253,69 @@
     if (els.approvalRecheckBtn) {
       els.approvalRecheckBtn.classList.toggle('hidden', isWrongCong);
     }
+    if (els.toggleClaimAdminBtn) {
+      els.toggleClaimAdminBtn.classList.toggle('hidden', isWrongCong);
+    }
+    if (isWrongCong && els.claimCongAdminForm) {
+      els.claimCongAdminForm.classList.add('hidden');
+    }
+    if (els.claimCongAdminError) {
+      els.claimCongAdminError.textContent = '';
+      els.claimCongAdminError.classList.add('hidden');
+    }
     els.approvalGateModal.classList.remove('hidden');
   }
 
   function hideApprovalGate() {
     if (els.approvalGateModal) els.approvalGateModal.classList.add('hidden');
+    if (els.claimCongAdminForm) els.claimCongAdminForm.classList.add('hidden');
   }
 
   if (els.approvalRecheckBtn) {
     els.approvalRecheckBtn.addEventListener('click', async () => {
       const u = window.CloudSync && window.CloudSync.getUser();
       if (u) await pullCloudData(u);
+    });
+  }
+  if (els.toggleClaimAdminBtn && els.claimCongAdminForm) {
+    els.toggleClaimAdminBtn.addEventListener('click', () => {
+      const willShow = els.claimCongAdminForm.classList.contains('hidden');
+      els.claimCongAdminForm.classList.toggle('hidden', !willShow);
+      if (willShow && els.claimCongNumberInput) els.claimCongNumberInput.focus();
+    });
+  }
+  if (els.claimCongAdminForm) {
+    els.claimCongAdminForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.CloudSync) return;
+      const num = (els.claimCongNumberInput && els.claimCongNumberInput.value || '').trim();
+      const code = (els.claimCongCodeInput && els.claimCongCodeInput.value || '').trim();
+      const errEl = els.claimCongAdminError;
+      const showErr = (msg) => {
+        if (!errEl) return;
+        errEl.textContent = msg;
+        errEl.classList.remove('hidden');
+      };
+      if (!num || !code) {
+        showErr('გთხოვთ შეავსოთ კრების ნომერი და 1-ჯერადი კოდი');
+        return;
+      }
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+      if (els.claimCongAdminSubmitBtn) els.claimCongAdminSubmitBtn.disabled = true;
+      try {
+        const res = await window.CloudSync.claimCongregationAdmin(num, code, state.profile && state.profile.name);
+        if (els.claimCongNumberInput) els.claimCongNumberInput.value = '';
+        if (els.claimCongCodeInput) els.claimCongCodeInput.value = '';
+        hideApprovalGate();
+        showToast(`კეთილი იყოს მობრძანება! 🏛️ ${res.congName} — კრების მთავარი ადმინი 🛡️✓`);
+      } catch (err) {
+        showErr((err && err.message) || 'გააქტიურება ვერ მოხერხდა');
+      } finally {
+        if (els.claimCongAdminSubmitBtn) els.claimCongAdminSubmitBtn.disabled = false;
+      }
     });
   }
   if (els.approvalSignOutBtn) {
@@ -4258,10 +4327,43 @@
     });
   }
 
+  function clearSharedCongregationUI() {
+    currentAnnouncementsList = [];
+    currentEventsBannerId = '';
+    hasActiveEventsBanner = false;
+    state.dailyNote = '';
+    state.lastAnnouncementText = '';
+    state.lastAnnouncementImage = '';
+    currentAnnAudio = '';
+    currentAnnFile = null;
+    state.serviceMeetings = [];
+    const keepAssign = (state.program && state.program.myAssignment) || '';
+    state.program = { ...defaultState().program, myAssignment: keepAssign };
+    if (els.announcementBanner) els.announcementBanner.classList.add('hidden');
+    if (els.announcementText) els.announcementText.textContent = '';
+    if (els.announcementImage) {
+      els.announcementImage.src = '';
+      els.announcementImage.classList.add('hidden');
+    }
+    if (els.announcementAudioPlayer) {
+      els.announcementAudioPlayer.pause();
+      els.announcementAudioPlayer.removeAttribute('src');
+      els.announcementAudioPlayer.classList.add('hidden');
+    }
+    if (els.announcementFileWrap) {
+      els.announcementFileWrap.innerHTML = '';
+      els.announcementFileWrap.classList.add('hidden');
+    }
+    if (els.announcementImgDeleteBtn) els.announcementImgDeleteBtn.classList.add('hidden');
+    renderServiceMeetings();
+    renderProgram();
+  }
+
   async function pullCloudData(user) {
     if (!user || !window.CloudSync) return;
     try {
       const isAdmin = window.CloudSync.isAdmin();
+      const isSuper = window.CloudSync.isSuperAdmin();
       const userData = await window.CloudSync.loadUserFromCloud(user.uid);
 
       if (userData && userData.blocked) {
@@ -4302,7 +4404,40 @@
       }
 
       hideApprovalGate();
-      const shared = await window.CloudSync.loadSharedCongregation();
+      const effectiveCong = userCong || (!isAdmin ? inviteCong : '');
+      const nextCongId = window.CloudSync.normalizeCongId(effectiveCong);
+      const prevCongId = state.activeCongId || '';
+      if (effectiveCong) {
+        window.CloudSync.setActiveCongregation(effectiveCong);
+        state.userCongregation = effectiveCong;
+        state.congName = effectiveCong;
+        updateWelcomeCongBadge();
+      } else if (!isSuper) {
+        window.CloudSync.setActiveCongregation('');
+      }
+      if (prevCongId && prevCongId !== nextCongId) {
+        clearSharedCongregationUI();
+        assignedTerritories = [];
+        availableTerritories = [];
+        chatDirectoryCache = [];
+        chatGroupsCache = [];
+        cachedAdminUsers = [];
+      }
+      state.activeCongId = nextCongId;
+
+      let shared = await window.CloudSync.loadSharedCongregation();
+      if (isSuper && !shared && effectiveCong) {
+        await window.CloudSync.migrateLegacyDataToCongIds(effectiveCong).catch(() => {});
+        shared = await window.CloudSync.loadSharedCongregation();
+      } else if (isSuper && shared && !effectiveCong && shared.congName) {
+        const mig = await window.CloudSync.migrateLegacyDataToCongIds(shared.congName).catch(() => null);
+        if (mig && mig.migrated && mig.congName) {
+          state.userCongregation = mig.congName;
+          state.congName = mig.congName;
+          state.activeCongId = mig.congId;
+          shared = await window.CloudSync.loadSharedCongregation();
+        }
+      }
 
       if (userData) {
         if (userData.congregation && typeof userData.congregation === 'string' && userData.congregation.trim()) {
@@ -4330,20 +4465,20 @@
           updateWelcomeCongBadge();
         }
         updateCloudUserCongBadge();
-        if (typeof shared.dailyNote === 'string') {
-          state.dailyNote = shared.dailyNote;
-        }
+        state.dailyNote = typeof shared.dailyNote === 'string' ? shared.dailyNote : '';
         applyAnnouncementUI(shared);
         if (shared.programData && typeof shared.programData === 'object') {
-          state.program = { ...state.program, ...shared.programData };
+          state.program = { ...defaultState().program, myAssignment: (state.program && state.program.myAssignment) || '', ...shared.programData };
         }
         if (shared.progLink) state.program.link = shared.progLink;
         if (shared.weekTitle) state.program.weekTitle = shared.weekTitle;
         if (typeof shared.bibleReading === 'string') state.program.bibleReading = shared.bibleReading;
         if (typeof shared.bibleReader === 'string') state.program.bibleReader = shared.bibleReader;
-        if (Array.isArray(shared.serviceMeetings)) {
-          state.serviceMeetings = shared.serviceMeetings;
-        }
+        state.serviceMeetings = Array.isArray(shared.serviceMeetings) ? shared.serviceMeetings : [];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } else {
+        clearSharedCongregationUI();
+        updateCloudUserCongBadge();
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
 
@@ -4379,8 +4514,18 @@
 
   els.googleSignOutBtn.addEventListener('click', async () => {
     await window.CloudSync.signOut();
-    hasActiveEventsBanner = false;
-    els.announcementBanner.classList.add('hidden');
+    clearSharedCongregationUI();
+    state.userCongregation = '';
+    state.congName = '';
+    state.activeCongId = '';
+    assignedTerritories = [];
+    availableTerritories = [];
+    chatDirectoryCache = [];
+    chatGroupsCache = [];
+    cachedAdminUsers = [];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    updateWelcomeCongBadge();
+    updateCloudUserCongBadge();
     stopRealtimeNotifications();
     showToast('გამოხვედით ანგარიშიდან');
   });
@@ -4426,22 +4571,30 @@
     'admin-tab-shared': 'congregation',
     'admin-tab-territories': 'territories',
     'admin-tab-reports': 'reports',
-    'admin-tab-users': 'users'
+    'admin-tab-users': 'users',
+    'admin-tab-cong-keys': '__super__'
   };
 
   function applyAdminPermVisibility() {
     if (!window.CloudSync) return;
     const isSuper = window.CloudSync.isSuperAdmin();
     const perms = window.CloudSync.getAdminPerms();
+    if (els.adminTabsBar) {
+      els.adminTabsBar.classList.toggle('admin-tabs-5', isSuper);
+      els.adminTabsBar.classList.toggle('admin-tabs-4', !isSuper);
+    }
     if (els.adminCongMenuBar) {
       els.adminCongMenuBar.classList.toggle('hidden', !(isSuper || perms.congregation));
     }
+    if (els.adminTopCongInput) els.adminTopCongInput.readOnly = !isSuper;
+    if (els.adminTopCongSaveBtn) els.adminTopCongSaveBtn.classList.toggle('hidden', !isSuper);
+    if (els.adminCongNameInput) els.adminCongNameInput.readOnly = !isSuper;
     let firstAllowedTabBtn = null;
     let activeStillAllowed = false;
     document.querySelectorAll('.admin-tab').forEach(btn => {
       const tabId = btn.dataset.adminTab;
       const neededPerm = ADMIN_TAB_PERM_MAP[tabId];
-      const allowed = isSuper || (neededPerm && Boolean(perms[neededPerm]));
+      const allowed = isSuper || (neededPerm && neededPerm !== '__super__' && Boolean(perms[neededPerm]));
       btn.classList.toggle('hidden', !allowed);
       const panelEl = document.getElementById(tabId);
       if (!allowed && panelEl) {
@@ -4521,11 +4674,29 @@
           if (Array.isArray(shared.serviceMeetings)) {
             state.serviceMeetings = shared.serviceMeetings;
           }
+        } else {
+          const curCong = (window.CloudSync.getActiveCongregation() || state.userCongregation || state.congName || '').trim();
+          if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
+          if (els.adminCongNameInput) els.adminCongNameInput.value = curCong;
+          updateAdminCongInvitePreview();
+          els.adminAnnouncementInput.value = '';
+          setAdminAnnouncementImgUI('');
+          els.adminProgLinkInput.value = '';
+          els.adminWeekTitleInput.value = '';
+          if (els.adminBibleReadingInput) els.adminBibleReadingInput.value = '';
+          if (els.adminBibleReaderInput) els.adminBibleReaderInput.value = '';
+          state.serviceMeetings = [];
         }
         renderAdminMeetings();
       }
       if (isSuper || perms.users) {
         await loadAdminUsers();
+      }
+      if (isSuper) {
+        if (els.keyClaimCodeInput && !els.keyClaimCodeInput.value.trim()) {
+          els.keyClaimCodeInput.value = window.CloudSync.generateClaimCode();
+        }
+        await loadAdminCongKeys();
       }
       if (isSuper || perms.territories) {
         await loadAdminTerritories();
@@ -4663,6 +4834,10 @@
 
   if (els.adminTopCongSaveBtn && els.adminTopCongInput) {
     els.adminTopCongSaveBtn.addEventListener('click', async () => {
+      if (!window.CloudSync || !window.CloudSync.isSuperAdmin()) {
+        showToast('კრების შეცვლა მხოლოდ მთავარი ადმინისთვისაა');
+        return;
+      }
       const newCong = els.adminTopCongInput.value.trim();
       if (!newCong) {
         showToast('გთხოვთ ჩაწეროთ კრების დასახელება');
@@ -4670,18 +4845,24 @@
       }
       try {
         const u = window.CloudSync && window.CloudSync.getUser();
+        await window.CloudSync.migrateLegacyDataToCongIds(newCong).catch(() => {});
+        window.CloudSync.setActiveCongregation(newCong);
         state.congName = newCong;
         state.userCongregation = newCong;
+        state.activeCongId = window.CloudSync.normalizeCongId(newCong);
         if (els.adminCongNameInput) els.adminCongNameInput.value = newCong;
         saveState();
         updateWelcomeCongBadge();
         updateCloudUserCongBadge();
         updateAdminCongInvitePreview();
-        await window.CloudSync.saveSharedCongregation({ congName: newCong });
+        await window.CloudSync.saveSharedCongregation({ congName: newCong }, newCong);
         if (u && window.CloudSync.setUserCongregation) {
           await window.CloudSync.setUserCongregation(u.uid, newCong);
         }
+        await pullCloudData(u);
         await loadAdminUsers();
+        await loadAdminTerritories();
+        await loadAdminReports();
         showToast(`კრება შენახულია: 🏛️ ${newCong} ✓`);
       } catch {
         showToast('კრების შენახვა ვერ მოხერხდა');
@@ -4693,10 +4874,15 @@
     e.preventDefault();
     lastLocalSharedSaveMs = Date.now();
     try {
-      const newCongName = els.adminCongNameInput ? els.adminCongNameInput.value.trim() : (state.congName || '');
-      if (newCongName) {
+      const isSuper = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin());
+      const newCongName = isSuper && els.adminCongNameInput
+        ? els.adminCongNameInput.value.trim()
+        : (window.CloudSync.getActiveCongregation() || state.userCongregation || state.congName || '');
+      if (isSuper && newCongName) {
+        window.CloudSync.setActiveCongregation(newCongName);
         state.congName = newCongName;
         state.userCongregation = newCongName;
+        state.activeCongId = window.CloudSync.normalizeCongId(newCongName);
         if (els.adminTopCongInput) els.adminTopCongInput.value = newCongName;
         updateWelcomeCongBadge();
         updateCloudUserCongBadge();
@@ -4831,8 +5017,9 @@
     const key = monthKey();
     els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
     latestAdminReports = await window.CloudSync.fetchMonthReports(key);
+    const myCongId = (window.CloudSync && window.CloudSync.getActiveCongId) ? window.CloudSync.getActiveCongId() : '';
     const activeUsers = (cachedAdminUsers.length > 0 ? cachedAdminUsers : await window.CloudSync.fetchAllUsers())
-      .filter(u => !u.blocked);
+      .filter(u => !u.blocked && (!myCongId || (u.congId || window.CloudSync.normalizeCongId(u.congregation)) === myCongId));
     const submittedUids = new Set(latestAdminReports.map(r => r.uid));
     const missingUsers = activeUsers.filter(u => !submittedUids.has(u.uid));
 
@@ -4996,17 +5183,21 @@
     }
 
     const amISuperAdmin = window.CloudSync && window.CloudSync.isSuperAdmin();
+    const amICongAdmin = window.CloudSync && window.CloudSync.isCongAdmin();
     els.adminUsersList.innerHTML = filtered.map(u => {
       const name = (u.profile && u.profile.name) || u.email || u.uid;
       const isBlocked = Boolean(u.blocked);
       const isSuperAdmin = u.email && superAdmins.includes(u.email.toLowerCase());
+      const isUserCongAdmin = !isSuperAdmin && u.role === 'admin' && u.isCongAdmin === true;
       const isUserAdmin = isSuperAdmin || u.role === 'admin';
       const approved = isUserAdmin || u.approved === true;
       const congName = (u.congregation || '').trim();
       const uPerms = (u.adminPerms && typeof u.adminPerms === 'object') ? u.adminPerms : {};
       const roleBadge = isSuperAdmin
-        ? ' <span class="state-badge super-admin">👑 მთავარი ადმინი</span>'
-        : (isUserAdmin ? ' <span class="state-badge running">🛡️ ადმინი</span>' : '');
+        ? ' <span class="state-badge super-admin">👑 სუპერ ადმინი</span>'
+        : (isUserCongAdmin
+          ? ' <span class="state-badge super-admin">🏛️ კრების ადმინი</span>'
+          : (isUserAdmin ? ' <span class="state-badge running">🛡️ დამხმარე</span>' : ''));
       const statusBadge = isBlocked
         ? ' <span class="state-badge danger">🚫 დაბლოკილი</span>'
         : (!approved ? ' <span class="state-badge pending">⏳ მოლოდინში</span>' : '');
@@ -5014,17 +5205,17 @@
         ? ` <span class="cong-member-pill">🏛️ ${escapeHtml(congName)}</span>`
         : '';
       const permLabels = [];
-      if (!isSuperAdmin && isUserAdmin) {
+      if (!isSuperAdmin && !isUserCongAdmin && isUserAdmin) {
         if (uPerms.congregation) permLabels.push('📢 კრება');
         if (uPerms.territories) permLabels.push('🗺️ უბნები');
         if (uPerms.reports) permLabels.push('📊 ანგარიშები');
         if (uPerms.users) permLabels.push('👥 წევრები');
       }
-      const permsRow = (!isSuperAdmin && isUserAdmin)
+      const permsRow = (!isSuperAdmin && !isUserCongAdmin && isUserAdmin)
         ? `<div style="margin-top:4px;">${permLabels.length > 0 ? permLabels.map(pl => `<span class="perm-mini-pill">${pl}</span>`).join('') : '<span class="perm-mini-pill">⚠️ უფლებების გარეშე</span>'}</div>`
         : '';
-      const canManageMember = amISuperAdmin || !isUserAdmin;
-      const congBtn = canManageMember
+      const canManageMember = amISuperAdmin || (amICongAdmin && !isSuperAdmin && !isUserCongAdmin) || !isUserAdmin;
+      const congBtn = amISuperAdmin
         ? `<button class="btn btn-sm btn-secondary" type="button" data-cong-uid="${u.uid}" data-cong-cur="${escapeHtml(congName)}" title="კრების მითითება / შეცვლა">🏛️ ${congName ? 'შეცვლა' : 'კრება'}</button>`
         : '';
       const approveBtn = (!isUserAdmin && !isBlocked)
@@ -5032,7 +5223,8 @@
              ${approved ? 'მოლოდინში' : '✅ დადასტურება'}
            </button>`
         : '';
-      const adminToggleBtn = (!amISuperAdmin || isSuperAdmin)
+      const canEditPerms = !isSuperAdmin && (amISuperAdmin || (amICongAdmin && !isUserCongAdmin));
+      const adminToggleBtn = !canEditPerms
         ? ''
         : `<button class="btn btn-sm ${isUserAdmin ? 'btn-secondary' : 'btn-primary'}" type="button" data-perms-uid="${u.uid}">
              ${isUserAdmin ? '🛡️ უფლებები' : '🛡️ ადმინი'}
@@ -5105,12 +5297,20 @@
         els.adminPermsUidInput.value = uid;
         els.adminPermsUserInfo.textContent = `👤 ${name}${target.email ? ` (${target.email})` : ''}`;
         els.permIsAdminToggle.checked = isUserAdmin;
+        const isSuper = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin());
+        if (els.permIsCongAdminWrap) {
+          els.permIsCongAdminWrap.classList.toggle('hidden', !isSuper || !isUserAdmin);
+        }
+        if (els.permIsCongAdminChk) {
+          els.permIsCongAdminChk.checked = Boolean(isUserAdmin && target.isCongAdmin);
+        }
         els.adminPermsCongInput.value = target.congregation || state.congName || '';
+        els.adminPermsCongInput.readOnly = !isSuper;
         els.permCongregationChk.checked = Boolean(p.congregation);
         els.permTerritoriesChk.checked = Boolean(p.territories);
         els.permReportsChk.checked = Boolean(p.reports);
         els.permUsersChk.checked = Boolean(p.users);
-        els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked);
+        els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked || (isSuper && els.permIsCongAdminChk && els.permIsCongAdminChk.checked));
         els.adminPermsModal.classList.remove('hidden');
       });
     });
@@ -5128,7 +5328,17 @@
 
   if (els.permIsAdminToggle && els.adminPermsCheckboxes) {
     els.permIsAdminToggle.addEventListener('change', () => {
-      els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked);
+      const isSuper = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin());
+      const on = Boolean(els.permIsAdminToggle.checked);
+      if (els.permIsCongAdminWrap) els.permIsCongAdminWrap.classList.toggle('hidden', !isSuper || !on);
+      if (!on && els.permIsCongAdminChk) els.permIsCongAdminChk.checked = false;
+      const isCongAdmChecked = Boolean(isSuper && els.permIsCongAdminChk && els.permIsCongAdminChk.checked);
+      els.adminPermsCheckboxes.classList.toggle('hidden', !on || isCongAdmChecked);
+    });
+  }
+  if (els.permIsCongAdminChk && els.adminPermsCheckboxes) {
+    els.permIsCongAdminChk.addEventListener('change', () => {
+      els.adminPermsCheckboxes.classList.toggle('hidden', Boolean(els.permIsCongAdminChk.checked));
     });
   }
   if (els.closeAdminPermsModalBtn && els.adminPermsModal) {
@@ -5144,8 +5354,10 @@
       e.preventDefault();
       const uid = els.adminPermsUidInput.value;
       if (!uid) return;
+      const isSuper = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin());
       const makeAdmin = Boolean(els.permIsAdminToggle.checked);
-      const cong = els.adminPermsCongInput.value.trim();
+      const makeCongAdmin = isSuper ? Boolean(els.permIsCongAdminChk && els.permIsCongAdminChk.checked) : null;
+      const cong = isSuper ? els.adminPermsCongInput.value.trim() : null;
       const perms = {
         congregation: Boolean(els.permCongregationChk.checked),
         territories: Boolean(els.permTerritoriesChk.checked),
@@ -5153,12 +5365,117 @@
         users: Boolean(els.permUsersChk.checked)
       };
       try {
-        await window.CloudSync.setUserAdminRoleAndPerms(uid, makeAdmin, perms, cong);
+        await window.CloudSync.setUserAdminRoleAndPerms(uid, makeAdmin, perms, cong, makeCongAdmin);
         els.adminPermsModal.classList.add('hidden');
         await loadAdminUsers();
         showToast(makeAdmin ? 'ადმინის უფლებები შენახულია 🛡️✓' : 'ადმინის უფლება მოიხსნა');
       } catch {
         showToast('უფლებების შენახვა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  // Super Admin: Congregation Admin Registration Keys Management
+  async function loadAdminCongKeys() {
+    if (!els.adminCongKeysList || !window.CloudSync || !window.CloudSync.isSuperAdmin()) return;
+    try {
+      const keys = await window.CloudSync.fetchCongregationKeys();
+      if (!keys.length) {
+        els.adminCongKeysList.innerHTML = '<p class="muted-small">კრების ადმინის კოდები ჯერ არ შექმნილა.</p>';
+        return;
+      }
+      els.adminCongKeysList.innerHTML = keys.map(k => {
+        const displayCode = k.displayCode || k.claimCode || '';
+        const statusBadge = k.revoked
+          ? '<span class="state-badge danger">🚫 გაუქმებული</span>'
+          : (k.claimed
+            ? `<span class="state-badge running">✅ გამოყენებული</span>`
+            : '<span class="state-badge pending">🟢 თავისუფალი</span>');
+        const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
+        const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${window.location.origin}/?cong=${encodeURIComponent(k.congName)}\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        return `
+          <div class="admin-row">
+            <div style="min-width:0; flex:1;">
+              <div class="admin-row-title">🏛️ ${escapeHtml(k.congName)} ${statusBadge}</div>
+              <div class="admin-row-sub">№ ${escapeHtml(k.congNumber)} • კოდი: <strong>${escapeHtml(displayCode)}</strong>${emailLine}</div>
+              ${claimedBy}
+            </div>
+            <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+              ${!k.claimed && !k.revoked ? `<button class="btn btn-sm btn-secondary" type="button" data-key-copy="${escapeHtml(inviteMsg)}" title="მოწვევის ტექსტის კოპირება">📋</button>` : ''}
+              ${!k.claimed && !k.revoked ? `<a class="btn btn-sm btn-success" href="https://wa.me/?text=${encodeURIComponent(inviteMsg)}" target="_blank" rel="noopener" title="WhatsApp-ით გაგზავნა" style="text-decoration:none; display:inline-flex; align-items:center;">💬</a>` : ''}
+              ${!k.claimed ? `<button class="btn btn-sm ${k.revoked ? 'btn-success' : 'btn-secondary'}" type="button" data-key-revoke="${escapeHtml(k.id)}" data-key-revoked="${Boolean(k.revoked)}">${k.revoked ? 'აღდგენა' : '🚫'}</button>` : ''}
+              <button class="btn btn-sm btn-danger" type="button" data-key-del="${escapeHtml(k.id)}" title="წაშლა">🗑️</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      els.adminCongKeysList.querySelectorAll('[data-key-copy]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.keyCopy);
+            showToast('კრების კოდი და ინსტრუქცია დაკოპირდა 📋');
+          } catch {
+            showToast('კოპირება ვერ მოხერხდა');
+          }
+        });
+      });
+      els.adminCongKeysList.querySelectorAll('[data-key-revoke]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const nextRevoked = btn.dataset.keyRevoked !== 'true';
+          try {
+            await window.CloudSync.setCongregationKeyRevoked(btn.dataset.keyRevoke, nextRevoked);
+            await loadAdminCongKeys();
+            showToast(nextRevoked ? 'კოდი გაუქმდა 🚫' : 'კოდი აღდგა ✓');
+          } catch {
+            showToast('შეცვლა ვერ მოხერხდა');
+          }
+        });
+      });
+      els.adminCongKeysList.querySelectorAll('[data-key-del]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('ნამდვილად წავშალოთ ეს ჩანაწერი?')) return;
+          try {
+            await window.CloudSync.deleteCongregationKey(btn.dataset.keyDel);
+            await loadAdminCongKeys();
+            showToast('წაიშალა 🗑️');
+          } catch {
+            showToast('წაშლა ვერ მოხერხდა');
+          }
+        });
+      });
+    } catch {
+      els.adminCongKeysList.innerHTML = '<p class="muted-small">კოდების ჩატვირთვა ვერ მოხერხდა.</p>';
+    }
+  }
+
+  if (els.keyGenerateCodeBtn && els.keyClaimCodeInput) {
+    els.keyGenerateCodeBtn.addEventListener('click', () => {
+      if (window.CloudSync) els.keyClaimCodeInput.value = window.CloudSync.generateClaimCode();
+    });
+  }
+  if (els.adminRefreshKeysBtn) {
+    els.adminRefreshKeysBtn.addEventListener('click', loadAdminCongKeys);
+  }
+  if (els.adminCongKeyForm) {
+    els.adminCongKeyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!window.CloudSync || !window.CloudSync.isSuperAdmin()) return;
+      try {
+        await window.CloudSync.createCongregationKey({
+          congName: els.keyCongNameInput ? els.keyCongNameInput.value : '',
+          congNumber: els.keyCongNumberInput ? els.keyCongNumberInput.value : '',
+          claimCode: els.keyClaimCodeInput ? els.keyClaimCodeInput.value : '',
+          allowedEmail: els.keyAllowedEmailInput ? els.keyAllowedEmailInput.value : ''
+        });
+        if (els.keyCongNameInput) els.keyCongNameInput.value = '';
+        if (els.keyCongNumberInput) els.keyCongNumberInput.value = '';
+        if (els.keyAllowedEmailInput) els.keyAllowedEmailInput.value = '';
+        if (els.keyClaimCodeInput) els.keyClaimCodeInput.value = window.CloudSync.generateClaimCode();
+        await loadAdminCongKeys();
+        showToast('კრების 1-ჯერადი კოდი შეიქმნა 🔑✓');
+      } catch (err) {
+        showToast((err && err.message) || 'კოდის შექმნა ვერ მოხერხდა');
       }
     });
   }
@@ -5184,10 +5501,12 @@
     cachedAdminUsers = users;
     window.CloudSync.backfillDirectoryFromUsers(users).catch(() => {});
 
-    // Populate territory assign dropdown
+    // Populate territory assign dropdown (scoped to active congregation)
+    const activeCongId = (window.CloudSync && window.CloudSync.getActiveCongId) ? window.CloudSync.getActiveCongId() : '';
     const options = ['<option value="">— ჯერ თავისუფალი იყოს —</option>'];
     for (const u of users) {
       if (u.blocked) continue;
+      if (activeCongId && (u.congId || window.CloudSync.normalizeCongId(u.congregation)) !== activeCongId) continue;
       const uName = (u.profile && u.profile.name) || u.email || u.uid;
       options.push(`<option value="${escapeHtml(u.uid)}" data-name="${escapeHtml(uName)}">${escapeHtml(uName)}</option>`);
     }

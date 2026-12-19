@@ -4,11 +4,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ===============================================================
-    // Assumed Data Model
+    // Assumed Data Model (Multi-Congregation Isolated via congId)
     // ===============================================================
     //
+    // Canonical congId normalization (mirrors normalizeCongId in firebase-sync.js):
+    //   trim -> lower -> replace('/' -> '_'), max 120 chars.
+    // All non-super-admin access is strictly scoped to the caller's effective
+    // congId stored in /users/{request.auth.uid}. Target documents in shared
+    // collections must carry a matching canonical congId field (legacy unmigrated
+    // docs are accessible only to the verified super admin for migration).
+    //
     // Collection: users
-    // Document ID: {userId} (must match request.auth.uid)
+    // Document ID: {userId} (must match request.auth.uid for owner writes)
     // Fields:
     //   - profile: map (optional, max 20 keys; name <= 120 chars, role != 'admin')
     //   - months: map (optional, max 120 month entries)
@@ -19,23 +26,54 @@ service cloud.firestore {
     //   - program: map (optional, max 20 keys)
     //   - blocked: bool (optional; cannot be set to true on create or modified by non-admin)
     //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
-    //   - congregation: string (optional, <= 120 chars; immutable for non-admin once non-empty)
+    //   - congregation: string (optional, <= 120 chars; immutable for owner once set or approved; super admin only to move)
+    //   - congId: string (optional, <= 120 chars; must match normCong(congregation) when set by owner; immutable once set or approved; super admin only to move)
     //   - email: string (optional, valid email <= 254 chars)
-    //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin only)
+    //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
+    //   - isCongAdmin: bool (optional; true grants full perms inside own congId; set only by super admin or atomic congregationKeys claim)
+    //   - claimKey: string (optional, <= 200 chars; one-time congregationKeys doc ID set atomically on claim; immutable for owner)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
-    // Collection: congregation
-    // Document ID: {docId} (e.g., 'shared')
+    // Collection: congregationKeys
+    // Document ID: {claimKey} (format: '{CONG_NUMBER}__{CLAIM_CODE}')
+    // Fields:
+    //   - congName: string (required, 1..120 chars)
+    //   - congId: string (required, 1..120 chars, != 'shared')
+    //   - congNumber: string (required, 1..40 chars)
+    //   - claimCode: string (required, 6..24 chars)
+    //   - displayCode: string (optional, <= 30 chars)
+    //   - allowedEmail: string (required, '' or valid email <= 254 chars)
+    //   - claimed: bool (required; transitions false -> true exactly once via atomic batch)
+    //   - claimedByUid: string (required, <= 128 chars; matches request.auth.uid on claim)
+    //   - claimedByEmail: string (required, <= 254 chars; matches auth token email on claim)
+    //   - claimedAt: timestamp | string (<= 40 chars) | int (> 0) (optional, required on claim update)
+    //   - revoked: bool (required)
+    //   - createdByUid: string (required, 1..128 chars)
+    //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required)
     // Access:
-    //   - Read: approved, non-blocked user (or admin)
-    //   - Write: super admin or delegated admin with adminPerms.congregation == true
+    //   - list/create/delete: super admin only
+    //   - get: super admin or authenticated user if missing, or unclaimed & non-revoked & matching allowedEmail
+    //   - update: super admin or atomic one-time claim paired with users/{uid} after-state
+    //
+    // Collection: congregation
+    // Document ID: {docId} (canonical congId; legacy 'shared' is super admin only)
+    // Fields:
+    //   - Dynamic congregation configuration map (max 50 fields)
+    //   - congId: string (optional, <= 120 chars; must match docId/myCongId for non-super-admin)
+    //   - congName: string (optional, <= 120 chars)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    // Access:
+    //   - docId == 'shared': super admin only (read/write/delete)
+    //   - docId != 'shared': read for approved/role-admin in same congId; write/delete for super admin or delegated admin with adminPerms.congregation in same congId
     //
     // Collection: reports
     // Document ID: {reportId} (format: '{YYYY-MM}_{uid}')
     // Fields:
-    //   - uid: string (required, immutable, matches request.auth.uid)
+    //   - uid: string (required, immutable, matches request.auth.uid for non-super-admin)
     //   - monthKey: string (required, immutable, YYYY-MM)
+    //   - congId: string (optional in schema for legacy migration, required & == myCongId() for non-super-admin creates/updates, immutable, <= 120 chars)
+    //   - congregation: string (optional, <= 120 chars; must normalize to myCongId() when non-empty for non-super-admin)
     //   - name: string (required, <= 120 chars)
     //   - role: string (required, 1..40 chars, != 'admin')
     //   - fieldMinutes: int (required, 0..44640)
@@ -48,6 +86,7 @@ service cloud.firestore {
     // Collection: territories
     // Document ID: {territoryId}
     // Fields:
+    //   - congId: string (optional in schema for legacy migration, required & == myCongId() and immutable for non-super-admin, <= 120 chars)
     //   - number: string (optional, <= 20 chars)
     //   - title: string (required, 1..120 chars)
     //   - frontImage: string (optional, <= 900000 chars)
@@ -68,28 +107,32 @@ service cloud.firestore {
     //   - uid: string (optional for admin partial updates, required & == request.auth.uid for owner, 1..128 chars, immutable for owner)
     //   - name: string (optional, <= 120 chars)
     //   - email: string (optional, empty or valid email <= 254 chars)
-    //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin only)
+    //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
+    //   - isCongAdmin: bool (optional; set only by super admin or atomic congregationKeys claim)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - blocked: bool (optional; cannot be set to true or modified by non-admin)
     //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
-    //   - congregation: string (optional, <= 120 chars; immutable for non-admin once non-empty)
+    //   - congregation: string (optional, <= 120 chars; immutable for owner once set or approved; delegated admins cannot modify)
+    //   - congId: string (optional, <= 120 chars; must match normCong(congregation) and users/{uid} effective congId; immutable for owner once set or approved; delegated admins cannot modify)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
     // Collection: groups
     // Document ID: {groupId}
     // Fields:
+    //   - congId: string (optional in schema for legacy migration, required & == myCongId() and immutable for non-super-admin, <= 120 chars)
     //   - name: string (required, 1..80 chars)
     //   - memberUids: list (required, max 200 items)
-    //   - createdByUid: string (required, immutable for non-admin, 1..128 chars)
-    //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required, immutable for non-admin)
+    //   - createdByUid: string (required, immutable for non-super-admin, 1..128 chars)
+    //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required, immutable for non-super-admin)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (required)
     //
     // Collection: chats
     // Document ID: {chatId}
     // Fields:
-    //   - type: string (required, in ['dm', 'group'], immutable for non-admin)
-    //   - participants: list (required, max 200 items, immutable membership on 'dm' for non-admin)
-    //   - groupId: string (optional, <= 128 chars, immutable for non-admin)
+    //   - congId: string (optional in schema for legacy migration, required & == myCongId() and immutable for non-super-admin, <= 120 chars)
+    //   - type: string (required, in ['dm', 'group'], immutable for non-super-admin)
+    //   - participants: list (required, max 200 items, size == 2 & same congId on 'dm' create, immutable membership on 'dm' for non-super-admin)
+    //   - groupId: string (optional, <= 128 chars, immutable for non-super-admin; if referenced group exists it must match congId)
     //   - title: string (optional, <= 120 chars)
     //   - lastText: string (optional, <= 500 chars)
     //   - lastSenderName: string (optional, <= 120 chars)
@@ -97,6 +140,7 @@ service cloud.firestore {
     //
     // Subcollection: chats/{chatId}/messages
     // Document ID: {msgId}
+    // Access: scoped to parent chats/{chatId} existing with matching congId and request.auth.uid in participants (super admin bypasses)
     // Fields:
     //   - senderUid: string (required, 1..128 chars, matches request.auth.uid)
     //   - senderName: string (required, <= 120 chars)
@@ -132,8 +176,38 @@ service cloud.firestore {
 
     function isSuperAdminTarget(userId) {
       let userPath = /databases/$(database)/documents/users/$(userId);
-      return exists(userPath) &&
+      return userId is string &&
+        userId.matches('^[^/]+$') &&
+        exists(userPath) &&
         isSuperAdminEmail(get(userPath).data.get('email', ''));
+    }
+
+    function normCong(val) {
+      return val is string ? val.trim().lower().replace('/', '_') : '';
+    }
+
+    function effectiveCongId(data) {
+      return data.get('congId', '') is string && data.get('congId', '') != ''
+        ? data.get('congId', '')
+        : normCong(data.get('congregation', ''));
+    }
+
+    function myCongId() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() && exists(userPath)
+        ? effectiveCongId(get(userPath).data)
+        : '';
+    }
+
+    function userHasCong(uid, congId) {
+      let userPath = /databases/$(database)/documents/users/$(uid);
+      return uid is string &&
+        uid != '' &&
+        uid.matches('^[^/]+$') &&
+        congId is string &&
+        congId != '' &&
+        exists(userPath) &&
+        effectiveCongId(get(userPath).data) == congId;
     }
 
     function isRoleAdmin() {
@@ -142,6 +216,16 @@ service cloud.firestore {
         exists(userPath) &&
         get(userPath).data.get('blocked', false) != true &&
         get(userPath).data.get('role', '') == 'admin';
+    }
+
+    function isCongAdmin() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isAuthenticated() &&
+        exists(userPath) &&
+        get(userPath).data.get('blocked', false) != true &&
+        get(userPath).data.get('role', '') == 'admin' &&
+        get(userPath).data.get('isCongAdmin', false) == true &&
+        effectiveCongId(get(userPath).data) != '';
     }
 
     function isAdmin() {
@@ -155,9 +239,70 @@ service cloud.firestore {
           exists(userPath) &&
           get(userPath).data.get('blocked', false) != true &&
           get(userPath).data.get('role', '') == 'admin' &&
-          get(userPath).data.get('adminPerms', {}) is map &&
-          get(userPath).data.get('adminPerms', {}).get(perm, false) == true
+          (
+            (get(userPath).data.get('isCongAdmin', false) == true &&
+              effectiveCongId(get(userPath).data) != '') ||
+            (get(userPath).data.get('adminPerms', {}) is map &&
+              get(userPath).data.get('adminPerms', {}).get(perm, false) == true)
+          )
         )
+      );
+    }
+
+    function isAllowedClaimEmail(allowedEmail) {
+      return allowedEmail is string && (
+        allowedEmail == '' || (
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          request.auth.token.email.lower() == allowedEmail.lower()
+        )
+      );
+    }
+
+    function isFullAdminPerms(perms) {
+      return isValidAdminPerms(perms) &&
+        perms.get('congregation', false) == true &&
+        perms.get('territories', false) == true &&
+        perms.get('reports', false) == true &&
+        perms.get('users', false) == true;
+    }
+
+    function isValidCongAdminClaim(userId, claimKey) {
+      let keyPath = /databases/$(database)/documents/congregationKeys/$(claimKey);
+      return isOwner(userId) &&
+        claimKey is string &&
+        claimKey.size() > 0 &&
+        claimKey.size() <= 200 &&
+        claimKey.matches('^[^/]+$') &&
+        request.resource.data.get('role', '') == 'admin' &&
+        request.resource.data.get('isCongAdmin', false) == true &&
+        request.resource.data.get('approved', false) == true &&
+        request.resource.data.get('blocked', false) != true &&
+        isFullAdminPerms(request.resource.data.get('adminPerms', {})) &&
+        exists(keyPath) &&
+        get(keyPath).data.claimed == false &&
+        get(keyPath).data.get('revoked', false) != true &&
+        isAllowedClaimEmail(get(keyPath).data.get('allowedEmail', '')) &&
+        get(keyPath).data.congId is string &&
+        get(keyPath).data.congId != '' &&
+        get(keyPath).data.congId != 'shared' &&
+        existsAfter(keyPath) &&
+        getAfter(keyPath).data.claimed == true &&
+        getAfter(keyPath).data.claimedByUid == request.auth.uid &&
+        request.resource.data.get('congId', '') == get(keyPath).data.congId &&
+        request.resource.data.get('congregation', '') == get(keyPath).data.congName;
+    }
+
+    function isSameCongAdmin(perm, targetCongId) {
+      let cid = myCongId();
+      return isSuperAdmin() || (
+        hasAdminPerm(perm) &&
+        cid != '' &&
+        targetCongId is string &&
+        targetCongId != '' &&
+        targetCongId == cid
       );
     }
 
@@ -205,6 +350,66 @@ service cloud.firestore {
         (val is int && val > 0);
     }
 
+    function hasConsistentCong(data) {
+      let cong = data.get('congregation', '');
+      let cid = data.get('congId', '');
+      return cong is string &&
+        cid is string &&
+        (cong == '' ? cid == '' : cid == normCong(cong));
+    }
+
+    function isOwnerCongUpdateValid() {
+      let oldCong = resource.data.get('congregation', '');
+      let oldCongId = resource.data.get('congId', '');
+      return areImmutableFieldsUnchanged(['congregation', 'congId']) || (
+        oldCong == '' &&
+        oldCongId == '' &&
+        resource.data.get('approved', false) != true &&
+        hasConsistentCong(request.resource.data)
+      );
+    }
+
+    function isDirectoryCongMatchingUser(userId) {
+      let userPath = /databases/$(database)/documents/users/$(userId);
+      let reqCongId = request.resource.data.get('congId', '');
+      return reqCongId == '' ||
+        !exists(userPath) ||
+        effectiveCongId(get(userPath).data) == '' ||
+        reqCongId == effectiveCongId(get(userPath).data);
+    }
+
+    function isValidGroupCongForChat(data, cid) {
+      return data.type != 'group' ||
+        !('groupId' in data) ||
+        data.groupId == '' ||
+        (
+          data.groupId is string &&
+          data.groupId.matches('^[^/]+$') &&
+          (
+            !exists(/databases/$(database)/documents/groups/$(data.groupId)) ||
+            get(/databases/$(database)/documents/groups/$(data.groupId)).data.get('congId', '') == cid
+          )
+        );
+    }
+
+    function isSameCongChatParticipantRead(chatId) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatId);
+      let cid = myCongId();
+      return cid != '' &&
+        exists(chatPath) &&
+        get(chatPath).data.get('congId', '') == cid &&
+        request.auth.uid in get(chatPath).data.participants;
+    }
+
+    function isSameCongChatParticipantWrite(chatId) {
+      let chatPath = /databases/$(database)/documents/chats/$(chatId);
+      let cid = myCongId();
+      return cid != '' &&
+        existsAfter(chatPath) &&
+        getAfter(chatPath).data.get('congId', '') == cid &&
+        request.auth.uid in getAfter(chatPath).data.participants;
+    }
+
     // ===============================================================
     // Domain Validators
     // ===============================================================
@@ -233,7 +438,8 @@ service cloud.firestore {
     function isValidUserDoc(data) {
       return hasOnlyAllowedFields([
           'profile', 'months', 'maps', 'notes', 'returnVisits', 'schedule',
-          'program', 'blocked', 'approved', 'congregation', 'email', 'role', 'adminPerms', 'updatedAt'
+          'program', 'blocked', 'approved', 'congregation', 'congId',
+          'email', 'role', 'isCongAdmin', 'claimKey', 'adminPerms', 'updatedAt'
         ]) &&
         (!('profile' in data) || isValidProfileMap(data.profile)) &&
         (!('months' in data) || (data.months is map && data.months.size() <= 120)) &&
@@ -245,15 +451,46 @@ service cloud.firestore {
         (!('blocked' in data) || data.blocked is bool) &&
         (!('approved' in data) || data.approved is bool) &&
         (!('congregation' in data) || (data.congregation is string && data.congregation.size() <= 120)) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
         (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
+        (!('isCongAdmin' in data) || data.isCongAdmin is bool) &&
+        (!('claimKey' in data) || (data.claimKey is string && data.claimKey.size() <= 200)) &&
         (!('adminPerms' in data) || isValidAdminPerms(data.adminPerms)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
+    }
+
+    function isValidCongregationKey(data) {
+      return hasRequiredFields([
+          'congName', 'congId', 'congNumber', 'claimCode',
+          'allowedEmail', 'claimed', 'claimedByUid', 'claimedByEmail',
+          'revoked', 'createdByUid', 'createdAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'congName', 'congId', 'congNumber', 'claimCode', 'displayCode',
+          'allowedEmail', 'claimed', 'claimedByUid', 'claimedByEmail',
+          'claimedAt', 'revoked', 'createdByUid', 'createdAt'
+        ]) &&
+        data.congName is string && data.congName.size() >= 1 && data.congName.size() <= 120 &&
+        data.congId is string && data.congId.size() >= 1 && data.congId.size() <= 120 && data.congId != 'shared' &&
+        data.congNumber is string && data.congNumber.size() >= 1 && data.congNumber.size() <= 40 &&
+        data.claimCode is string && data.claimCode.size() >= 6 && data.claimCode.size() <= 24 &&
+        (!('displayCode' in data) || (data.displayCode is string && data.displayCode.size() <= 30)) &&
+        data.allowedEmail is string && (data.allowedEmail == '' || isValidEmail(data.allowedEmail)) &&
+        data.claimed is bool &&
+        data.claimedByUid is string && data.claimedByUid.size() <= 128 &&
+        data.claimedByEmail is string && data.claimedByEmail.size() <= 254 &&
+        (!('claimedAt' in data) || isValidTimestampOrTime(data.claimedAt)) &&
+        data.revoked is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        isValidTimestampOrTime(data.createdAt);
     }
 
     function isValidCongregationDoc(data) {
       return data is map &&
         data.size() <= 50 &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
+        (!('congName' in data) || (data.congName is string && data.congName.size() <= 120)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
@@ -264,12 +501,14 @@ service cloud.firestore {
           'participated', 'comment', 'submittedAt'
         ]) &&
         hasOnlyAllowedFields([
-          'uid', 'monthKey', 'name', 'role',
+          'uid', 'monthKey', 'congId', 'congregation', 'name', 'role',
           'fieldMinutes', 'creditMinutes', 'studies',
           'participated', 'comment', 'submittedAt'
         ]) &&
         data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128 &&
         data.monthKey is string && data.monthKey.matches('^\\d{4}-(0[1-9]|1[0-2])$') &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
+        (!('congregation' in data) || (data.congregation is string && data.congregation.size() <= 120)) &&
         data.name is string && data.name.size() <= 120 &&
         data.role is string && data.role.size() > 0 && data.role.size() <= 40 && data.role != 'admin' &&
         data.fieldMinutes is int && data.fieldMinutes >= 0 && data.fieldMinutes <= 44640 &&
@@ -283,10 +522,11 @@ service cloud.firestore {
     function isValidTerritory(data) {
       return hasRequiredFields(['title', 'status']) &&
         hasOnlyAllowedFields([
-          'number', 'title', 'frontImage', 'backImage', 'link', 'note',
+          'congId', 'number', 'title', 'frontImage', 'backImage', 'link', 'note',
           'assignedToUid', 'assignedToName', 'visibleToPublishers',
           'status', 'houses', 'assignedAt', 'updatedAt'
         ]) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         (!('number' in data) || (data.number is string && data.number.size() <= 20)) &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
         (!('frontImage' in data) || (data.frontImage is string && data.frontImage.size() <= 900000)) &&
@@ -304,23 +544,26 @@ service cloud.firestore {
 
     function isValidDirectoryEntry(data) {
       return hasOnlyAllowedFields([
-          'uid', 'name', 'email', 'role', 'adminPerms', 'blocked',
-          'approved', 'congregation', 'updatedAt'
+          'uid', 'name', 'email', 'role', 'isCongAdmin', 'adminPerms', 'blocked',
+          'approved', 'congregation', 'congId', 'updatedAt'
         ]) &&
         (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
         (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
         (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
+        (!('isCongAdmin' in data) || data.isCongAdmin is bool) &&
         (!('adminPerms' in data) || isValidAdminPerms(data.adminPerms)) &&
         (!('blocked' in data) || data.blocked is bool) &&
         (!('approved' in data) || data.approved is bool) &&
         (!('congregation' in data) || (data.congregation is string && data.congregation.size() <= 120)) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
     function isValidGroup(data) {
       return hasRequiredFields(['name', 'memberUids', 'createdByUid', 'createdAt', 'updatedAt']) &&
-        hasOnlyAllowedFields(['name', 'memberUids', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        hasOnlyAllowedFields(['congId', 'name', 'memberUids', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         data.memberUids is list && data.memberUids.size() <= 200 &&
         data.createdByUid is string && data.createdByUid.size() > 0 && data.createdByUid.size() <= 128 &&
@@ -331,9 +574,10 @@ service cloud.firestore {
     function isValidChat(data) {
       return hasRequiredFields(['type', 'participants', 'updatedAt']) &&
         hasOnlyAllowedFields([
-          'type', 'participants', 'groupId', 'title',
+          'congId', 'type', 'participants', 'groupId', 'title',
           'lastText', 'lastSenderName', 'updatedAt'
         ]) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         data.type is string && data.type in ['dm', 'group'] &&
         data.participants is list && data.participants.size() <= 200 &&
         (!('groupId' in data) || (data.groupId is string && data.groupId.size() <= 128)) &&
@@ -360,26 +604,32 @@ service cloud.firestore {
         isValidTimestampOrTime(data.createdAt);
     }
 
-    function isChatParticipant(chatId) {
-      let chatPath = /databases/$(database)/documents/chats/$(chatId);
-      return (exists(chatPath) && request.auth.uid in get(chatPath).data.participants) ||
-        (existsAfter(chatPath) && request.auth.uid in getAfter(chatPath).data.participants);
-    }
-
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
     match /users/{userId} {
-      allow read: if isOwner(userId) || hasAdminPerm('users');
+      allow read: if isOwner(userId) ||
+        isSuperAdmin() ||
+        (hasAdminPerm('users') && myCongId() != '' && resource != null && 'congId' in resource.data && resource.data.congId == myCongId());
 
       allow create: if isValidUserDoc(request.resource.data) && (
         isSuperAdmin() ||
         (
+          isValidCongAdminClaim(userId, request.resource.data.get('claimKey', '')) &&
+          hasOnlyAllowedFields([
+            'email', 'role', 'isCongAdmin', 'approved', 'congregation',
+            'congId', 'claimKey', 'adminPerms', 'updatedAt'
+          ])
+        ) ||
+        (
           isOwner(userId) &&
+          hasConsistentCong(request.resource.data) &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
           (!('approved' in request.resource.data) || request.resource.data.approved == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin') &&
+          (!('isCongAdmin' in request.resource.data) || request.resource.data.isCongAdmin == false) &&
+          !('claimKey' in request.resource.data) &&
           !('adminPerms' in request.resource.data)
         )
       );
@@ -387,17 +637,41 @@ service cloud.firestore {
       allow update: if isValidUserDoc(request.resource.data) && (
         isSuperAdmin() ||
         (
-          hasAdminPerm('users') &&
+          isValidCongAdminClaim(userId, request.resource.data.get('claimKey', '')) &&
+          resource.data.get('blocked', false) != true &&
+          resource.data.get('isCongAdmin', false) != true &&
+          resource.data.get('role', '') != 'admin' &&
+          (effectiveCongId(resource.data) == '' ||
+            effectiveCongId(resource.data) == request.resource.data.get('congId', '')) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'email', 'role', 'isCongAdmin', 'approved', 'congregation',
+            'congId', 'claimKey', 'adminPerms', 'updatedAt'
+          ])
+        ) ||
+        (
+          isCongAdmin() &&
           request.auth.uid != userId &&
           !isSuperAdminEmail(resource.data.get('email', '')) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'blocked', 'congregation', 'updatedAt'])
+          resource.data.get('isCongAdmin', false) != true &&
+          myCongId() != '' &&
+          'congId' in resource.data &&
+          resource.data.congId == myCongId() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'adminPerms', 'approved', 'blocked', 'updatedAt']) &&
+          (!('role' in request.resource.data) || request.resource.data.role in ['admin', 'publisher']) &&
+          (!('isCongAdmin' in request.resource.data) || request.resource.data.isCongAdmin == false)
+        ) ||
+        (
+          isSameCongAdmin('users', resource.data.get('congId', '')) &&
+          request.auth.uid != userId &&
+          !isSuperAdminEmail(resource.data.get('email', '')) &&
+          resource.data.get('isCongAdmin', false) != true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'blocked', 'updatedAt'])
         ) ||
         (
           isOwner(userId) &&
           resource.data.get('blocked', false) != true &&
-          areImmutableFieldsUnchanged(['blocked', 'approved', 'role', 'adminPerms']) &&
-          (resource.data.get('congregation', '') == '' ||
-            request.resource.data.get('congregation', '') == resource.data.get('congregation', '')) &&
+          areImmutableFieldsUnchanged(['blocked', 'approved', 'role', 'adminPerms', 'isCongAdmin', 'claimKey']) &&
+          isOwnerCongUpdateValid() &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin' ||
             resource.data.get('role', '') == 'admin')
         )
@@ -406,84 +680,210 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() || (isOwner(userId) && resource.data.get('blocked', false) != true);
     }
 
-    match /congregation/{docId} {
-      allow read: if isAdmin() || isApproved();
-      allow create, update: if hasAdminPerm('congregation') && isValidCongregationDoc(request.resource.data);
-      allow delete: if hasAdminPerm('congregation');
-    }
+    match /congregationKeys/{claimKey} {
+      allow list: if isSuperAdmin();
 
-    match /reports/{reportId} {
-      allow read: if hasAdminPerm('reports') || (
-        isApproved() && (
-          (resource != null && resource.data.uid == request.auth.uid) ||
-          (resource == null && reportId.matches('^\\d{4}-(0[1-9]|1[0-2])_' + request.auth.uid + '$'))
-        )
-      );
-
-      allow create: if (isAdmin() || isApproved()) &&
-        request.resource.data.uid == request.auth.uid &&
-        reportId == request.resource.data.monthKey + '_' + request.auth.uid &&
-        isValidReport(request.resource.data);
-
-      allow update: if (isAdmin() || isApproved()) &&
-        resource.data.uid == request.auth.uid &&
-        request.resource.data.uid == request.auth.uid &&
-        areImmutableFieldsUnchanged(['uid', 'monthKey']) &&
-        isValidReport(request.resource.data);
-
-      allow delete: if hasAdminPerm('reports') || (
-        isApproved() &&
-        resource.data.uid == request.auth.uid
-      );
-    }
-
-    match /territories/{territoryId} {
-      allow read: if hasAdminPerm('territories') || (
-        isApproved() && (
-          resource.data.assignedToUid == request.auth.uid ||
-          (
-            resource.data.status == 'available' &&
-            resource.data.get('visibleToPublishers', false) == true
+      allow get: if isSuperAdmin() || (
+        isAuthenticated() && (
+          resource == null || (
+            resource.data.claimed == false &&
+            resource.data.get('revoked', false) != true &&
+            isAllowedClaimEmail(resource.data.get('allowedEmail', ''))
           )
         )
       );
 
-      allow create: if hasAdminPerm('territories') && isValidTerritory(request.resource.data);
+      allow create: if isSuperAdmin() && isValidCongregationKey(request.resource.data);
 
-      allow update: if isValidTerritory(request.resource.data) && (
-        hasAdminPerm('territories') ||
+      allow update: if isValidCongregationKey(request.resource.data) && (
+        isSuperAdmin() || (
+          isAuthenticated() &&
+          resource.data.claimed == false &&
+          resource.data.get('revoked', false) != true &&
+          isAllowedClaimEmail(resource.data.get('allowedEmail', '')) &&
+          request.resource.data.claimed == true &&
+          request.resource.data.claimedByUid == request.auth.uid &&
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.resource.data.claimedByEmail is string &&
+          request.resource.data.claimedByEmail.lower() == request.auth.token.email.lower() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimed', 'claimedByUid', 'claimedByEmail', 'claimedAt']) &&
+          isValidTimestampOrTime(request.resource.data.claimedAt) &&
+          existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isCongAdmin', false) == true &&
+          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin' &&
+          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('claimKey', '') == claimKey &&
+          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('congId', '') == resource.data.congId &&
+          getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('congId', '') != 'shared'
+        )
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    match /congregation/{docId} {
+      allow read: if isSuperAdmin() || (
+        docId != 'shared' &&
+        (isApproved() || isRoleAdmin()) &&
+        myCongId() != '' &&
+        docId == myCongId()
+      );
+
+      allow create, update: if isValidCongregationDoc(request.resource.data) && (
+        isSuperAdmin() || (
+          docId != 'shared' &&
+          isSameCongAdmin('congregation', docId) &&
+          (!('congId' in request.resource.data) || request.resource.data.congId == myCongId())
+        )
+      );
+
+      allow delete: if isSuperAdmin() || (
+        docId != 'shared' &&
+        isSameCongAdmin('congregation', docId)
+      );
+    }
+
+    match /reports/{reportId} {
+      allow read: if isSuperAdmin() ||
+        (hasAdminPerm('reports') && myCongId() != '' && resource != null && 'congId' in resource.data && resource.data.congId == myCongId()) ||
+        (isApproved() && (
+          (resource != null && resource.data.uid == request.auth.uid && myCongId() != '' && 'congId' in resource.data && resource.data.congId == myCongId()) ||
+          (resource == null && reportId.matches('^\\d{4}-(0[1-9]|1[0-2])_' + request.auth.uid + '$'))
+        ));
+
+      allow create: if isValidReport(request.resource.data) && (
+        isSuperAdmin() || (
+          (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.get('congId', '') == myCongId() &&
+          (!('congregation' in request.resource.data) || request.resource.data.congregation == '' ||
+            normCong(request.resource.data.congregation) == myCongId()) &&
+          reportId == request.resource.data.monthKey + '_' + request.auth.uid
+        )
+      );
+
+      allow update: if isValidReport(request.resource.data) && (
+        isSuperAdmin() || (
+          (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          resource.data.uid == request.auth.uid &&
+          request.resource.data.uid == request.auth.uid &&
+          resource.data.get('congId', '') == myCongId() &&
+          request.resource.data.get('congId', '') == myCongId() &&
+          (!('congregation' in request.resource.data) || request.resource.data.congregation == '' ||
+            normCong(request.resource.data.congregation) == myCongId()) &&
+          areImmutableFieldsUnchanged(['uid', 'monthKey', 'congId'])
+        )
+      );
+
+      allow delete: if isSuperAdmin() ||
+        isSameCongAdmin('reports', resource.data.get('congId', '')) ||
         (
-          isApproved() && (
-            (
-              resource.data.assignedToUid == request.auth.uid &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'houses', 'updatedAt']) &&
-              request.resource.data.status in ['completed', 'assigned']
-            ) ||
+          isApproved() &&
+          myCongId() != '' &&
+          resource.data.uid == request.auth.uid &&
+          resource.data.get('congId', '') == myCongId()
+        );
+    }
+
+    match /territories/{territoryId} {
+      allow read: if isSuperAdmin() ||
+        (hasAdminPerm('territories') && myCongId() != '' && resource != null && 'congId' in resource.data && resource.data.congId == myCongId()) ||
+        (
+          isApproved() &&
+          myCongId() != '' &&
+          resource != null &&
+          'congId' in resource.data &&
+          resource.data.congId == myCongId() &&
+          (
+            resource.data.assignedToUid == request.auth.uid ||
             (
               resource.data.status == 'available' &&
-              resource.data.get('visibleToPublishers', false) == true &&
-              resource.data.get('assignedToUid', '') == '' &&
-              request.resource.data.assignedToUid == request.auth.uid &&
-              request.resource.data.status == 'assigned' &&
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedToUid', 'assignedToName', 'status', 'updatedAt'])
+              resource.data.get('visibleToPublishers', false) == true
+            )
+          )
+        );
+
+      allow create: if isValidTerritory(request.resource.data) && (
+        isSuperAdmin() ||
+        isSameCongAdmin('territories', request.resource.data.get('congId', ''))
+      );
+
+      allow update: if isValidTerritory(request.resource.data) && (
+        isSuperAdmin() || (
+          myCongId() != '' &&
+          resource.data.get('congId', '') == myCongId() &&
+          request.resource.data.get('congId', '') == myCongId() &&
+          areImmutableFieldsUnchanged(['congId']) &&
+          (
+            hasAdminPerm('territories') ||
+            (
+              isApproved() && (
+                (
+                  resource.data.assignedToUid == request.auth.uid &&
+                  request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'houses', 'updatedAt']) &&
+                  request.resource.data.status in ['completed', 'assigned']
+                ) ||
+                (
+                  resource.data.status == 'available' &&
+                  resource.data.get('visibleToPublishers', false) == true &&
+                  resource.data.get('assignedToUid', '') == '' &&
+                  request.resource.data.assignedToUid == request.auth.uid &&
+                  request.resource.data.status == 'assigned' &&
+                  request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignedToUid', 'assignedToName', 'status', 'updatedAt'])
+                )
+              )
             )
           )
         )
       );
 
-      allow delete: if hasAdminPerm('territories');
+      allow delete: if isSuperAdmin() ||
+        isSameCongAdmin('territories', resource.data.get('congId', ''));
     }
 
     match /directory/{userId} {
-      allow read: if isAdmin() || isApproved();
+      allow read: if isSuperAdmin() || (
+        (isApproved() || isRoleAdmin()) &&
+        myCongId() != '' &&
+        resource != null &&
+        'congId' in resource.data &&
+        resource.data.congId == myCongId()
+      );
 
       allow create: if isValidDirectoryEntry(request.resource.data) && (
         isSuperAdmin() ||
         (
+          isValidCongAdminClaim(
+            userId,
+            getAfter(/databases/$(database)/documents/users/$(userId)).data.get('claimKey', '')
+          ) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) == true &&
+          hasRequiredFields(['uid']) &&
+          request.resource.data.uid == request.auth.uid &&
+          hasOnlyAllowedFields([
+            'uid', 'name', 'email', 'role', 'isCongAdmin', 'approved',
+            'congregation', 'congId', 'adminPerms', 'updatedAt'
+          ])
+        ) ||
+        (
+          isCongAdmin() &&
+          request.auth.uid != userId &&
+          !isSuperAdminTarget(userId) &&
+          userHasCong(userId, myCongId()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) != true &&
+          hasOnlyAllowedFields(['uid', 'role', 'adminPerms', 'blocked', 'approved', 'updatedAt']) &&
+          (!('uid' in request.resource.data) || request.resource.data.uid == userId) &&
+          (!('role' in request.resource.data) || request.resource.data.role in ['admin', 'publisher'])
+        ) ||
+        (
           hasAdminPerm('users') &&
           request.auth.uid != userId &&
           !isSuperAdminTarget(userId) &&
-          hasOnlyAllowedFields(['uid', 'blocked', 'approved', 'congregation', 'updatedAt']) &&
+          userHasCong(userId, myCongId()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) != true &&
+          hasOnlyAllowedFields(['uid', 'blocked', 'approved', 'updatedAt']) &&
           (!('uid' in request.resource.data) || request.resource.data.uid == userId)
         ) ||
         (
@@ -491,9 +891,12 @@ service cloud.firestore {
           isNotBlocked() &&
           hasRequiredFields(['uid']) &&
           request.resource.data.uid == request.auth.uid &&
+          hasConsistentCong(request.resource.data) &&
+          isDirectoryCongMatchingUser(userId) &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
           (!('approved' in request.resource.data) || request.resource.data.approved == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin') &&
+          (!('isCongAdmin' in request.resource.data) || request.resource.data.isCongAdmin == false) &&
           !('adminPerms' in request.resource.data)
         )
       );
@@ -501,11 +904,48 @@ service cloud.firestore {
       allow update: if isValidDirectoryEntry(request.resource.data) && (
         isSuperAdmin() ||
         (
-          hasAdminPerm('users') &&
+          isValidCongAdminClaim(
+            userId,
+            getAfter(/databases/$(database)/documents/users/$(userId)).data.get('claimKey', '')
+          ) &&
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) == true &&
+          resource.data.get('blocked', false) != true &&
+          resource.data.get('isCongAdmin', false) != true &&
+          resource.data.get('role', '') != 'admin' &&
+          (effectiveCongId(resource.data) == '' ||
+            effectiveCongId(resource.data) == request.resource.data.get('congId', '')) &&
+          hasRequiredFields(['uid']) &&
+          request.resource.data.uid == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'uid', 'name', 'email', 'role', 'isCongAdmin', 'approved',
+            'congregation', 'congId', 'adminPerms', 'updatedAt'
+          ])
+        ) ||
+        (
+          isCongAdmin() &&
           request.auth.uid != userId &&
           !isSuperAdminEmail(resource.data.get('email', '')) &&
           !isSuperAdminTarget(userId) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'blocked', 'approved', 'congregation', 'updatedAt']) &&
+          resource.data.get('isCongAdmin', false) != true &&
+          myCongId() != '' &&
+          'congId' in resource.data &&
+          resource.data.congId == myCongId() &&
+          userHasCong(userId, myCongId()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) != true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'role', 'adminPerms', 'blocked', 'approved', 'updatedAt']) &&
+          (!('uid' in request.resource.data) || request.resource.data.uid == userId) &&
+          (!('role' in request.resource.data) || request.resource.data.role in ['admin', 'publisher']) &&
+          (!('isCongAdmin' in request.resource.data) || request.resource.data.isCongAdmin == false)
+        ) ||
+        (
+          isSameCongAdmin('users', resource.data.get('congId', '')) &&
+          request.auth.uid != userId &&
+          !isSuperAdminEmail(resource.data.get('email', '')) &&
+          !isSuperAdminTarget(userId) &&
+          resource.data.get('isCongAdmin', false) != true &&
+          userHasCong(userId, myCongId()) &&
+          get(/databases/$(database)/documents/users/$(userId)).data.get('isCongAdmin', false) != true &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'blocked', 'approved', 'updatedAt']) &&
           (!('uid' in request.resource.data) || request.resource.data.uid == userId)
         ) ||
         (
@@ -513,9 +953,9 @@ service cloud.firestore {
           isNotBlocked() &&
           hasRequiredFields(['uid']) &&
           request.resource.data.uid == request.auth.uid &&
-          areImmutableFieldsUnchanged(['uid', 'blocked', 'approved', 'role', 'adminPerms']) &&
-          (resource.data.get('congregation', '') == '' ||
-            request.resource.data.get('congregation', '') == resource.data.get('congregation', '')) &&
+          areImmutableFieldsUnchanged(['uid', 'blocked', 'approved', 'role', 'adminPerms', 'isCongAdmin']) &&
+          isOwnerCongUpdateValid() &&
+          isDirectoryCongMatchingUser(userId) &&
           (!('blocked' in request.resource.data) || request.resource.data.blocked == false) &&
           (!('role' in request.resource.data) || request.resource.data.role != 'admin' ||
             resource.data.get('role', '') == 'admin')
@@ -528,25 +968,38 @@ service cloud.firestore {
     match /groups/{groupId} {
       allow read: if isSuperAdmin() || (
         (isAdmin() || isApproved()) &&
+        myCongId() != '' &&
+        resource != null &&
+        'congId' in resource.data &&
+        resource.data.congId == myCongId() &&
         request.auth.uid in resource.data.memberUids
       );
 
-      allow create: if (isAdmin() || isApproved()) &&
-        isValidGroup(request.resource.data) &&
-        request.resource.data.createdByUid == request.auth.uid &&
-        (request.auth.uid in request.resource.data.memberUids);
+      allow create: if isValidGroup(request.resource.data) && (
+        isSuperAdmin() || (
+          (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          request.resource.data.get('congId', '') == myCongId() &&
+          request.resource.data.createdByUid == request.auth.uid &&
+          request.auth.uid in request.resource.data.memberUids
+        )
+      );
 
       allow update: if isValidGroup(request.resource.data) && (
-        isSuperAdmin() ||
-        (
+        isSuperAdmin() || (
           (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          resource.data.get('congId', '') == myCongId() &&
+          request.resource.data.get('congId', '') == myCongId() &&
           (request.auth.uid == resource.data.createdByUid || request.auth.uid in resource.data.memberUids) &&
-          areImmutableFieldsUnchanged(['createdByUid', 'createdAt'])
+          areImmutableFieldsUnchanged(['createdByUid', 'createdAt', 'congId'])
         )
       );
 
       allow delete: if isSuperAdmin() || (
         (isAdmin() || isApproved()) &&
+        myCongId() != '' &&
+        resource.data.get('congId', '') == myCongId() &&
         request.auth.uid == resource.data.createdByUid
       );
     }
@@ -554,23 +1007,43 @@ service cloud.firestore {
     match /chats/{chatId} {
       allow read: if isSuperAdmin() || (
         (isAdmin() || isApproved()) &&
-        (resource == null || request.auth.uid in resource.data.participants)
+        myCongId() != '' &&
+        (
+          resource == null || (
+            'congId' in resource.data &&
+            resource.data.congId == myCongId() &&
+            request.auth.uid in resource.data.participants
+          )
+        )
       );
 
       allow create: if isValidChat(request.resource.data) && (
-        isSuperAdmin() ||
-        ((isAdmin() || isApproved()) && request.auth.uid in request.resource.data.participants)
+        isSuperAdmin() || (
+          (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          request.resource.data.get('congId', '') == myCongId() &&
+          request.auth.uid in request.resource.data.participants &&
+          isValidGroupCongForChat(request.resource.data, myCongId()) &&
+          (
+            request.resource.data.type != 'dm' || (
+              request.resource.data.participants.size() == 2 &&
+              userHasCong(request.resource.data.participants[0], myCongId()) &&
+              userHasCong(request.resource.data.participants[1], myCongId())
+            )
+          )
+        )
       );
 
       allow update: if isValidChat(request.resource.data) && (
-        isSuperAdmin() ||
-        (
+        isSuperAdmin() || (
           (isAdmin() || isApproved()) &&
+          myCongId() != '' &&
+          resource.data.get('congId', '') == myCongId() &&
+          request.resource.data.get('congId', '') == myCongId() &&
           request.auth.uid in resource.data.participants &&
-          areImmutableFieldsUnchanged(['type', 'groupId']) &&
+          areImmutableFieldsUnchanged(['type', 'groupId', 'congId']) &&
           (
-            resource.data.type != 'dm' ||
-            (
+            resource.data.type != 'dm' || (
               request.resource.data.participants.size() == resource.data.participants.size() &&
               resource.data.participants.hasAll(request.resource.data.participants) &&
               request.resource.data.participants.hasAll(resource.data.participants)
@@ -584,30 +1057,35 @@ service cloud.firestore {
       match /messages/{msgId} {
         allow read: if isSuperAdmin() || (
           (isAdmin() || isApproved()) &&
-          exists(/databases/$(database)/documents/chats/$(chatId)) &&
-          request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.participants
+          isSameCongChatParticipantRead(chatId)
         );
 
-        allow create: if (isAdmin() || isApproved()) &&
-          isValidMessage(request.resource.data) &&
-          request.resource.data.senderUid == request.auth.uid &&
-          (isSuperAdmin() || isChatParticipant(chatId));
-
-        allow update: if (isAdmin() || isApproved()) &&
-          isValidMessage(request.resource.data) &&
-          (isSuperAdmin() || isChatParticipant(chatId)) &&
-          (
-            (
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy']) &&
-              request.resource.data.seenBy is map &&
-              request.resource.data.seenBy.size() <= 200
-            ) ||
-            (
-              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy', 'mediaData', 'text']) &&
-              (!('mediaData' in request.resource.data) || request.resource.data.mediaData == '') &&
-              ('text' in request.resource.data && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000)
+        allow create: if isValidMessage(request.resource.data) &&
+          request.resource.data.senderUid == request.auth.uid && (
+            isSuperAdmin() || (
+              (isAdmin() || isApproved()) &&
+              isSameCongChatParticipantWrite(chatId)
             )
           );
+
+        allow update: if isValidMessage(request.resource.data) && (
+          isSuperAdmin() || (
+            (isAdmin() || isApproved()) &&
+            isSameCongChatParticipantRead(chatId)
+          )
+        ) && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy']) &&
+            request.resource.data.seenBy is map &&
+            request.resource.data.seenBy.size() <= 200
+          ) ||
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seenBy', 'mediaData', 'text']) &&
+            (!('mediaData' in request.resource.data) || request.resource.data.mediaData == '') &&
+            ('text' in request.resource.data && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 2000)
+          )
+        );
+
         allow delete: if isSuperAdmin();
       }
     }
