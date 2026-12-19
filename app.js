@@ -2638,8 +2638,8 @@
         const cardsHtml = visibleList.map(a => {
           const isExpired = Boolean(a.expiresAt && a.expiresAt < todayIso);
           const createdDt = a.createdAt ? new Date(a.createdAt) : null;
-          const eventDateLbl = a.expiresAt ? formatIsoDateKa(a.expiresAt) : '';
-          const dateLbl = eventDateLbl || ((createdDt && !isNaN(createdDt.getTime()))
+          const eventDateLbl = a.hideHeaderDate ? '' : (a.expiresAt ? formatIsoDateKa(a.expiresAt) : '');
+          const dateLbl = a.customHeader || eventDateLbl || ((createdDt && !isNaN(createdDt.getTime()))
             ? `${createdDt.getDate()} ${MONTHS_KA[createdDt.getMonth()] || ''}`
             : '');
           const expLbl = isExpired
@@ -3096,7 +3096,9 @@
         audio: typeof a.audio === 'string' ? a.audio : '',
         file: (a.file && typeof a.file === 'object' && a.file.data) ? a.file : null,
         createdAt: Number(a.createdAt) || Date.now(),
-        expiresAt: typeof a.expiresAt === 'string' ? a.expiresAt : ''
+        expiresAt: typeof a.expiresAt === 'string' ? a.expiresAt : '',
+        customHeader: typeof a.customHeader === 'string' ? a.customHeader : '',
+        hideHeaderDate: Boolean(a.hideHeaderDate)
       }));
     }
     const legacyText = ((shared && shared.announcement) || '').trim();
