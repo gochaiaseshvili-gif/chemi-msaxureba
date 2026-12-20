@@ -390,6 +390,13 @@
     adminOnlineBox: document.getElementById('adminOnlineBox'),
     adminOnlineCount: document.getElementById('adminOnlineCount'),
     adminOnlineList: document.getElementById('adminOnlineList'),
+    homeOnlineBox: document.getElementById('homeOnlineBox'),
+    homeOnlineCount: document.getElementById('homeOnlineCount'),
+    homeOnlineToggleBtn: document.getElementById('homeOnlineToggleBtn'),
+    homeOnlineDetails: document.getElementById('homeOnlineDetails'),
+    homeOnlineList: document.getElementById('homeOnlineList'),
+    homeRecentWrap: document.getElementById('homeRecentWrap'),
+    homeRecentList: document.getElementById('homeRecentList'),
     adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
     adminUserFilters: document.getElementById('adminUserFilters'),
     adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
@@ -7577,31 +7584,64 @@
     const sec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
     if (sec < 35) return 'ახლა';
     const min = Math.floor(sec / 60);
-    if (min <= 1) return '1 წთ წინ';
-    return `${min} წთ წინ`;
+    if (min < 60) return `${min} წთ წინ`;
+    const hrs = Math.floor(min / 60);
+    if (hrs < 24) return `${hrs} სთ წინ`;
+    const days = Math.floor(hrs / 24);
+    return `${days} დღის წინ`;
   }
 
   function renderOnlinePresence() {
-    if (!els.adminOnlineBox || !els.adminOnlineList || !els.adminOnlineCount) return;
-    if (!window.CloudSync || !window.CloudSync.isSuperAdmin || !window.CloudSync.isSuperAdmin()) {
-      els.adminOnlineBox.classList.add('hidden');
+    const isSuper = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin && window.CloudSync.isSuperAdmin());
+    if (!isSuper) {
+      if (els.adminOnlineBox) els.adminOnlineBox.classList.add('hidden');
+      if (els.homeOnlineBox) els.homeOnlineBox.classList.add('hidden');
       return;
     }
     const now = Date.now();
-    const online = (lastPresenceList || [])
-      .filter(p => p && Number(p.lastSeenMs) > 0 && (now - Number(p.lastSeenMs)) <= ONLINE_WINDOW_MS)
+    const sorted = (lastPresenceList || [])
+      .filter(p => p && Number(p.lastSeenMs) > 0)
       .sort((a, b) => Number(b.lastSeenMs) - Number(a.lastSeenMs));
+    const online = sorted.filter(p => (now - Number(p.lastSeenMs)) <= ONLINE_WINDOW_MS);
+    const recent = sorted.filter(p => (now - Number(p.lastSeenMs)) > ONLINE_WINDOW_MS).slice(0, 8);
 
-    els.adminOnlineBox.classList.remove('hidden');
-    els.adminOnlineCount.textContent = String(online.length);
-    if (online.length === 0) {
-      els.adminOnlineList.innerHTML = '<span class="muted-small">ახლა არავინ ჩანს.</span>';
-      return;
+    const makeChip = (p, isOn) => {
+      const label = p.name ? `${escapeHtml(p.name)}` : escapeHtml((p.email || p.uid || 'უცნობი').split('@')[0]);
+      const fullTitle = escapeHtml(p.email || '');
+      const dot = isOn ? '<span class="admin-online-dot"></span>' : '🕒';
+      return `<span class="admin-online-chip" title="${fullTitle}">${dot} ${label} <span class="muted-small">• ${formatAgoKa(Number(p.lastSeenMs))}</span></span>`;
+    };
+
+    const onlineHtml = online.length === 0
+      ? '<span class="muted-small">ახლა არავინ ჩანს.</span>'
+      : online.map(p => makeChip(p, true)).join('');
+
+    if (els.adminOnlineBox && els.adminOnlineList && els.adminOnlineCount) {
+      els.adminOnlineBox.classList.remove('hidden');
+      els.adminOnlineCount.textContent = String(online.length);
+      els.adminOnlineList.innerHTML = onlineHtml;
     }
-    els.adminOnlineList.innerHTML = online.map(p => {
-      const label = p.name ? `${escapeHtml(p.name)} (${escapeHtml(p.email || '')})` : escapeHtml(p.email || p.uid || 'უცნობი');
-      return `<span class="admin-online-chip"><span class="admin-online-dot"></span>${label} <span class="muted-small">• ${formatAgoKa(Number(p.lastSeenMs))}</span></span>`;
-    }).join('');
+
+    if (els.homeOnlineBox && els.homeOnlineList && els.homeOnlineCount) {
+      els.homeOnlineBox.classList.remove('hidden');
+      els.homeOnlineCount.textContent = String(online.length);
+      els.homeOnlineList.innerHTML = onlineHtml;
+      if (els.homeRecentWrap && els.homeRecentList) {
+        if (recent.length === 0) {
+          els.homeRecentWrap.classList.add('hidden');
+        } else {
+          els.homeRecentWrap.classList.remove('hidden');
+          els.homeRecentList.innerHTML = recent.map(p => makeChip(p, false)).join('');
+        }
+      }
+    }
+  }
+
+  if (els.homeOnlineToggleBtn && els.homeOnlineDetails) {
+    els.homeOnlineToggleBtn.addEventListener('click', () => {
+      const hidden = els.homeOnlineDetails.classList.toggle('hidden');
+      els.homeOnlineToggleBtn.textContent = hidden ? '▶' : '▼';
+    });
   }
 
   function startOnlinePresenceListener() {
@@ -7618,6 +7658,7 @@
     if (presenceUnsub) { try { presenceUnsub(); } catch {} presenceUnsub = null; }
     if (presenceRefreshTimer) { clearInterval(presenceRefreshTimer); presenceRefreshTimer = null; }
     if (els.adminOnlineBox) els.adminOnlineBox.classList.add('hidden');
+    if (els.homeOnlineBox) els.homeOnlineBox.classList.add('hidden');
   }
 
   els.adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);
