@@ -771,6 +771,11 @@
     });
   }
 
+  async function deleteChatMessage(chatId, msgId) {
+    if (!db || !currentUser || !chatId || !msgId) throw new Error('ავტორიზაცია საჭიროა');
+    await db.collection('chats').doc(chatId).collection('messages').doc(msgId).delete();
+  }
+
   // Territories (Admin assign, visibility & return + Publisher self-claim)
   async function fetchAssignedTerritories() {
     if (!db || !currentUser || !currentUserCongId) return [];
@@ -1040,6 +1045,7 @@
     sendChatMessage,
     markMessagesSeen,
     clearMessageMedia,
+    deleteChatMessage,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
     claimAvailableTerritory,

@@ -1185,7 +1185,12 @@ service cloud.firestore {
           )
         );
 
-        allow delete: if isSuperAdmin();
+        allow delete: if isSuperAdmin() || (
+          (isApproved() || isAdmin()) &&
+          isSameCongChatParticipantRead(chatId) &&
+          resource != null &&
+          resource.data.senderUid == request.auth.uid
+        );
       }
     }
 

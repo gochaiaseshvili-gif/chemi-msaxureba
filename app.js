@@ -8856,6 +8856,8 @@
             </a>`;
         }
       }
+      const isSuperAdmin = Boolean(window.CloudSync && window.CloudSync.isSuperAdmin && window.CloudSync.isSuperAdmin());
+      const canDelete = isMine || isSuperAdmin;
       return `
         <div class="chat-bubble ${isMine ? 'mine' : `theirs ${colorCls}`}">
           <div class="chat-bubble-sender">${escapeHtml(senderName)}</div>
@@ -8865,6 +8867,7 @@
             ${timeStr ? `<span>${timeStr}</span>` : ''}
             <button class="chat-msg-act" type="button" data-msg-info="${escapeHtml(m.id)}" title="ვინ ნახა">ℹ️</button>
             <button class="chat-msg-act" type="button" data-msg-fwd="${escapeHtml(m.id)}" title="გაზიარება">↪️</button>
+            ${canDelete ? `<button class="chat-msg-act" type="button" data-msg-del="${escapeHtml(m.id)}" title="წაშლა">🗑️</button>` : ''}
           </div>
         </div>`;
     }).join('');
@@ -8886,6 +8889,23 @@
       btn.addEventListener('click', () => {
         const m = activeChatMessages.find(x => x.id === btn.dataset.msgFwd);
         if (m) openForwardModal(m);
+      });
+    });
+
+    els.chatMessagesList.querySelectorAll('[data-msg-del]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const msgId = btn.dataset.msgDel;
+        const m = activeChatMessages.find(x => x.id === msgId);
+        if (!m || !activeChatId || !window.CloudSync || !window.CloudSync.deleteChatMessage) return;
+        const ok = confirm('წაიშალოს ეს შეტყობინება?');
+        if (!ok) return;
+        try {
+          await window.CloudSync.deleteChatMessage(activeChatId, msgId);
+          showToast('შეტყობინება წაიშალა 🗑️');
+        } catch (err) {
+          console.warn('deleteChatMessage error:', err);
+          showToast('წაშლა ვერ მოხერხდა');
+        }
       });
     });
 
