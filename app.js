@@ -1480,12 +1480,30 @@
       </tr>`;
   }
 
+  function formatAssistantDisplay(em) {
+    const clean = String(em || '').trim().toLowerCase();
+    if (!clean) return '';
+    const hit = (fgKnownDirectoryUsers || []).find(u => u.email === clean);
+    return (hit && hit.name) ? `${hit.name} (${clean})` : clean;
+  }
+
   function renderMyGroupTable() {
     if (!els.myGroupExcelWrap) return;
     if (fieldGroups.length === 0) loadFieldGroupsLocal();
 
     const admin = isFieldGroupsAdmin();
     const canSeeAll = canViewAllFieldGroups();
+    if (fgKnownDirectoryUsers.length === 0 && window.CloudSync && window.CloudSync.getUser && window.CloudSync.getUser()) {
+      loadFgMemberEmailSuggestions().then(() => {
+        const curG = fieldGroups.find(x => x.id === fgActiveGroupId);
+        if (curG && els.fgActiveGroupMeta) {
+          const em = curG.overseerEmail ? ` • 🔒 ${curG.overseerEmail}` : (admin ? ' • ⚠️ ელფოსტა არ არის მიბმული' : '');
+          const al = Array.isArray(curG.assistantEmails) ? curG.assistantEmails.filter(Boolean) : [];
+          const at = al.length > 0 ? ` • დამხმარე: ${al.map(formatAssistantDisplay).join(', ')}` : '';
+          els.fgActiveGroupMeta.textContent = `ზედამხედველი: ${curG.overseer || '—'}${em}${at}`;
+        }
+      });
+    }
     refreshFgFullAccessPanel();
     const visible = getVisibleFieldGroups();
     const mKey = fgMonthKey();
@@ -1789,8 +1807,10 @@
       }
       if (els.fgActiveGroupMeta) {
         const em = group.overseerEmail ? ` • 🔒 ${group.overseerEmail}` : (admin ? ' • ⚠️ ელფოსტა არ არის მიბმული' : '');
-        const asstCnt = Array.isArray(group.assistantEmails) ? group.assistantEmails.length : 0;
-        const asstTxt = asstCnt > 0 ? ` • დამხმარე: ${asstCnt}` : '';
+        const asstList = Array.isArray(group.assistantEmails) ? group.assistantEmails.filter(Boolean) : [];
+        const asstTxt = asstList.length > 0
+          ? ` • დამხმარე: ${asstList.map(formatAssistantDisplay).join(', ')}`
+          : '';
         els.fgActiveGroupMeta.textContent = `ზედამხედველი: ${group.overseer || '—'}${em}${asstTxt}`;
       }
       if (els.fgAddOverseerBtn) els.fgAddOverseerBtn.classList.toggle('hidden', !admin);
@@ -2388,14 +2408,18 @@
       els.fgAsstList.innerHTML = '<p class="muted-small">დამხმარეები ჯერ არ არის დამატებული.</p>';
       return;
     }
-    els.fgAsstList.innerHTML = list.map(em => `
+    els.fgAsstList.innerHTML = list.map(em => {
+      const hit = (fgKnownDirectoryUsers || []).find(u => u.email === String(em || '').trim().toLowerCase());
+      const titleTxt = (hit && hit.name) ? `${hit.name} (${em})` : em;
+      return `
       <div class="admin-row">
         <div>
-          <div class="admin-row-title">${escapeHtml(em)}</div>
+          <div class="admin-row-title">${escapeHtml(titleTxt)}</div>
           <div class="admin-row-sub">დამხმარე — ხედავს და ავსებს მხოლოდ ამ ჯგუფს</div>
         </div>
         <button type="button" class="btn btn-sm btn-danger" data-fg-asst-del="${escapeHtml(em)}">✕</button>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   }
 
   function openFgAssistantsModal(groupId) {
