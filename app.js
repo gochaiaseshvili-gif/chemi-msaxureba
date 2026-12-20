@@ -7720,6 +7720,12 @@
       window.CloudSync.setPreviewAsPublisher(true);
       if (els.publisherPreviewBanner) els.publisherPreviewBanner.classList.remove('hidden');
       if (els.adminModal) els.adminModal.classList.add('hidden');
+      const u = window.CloudSync.getUser ? window.CloudSync.getUser() : null;
+      if (u) updateCloudUI(u, false);
+      renderOnlinePresence();
+      updateQuickEditButtonsVisibility();
+      updateMyGroupBtnVisibility();
+      renderAdminFieldGroupsSummary();
       showToast('👁️ მაუწყებლის ხედი ჩართულია');
     });
   }
@@ -7728,6 +7734,13 @@
       if (!window.CloudSync || !window.CloudSync.setPreviewAsPublisher) return;
       window.CloudSync.setPreviewAsPublisher(false);
       if (els.publisherPreviewBanner) els.publisherPreviewBanner.classList.add('hidden');
+      const u = window.CloudSync.getUser ? window.CloudSync.getUser() : null;
+      if (u) updateCloudUI(u, true);
+      renderOnlinePresence();
+      updateQuickEditButtonsVisibility();
+      updateMyGroupBtnVisibility();
+      renderAdminFieldGroupsSummary();
+      render();
       showToast('🛡️ დაბრუნდით ადმინის რეჟიმში');
     });
   }

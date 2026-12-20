@@ -1122,7 +1122,6 @@
   function setPreviewAsPublisher(on) {
     if (!isRealSuperAdmin()) return;
     previewAsPublisher = Boolean(on);
-    if (onAuthChangeCb) onAuthChangeCb(currentUser, isAdminUser(currentUser));
   }
 
   window.CloudSync = {
