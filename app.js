@@ -388,6 +388,10 @@
     rvNoteInput: document.getElementById('rvNoteInput'),
     deleteRvBtn: document.getElementById('deleteRvBtn'),
     adminOnlineBox: document.getElementById('adminOnlineBox'),
+    adminArchiveBox: document.getElementById('adminArchiveBox'),
+    adminArchiveCount: document.getElementById('adminArchiveCount'),
+    adminRefreshArchiveBtn: document.getElementById('adminRefreshArchiveBtn'),
+    adminArchiveList: document.getElementById('adminArchiveList'),
     adminOnlineCount: document.getElementById('adminOnlineCount'),
     adminOnlineList: document.getElementById('adminOnlineList'),
     homeOnlineBox: document.getElementById('homeOnlineBox'),
@@ -6232,6 +6236,7 @@
       startPresenceHeartbeat();
       if (window.CloudSync && window.CloudSync.isSuperAdmin && window.CloudSync.isSuperAdmin()) {
         startOnlinePresenceListener();
+        loadAdminArchive();
       }
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
@@ -7663,7 +7668,109 @@
     if (els.homeOnlineBox) els.homeOnlineBox.classList.add('hidden');
   }
 
-  els.adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);
+  // ---- Super Admin Deleted Items Archive (Recycle Bin) ----
+  let adminArchiveCache = [];
+  const ARCHIVE_KIND_LABELS = {
+    chatMessage: '💬 შეტყობინება',
+    fieldGroup: '👥 ჯგუფი',
+    territory: '🗺️ უბანი'
+  };
+
+  async function loadAdminArchive() {
+    if (!els.adminArchiveBox || !els.adminArchiveList) return;
+    if (!window.CloudSync || !window.CloudSync.isSuperAdmin || !window.CloudSync.isSuperAdmin()) {
+      els.adminArchiveBox.classList.add('hidden');
+      return;
+    }
+    els.adminArchiveBox.classList.remove('hidden');
+    try {
+      adminArchiveCache = await window.CloudSync.fetchDeletedArchive();
+    } catch (err) {
+      console.warn('loadAdminArchive err:', err);
+      adminArchiveCache = [];
+    }
+    if (els.adminArchiveCount) els.adminArchiveCount.textContent = String(adminArchiveCache.length);
+    if (adminArchiveCache.length === 0) {
+      els.adminArchiveList.innerHTML = '<p class="muted-small">არქივი ცარიელია.</p>';
+      return;
+    }
+    els.adminArchiveList.innerHTML = adminArchiveCache.map(item => {
+      const kindLbl = ARCHIVE_KIND_LABELS[item.kind] || '📄 ჩანაწერი';
+      const ago = item.deletedAtMs ? formatAgoKa(Number(item.deletedAtMs)) : '';
+      const editBtn = item.kind === 'chatMessage'
+        ? `<button class="btn btn-sm btn-secondary" type="button" data-arch-edit="${escapeHtml(item.archiveId)}">✏️ ჩასწორება</button>`
+        : '';
+      return `
+        <div class="admin-row">
+          <div style="width:100%; min-width:0;">
+            <div class="admin-row-title">${kindLbl} — ${escapeHtml(item.title || '')}</div>
+            <div class="admin-row-sub">${escapeHtml(item.summary || '')}</div>
+            <div class="muted-small">წაშალა: ${escapeHtml(item.deletedBy || '—')} • ${ago}</div>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="btn btn-sm btn-success" type="button" data-arch-restore="${escapeHtml(item.archiveId)}">♻️ აღდგენა</button>
+            ${editBtn}
+            <button class="btn btn-sm btn-danger" type="button" data-arch-del="${escapeHtml(item.archiveId)}">✕</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  if (els.adminRefreshArchiveBtn) {
+    els.adminRefreshArchiveBtn.addEventListener('click', loadAdminArchive);
+  }
+  if (els.adminArchiveList) {
+    els.adminArchiveList.addEventListener('click', async (e) => {
+      const restoreBtn = e.target.closest('[data-arch-restore]');
+      if (restoreBtn) {
+        const item = adminArchiveCache.find(x => x.archiveId === restoreBtn.dataset.archRestore);
+        if (!item) return;
+        try {
+          await window.CloudSync.restoreDeletedArchiveItem(item, null);
+          showToast('ჩანაწერი აღდგა ✓');
+          await loadAdminArchive();
+        } catch (err) {
+          console.warn('restore err:', err);
+          showToast('აღდგენა ვერ მოხერხდა');
+        }
+        return;
+      }
+      const editBtn = e.target.closest('[data-arch-edit]');
+      if (editBtn) {
+        const item = adminArchiveCache.find(x => x.archiveId === editBtn.dataset.archEdit);
+        if (!item) return;
+        const curText = (item.payload && item.payload.text) || item.summary || '';
+        const nextText = prompt('ჩაასწორეთ ტექსტი აღდგენამდე:', curText);
+        if (nextText === null) return;
+        try {
+          await window.CloudSync.restoreDeletedArchiveItem(item, nextText);
+          showToast('ჩასწორებული შეტყობინება აღდგა ✓');
+          await loadAdminArchive();
+        } catch (err) {
+          console.warn('edit restore err:', err);
+          showToast('აღდგენა ვერ მოხერხდა');
+        }
+        return;
+      }
+      const delBtn = e.target.closest('[data-arch-del]');
+      if (delBtn) {
+        const id = delBtn.dataset.archDel;
+        if (!confirm('სამუდამოდ წაიშალოს არქივიდან?')) return;
+        try {
+          await window.CloudSync.deleteArchiveItemForever(id);
+          showToast('სამუდამოდ წაიშალა');
+          await loadAdminArchive();
+        } catch {
+          showToast('წაშლა ვერ მოხერხდა');
+        }
+      }
+    });
+  }
+
+  els.adminRefreshUsersBtn.addEventListener('click', () => {
+    loadAdminUsers();
+    loadAdminArchive();
+  });
 
   // Assigned & Available Territories (Publisher View)
   let assignedTerritories = [];

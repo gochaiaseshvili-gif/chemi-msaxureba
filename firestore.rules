@@ -177,6 +177,21 @@ service cloud.firestore {
     //   - lastSeenMs: int (required, > 0)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
+    // Collection: deletedArchive
+    // Document ID: {docId} (auto-generated)
+    // Fields:
+    //   - kind: string (required, in ['chatMessage', 'fieldGroup', 'territory'])
+    //   - title: string (optional, <= 200 chars)
+    //   - summary: string (optional, <= 2000 chars)
+    //   - origCollection: string (required, <= 200 chars)
+    //   - origDocId: string (required, <= 200 chars)
+    //   - chatId: string (optional, <= 200 chars)
+    //   - payload: map (required, size() <= 50)
+    //   - deletedBy: string (optional, <= 254 chars)
+    //   - deletedByUid: string (required, == request.auth.uid, 1..128 chars)
+    //   - deletedAtMs: int (required, > 0)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -700,6 +715,27 @@ service cloud.firestore {
         (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
         (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         data.lastSeenMs is int && data.lastSeenMs > 0 &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
+    }
+
+    function isValidDeletedArchive(data) {
+      return hasRequiredFields([
+          'kind', 'origCollection', 'origDocId', 'payload', 'deletedByUid', 'deletedAtMs'
+        ]) &&
+        hasOnlyAllowedFields([
+          'kind', 'title', 'summary', 'origCollection', 'origDocId', 'chatId',
+          'payload', 'deletedBy', 'deletedByUid', 'deletedAtMs', 'updatedAt'
+        ]) &&
+        data.kind is string && data.kind in ['chatMessage', 'fieldGroup', 'territory'] &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 200)) &&
+        (!('summary' in data) || (data.summary is string && data.summary.size() <= 2000)) &&
+        data.origCollection is string && data.origCollection.size() <= 200 &&
+        data.origDocId is string && data.origDocId.size() <= 200 &&
+        (!('chatId' in data) || (data.chatId is string && data.chatId.size() <= 200)) &&
+        data.payload is map && data.payload.size() <= 50 &&
+        (!('deletedBy' in data) || (data.deletedBy is string && data.deletedBy.size() <= 254)) &&
+        data.deletedByUid is string && data.deletedByUid.size() >= 1 && data.deletedByUid.size() <= 128 &&
+        data.deletedAtMs is int && data.deletedAtMs > 0 &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
@@ -1252,6 +1288,20 @@ service cloud.firestore {
 
       allow delete: if isSuperAdmin() ||
         (isAuthenticated() && request.auth.uid == userId);
+    }
+
+    match /deletedArchive/{docId} {
+      allow read: if isSuperAdmin();
+
+      allow create: if isAuthenticated() &&
+        (isApproved() || isAdmin()) &&
+        isValidDeletedArchive(request.resource.data) &&
+        request.resource.data.deletedByUid == request.auth.uid;
+
+      allow update: if isSuperAdmin() &&
+        isValidDeletedArchive(request.resource.data);
+
+      allow delete: if isSuperAdmin();
     }
 
     // Default deny all other paths

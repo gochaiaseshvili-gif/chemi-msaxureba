@@ -771,9 +771,93 @@
     });
   }
 
+  // ---- Deleted Items Backup Archive (მხოლოდ მთავარი ადმინისთვის) ----
+  async function archiveDeletedItem({ kind, title, summary, origCollection, origDocId, chatId = '', payload }) {
+    if (!db || !currentUser || !payload || typeof payload !== 'object') return;
+    try {
+      await db.collection('deletedArchive').add({
+        kind: String(kind || 'chatMessage'),
+        title: String(title || '').slice(0, 200),
+        summary: String(summary || '').slice(0, 2000),
+        origCollection: String(origCollection || '').slice(0, 200),
+        origDocId: String(origDocId || '').slice(0, 200),
+        chatId: String(chatId || '').slice(0, 200),
+        payload,
+        deletedBy: String(currentUser.email || currentUser.uid || '').slice(0, 254),
+        deletedByUid: currentUser.uid,
+        deletedAtMs: Date.now(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (err) {
+      console.warn('archiveDeletedItem skipped:', err && err.message ? err.message : err);
+    }
+  }
+
+  async function fetchDeletedArchive() {
+    if (!db || !isSuperAdminUser()) return [];
+    const snap = await db.collection('deletedArchive').limit(100).get();
+    const list = snap.docs.map(d => ({ archiveId: d.id, ...d.data() }));
+    list.sort((a, b) => (Number(b.deletedAtMs) || 0) - (Number(a.deletedAtMs) || 0));
+    return list;
+  }
+
+  async function restoreDeletedArchiveItem(item, editedText = null) {
+    if (!db || !isSuperAdminUser() || !item) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    const payload = { ...(item.payload || {}) };
+    if (editedText !== null && item.kind === 'chatMessage') {
+      payload.text = String(editedText).slice(0, 2000);
+    }
+    if (item.kind === 'chatMessage' && item.chatId && item.origDocId) {
+      await db.collection('chats').doc(item.chatId).collection('messages').doc(item.origDocId).set(payload, { merge: true });
+    } else if (item.kind === 'fieldGroup' && item.origDocId) {
+      await db.collection('fieldGroups').doc(item.origDocId).set(payload, { merge: true });
+    } else if (item.kind === 'territory' && item.origDocId) {
+      await db.collection('territories').doc(item.origDocId).set(payload, { merge: true });
+    } else {
+      throw new Error('აღდგენის მისამართი არასწორია');
+    }
+    await db.collection('deletedArchive').doc(item.archiveId).delete();
+  }
+
+  async function deleteArchiveItemForever(archiveId) {
+    if (!db || !isSuperAdminUser() || !archiveId) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    await db.collection('deletedArchive').doc(archiveId).delete();
+  }
+
   async function deleteChatMessage(chatId, msgId) {
     if (!db || !currentUser || !chatId || !msgId) throw new Error('ავტორიზაცია საჭიროა');
-    await db.collection('chats').doc(chatId).collection('messages').doc(msgId).delete();
+    const ref = db.collection('chats').doc(chatId).collection('messages').doc(msgId);
+    try {
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        const safePayload = {
+          senderUid: d.senderUid || currentUser.uid,
+          senderName: d.senderName || '',
+          text: d.text || '',
+          mediaType: d.mediaType || '',
+          mediaData: (typeof d.mediaData === 'string' && d.mediaData.length <= 900000) ? d.mediaData : '',
+          fileName: d.fileName || '',
+          createdAt: d.createdAt || new Date().toISOString(),
+          seenBy: (d.seenBy && typeof d.seenBy === 'object') ? d.seenBy : {}
+        };
+        if (!safePayload.mediaType) delete safePayload.mediaType;
+        if (!safePayload.mediaData) delete safePayload.mediaData;
+        if (!safePayload.fileName) delete safePayload.fileName;
+        await archiveDeletedItem({
+          kind: 'chatMessage',
+          title: d.senderName || 'შეტყობინება',
+          summary: d.text || (d.mediaType ? `[${d.mediaType}] ${d.fileName || ''}`.trim() : 'ცარიელი'),
+          origCollection: `chats/${chatId}/messages`,
+          origDocId: msgId,
+          chatId,
+          payload: safePayload
+        });
+      }
+    } catch (e) {
+      console.warn('message archive err:', e);
+    }
+    await ref.delete();
   }
 
   // Territories (Admin assign, visibility & return + Publisher self-claim)
@@ -851,7 +935,22 @@
 
   async function deleteTerritory(id) {
     if (!db || !hasAdminPerm('territories')) throw new Error('არ გაქვთ უბნების მართვის უფლება');
-    await db.collection('territories').doc(id).delete();
+    const ref = db.collection('territories').doc(id);
+    try {
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        await archiveDeletedItem({
+          kind: 'territory',
+          title: `${d.number ? d.number + ' — ' : ''}${d.title || 'უბანი'}`,
+          summary: d.assignedToName ? `გაცემული: ${d.assignedToName}` : (d.note || 'თავისუფალი'),
+          origCollection: 'territories',
+          origDocId: id,
+          payload: d
+        });
+      }
+    } catch {}
+    await ref.delete();
   }
 
   // ---- Service Field Groups (7 ჯგუფი — ყოველთვიური ანგარიშები) ----
@@ -968,7 +1067,22 @@
   async function deleteFieldGroup(groupId, congId = getFieldGroupsCongId()) {
     if (!db || (!isSuperAdminUser() && !isCongAdminUser())) throw new Error('არ გაქვთ ჯგუფის წაშლის უფლება');
     const docId = buildFieldGroupDocId(groupId, congId);
-    await db.collection('fieldGroups').doc(docId).delete();
+    const ref = db.collection('fieldGroups').doc(docId);
+    try {
+      const snap = await ref.get();
+      if (snap.exists) {
+        const d = snap.data() || {};
+        await archiveDeletedItem({
+          kind: 'fieldGroup',
+          title: d.fullName || d.name || 'ჯგუფი',
+          summary: `წევრები: ${(d.members || []).length}`,
+          origCollection: 'fieldGroups',
+          origDocId: docId,
+          payload: d
+        });
+      }
+    } catch {}
+    await ref.delete();
   }
 
   // ---- Online Presence (მხოლოდ მთავარი ადმინისთვის) ----
@@ -1046,6 +1160,9 @@
     markMessagesSeen,
     clearMessageMedia,
     deleteChatMessage,
+    fetchDeletedArchive,
+    restoreDeletedArchiveItem,
+    deleteArchiveItemForever,
     fetchAssignedTerritories,
     fetchAvailableTerritories,
     claimAvailableTerritory,
