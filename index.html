@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=166">
+  <link rel="stylesheet" href="./styles.css?v=185">
 </head>
 <body>
   <div class="app-shell">
@@ -65,15 +65,55 @@
         </div>
 
         <div id="personalMyGroupPanel" class="hidden">
-          <div class="card">
-            <div class="card-header-row" style="margin-bottom:8px;">
-              <h2 style="margin:0;">👥 ჩემი ჯგუფი</h2>
-              <div style="display:flex; gap:6px;">
+          <div class="card fg-card">
+            <div class="card-header-row" style="margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+              <h2 style="margin:0;">👥 ჩემი ჯგუფები</h2>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button id="fgMissingToggleBtn" class="btn btn-sm btn-secondary" type="button">⏳ ჩაუბარებელი</button>
+                <button id="fgYearSummaryBtn" class="btn btn-sm btn-secondary" type="button">📊 წლიური</button>
+                <button id="fgAddGroupBtn" class="btn btn-sm btn-secondary hidden" type="button">+ ჯგუფი</button>
+                <button id="fgToggleEditNamesBtn" class="btn btn-sm btn-secondary" type="button">✏️ რედაქტირება</button>
+                <button id="fgExportCsvBtn" class="btn btn-sm btn-secondary" type="button">⬇️ CSV</button>
+                <button id="fgExportExcelBtn" class="btn btn-sm btn-secondary" type="button">📗 Excel</button>
+                <button id="fgPrintBtn" class="btn btn-sm btn-secondary" type="button">🖨️ ბეჭდვა</button>
+                <button id="fgExportJsonBtn" class="btn btn-sm btn-secondary hidden" type="button">⬇️ JSON</button>
+                <button id="fgImportJsonBtn" class="btn btn-sm btn-secondary hidden" type="button">⬆️ აღდგენა</button>
+                <input id="fgImportJsonInput" type="file" accept=".json,application/json" class="hidden">
                 <button id="copyMyGroupBtn" class="btn btn-sm btn-secondary" type="button">📋 კოპირება</button>
                 <button id="saveMyGroupBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
               </div>
             </div>
-            <div id="myGroupExcelWrap" class="excel-group-wrap"></div>
+
+            <!-- Month switcher (Service Year: სექტემბერი – აგვისტო) -->
+            <div class="fg-month-bar">
+              <button id="fgPrevMonthBtn" class="icon-btn fg-month-nav" type="button" aria-label="წინა სამსახურებრივი წელი">‹</button>
+              <span id="fgMonthLabel" class="fg-month-label">დეკემბერი 2026</span>
+              <button id="fgNextMonthBtn" class="icon-btn fg-month-nav" type="button" aria-label="შემდეგი სამსახურებრივი წელი">›</button>
+            </div>
+            <div id="fgMonthStrip" class="fg-month-strip"></div>
+
+            <!-- All-groups aggregated summary banner (always visible at top!) -->
+            <div id="fgGlobalSummary" class="fg-summary-grid"></div>
+
+            <!-- Group pills: "ყველა" (Admin) + 7 groups -->
+            <div id="fgGroupTabs" class="fg-group-tabs"></div>
+
+            <!-- Selected group header & edit/overseer controls -->
+            <div id="fgActiveGroupBar" class="fg-active-bar hidden">
+              <div>
+                <div id="fgActiveGroupTitle" class="fg-active-title"></div>
+                <div id="fgActiveGroupMeta" class="muted-small"></div>
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
+                <button id="fgAddOverseerBtn" class="btn btn-sm btn-secondary hidden" type="button">➕ ხელმძღვანელი</button>
+                <button id="fgManageAssistantsBtn" class="btn btn-sm btn-secondary hidden" type="button">➕ დამხმარე</button>
+                <button id="fgEditGroupMetaBtn" class="btn btn-sm btn-secondary hidden" type="button">⚙️ ჯგუფი</button>
+                <button id="fgAddMemberBtn" class="btn btn-sm btn-primary hidden" type="button">+ წევრი</button>
+              </div>
+            </div>
+
+            <!-- Main spreadsheet-like table OR All-groups overview -->
+            <div id="myGroupExcelWrap" class="excel-group-wrap fg-table-wrap"></div>
             <p id="myGroupCountLabel" class="muted-small" style="margin:8px 0 0; text-align:right;"></p>
           </div>
         </div>
@@ -301,6 +341,11 @@
 
       <!-- TAB 3: TERRITORIES (უბანი) -->
       <section id="tab-maps" class="tab-panel">
+        <!-- Quick Add Territory Shortcut (Admin / Territory Coordinator only) -->
+        <button id="quickAddTerritoryBtn" class="btn btn-primary btn-full hidden" type="button" style="margin-bottom: 10px;">
+          ➕ უბნის დამატება (2 ფოტოთი)
+        </button>
+
         <div class="territory-mode-bar">
           <button id="showAvailableTerrBtn" class="terr-mode-btn" type="button">
             📋 უბნები <span id="availCountBadge" class="count-pill">0</span>
@@ -332,6 +377,14 @@
             <button id="addMapBtn" class="btn btn-sm btn-primary" type="button">+ რუკის ჩასმა</button>
           </div>
           <div id="mapsList" class="maps-list"></div>
+
+          <!-- Territory Coordinators Contact Card (bottom of ჩემი უბნები) -->
+          <div id="terrCoordinatorsCard" class="card terr-coord-card hidden" style="margin-top: 14px;">
+            <div class="card-header-row" style="margin-bottom: 8px;">
+              <h3 style="margin:0; font-size:0.95rem;">📞 უბნებზე პასუხისმგებელი</h3>
+            </div>
+            <div id="terrCoordinatorsList" class="terr-coord-list"></div>
+          </div>
         </div>
       </section>
 
@@ -1237,11 +1290,39 @@
           <button class="admin-subtab" data-admin-terr-filter="completed" type="button">🔵 დასრულებული <span id="adminTerrDoneCnt" class="count-pill">0</span></button>
         </div>
         <div id="adminTerritoriesList" class="admin-list"></div>
+
+        <!-- Territory Coordinators manual phone fields (2 slots) -->
+        <div class="terr-coord-admin-box">
+          <div class="admin-sub-heading" style="margin-bottom:8px;">📞 უბნებზე პასუხისმგებელი (ტელეფონის ნომრები)</div>
+          <div class="terr-coord-admin-grid">
+            <div class="terr-coord-slot">
+              <div class="muted-small" style="font-weight:700; margin-bottom:4px;">უბნებზე პასუხისმგებელი 1</div>
+              <input id="adminTerrCoord1Name" type="text" maxlength="100" class="text-input" placeholder="სახელი და გვარი" style="margin-bottom:5px;">
+              <input id="adminTerrCoord1Phone" type="tel" maxlength="40" class="text-input" placeholder="ტელ: 5XX XX XX XX">
+            </div>
+            <div class="terr-coord-slot">
+              <div class="muted-small" style="font-weight:700; margin-bottom:4px;">უბნებზე პასუხისმგებელი 2</div>
+              <input id="adminTerrCoord2Name" type="text" maxlength="100" class="text-input" placeholder="სახელი და გვარი" style="margin-bottom:5px;">
+              <input id="adminTerrCoord2Phone" type="tel" maxlength="40" class="text-input" placeholder="ტელ: 5XX XX XX XX">
+            </div>
+          </div>
+          <button id="adminSaveTerrCoordsBtn" class="btn btn-sm btn-primary btn-full" type="button" style="margin-top:8px;">💾 შენახვა (პასუხისმგებლები)</button>
+        </div>
       </div>
 
       <!-- Admin Tab 3: Submitted Reports -->
       <div id="admin-tab-reports" class="admin-panel">
-        <div class="admin-reports-bar">
+        <!-- Aggregated 7-Groups Summary -->
+        <div id="adminFieldGroupsBox" class="fg-admin-box">
+          <div class="admin-reports-bar" style="margin-bottom:6px;">
+            <span class="muted-label">👥 ჯგუფების ჯამი (ყველა ჯგუფი)</span>
+            <button id="adminOpenFieldGroupsBtn" class="btn btn-sm btn-secondary" type="button">📂 გახსნა</button>
+          </div>
+          <div id="adminFieldGroupsSummary" class="fg-summary-grid" style="margin-bottom:8px;"></div>
+          <div id="adminFieldGroupsList" class="admin-list"></div>
+        </div>
+
+        <div class="admin-reports-bar" style="margin-top:14px;">
           <span id="adminReportsMonthLbl" class="muted-label"></span>
           <div style="display:flex; gap:6px;">
             <button id="adminRefreshReportsBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
@@ -1349,6 +1430,10 @@
           <label class="perm-check-row">
             <input id="permUsersChk" type="checkbox">
             <span>👥 <strong>წევრების მართვა</strong><br><small class="muted-small">დადასტურება, დაბლოკვა, კრების მითითება</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permAllGroupsChk" type="checkbox">
+            <span>📑 <strong>ყველა ჯგუფის ჯამი (მხოლოდ ნახვა)</strong><br><small class="muted-small">7-ვე ჯგუფის შეჯამების ნახვა და გაგზავნა სხვა ადმინ-უფლებების გარეშე</small></span>
           </label>
         </div>
         <p id="adminPermsHintText" class="muted-small" style="margin:10px 0;">
@@ -1477,6 +1562,75 @@
     </div>
   </div>
 
+  <!-- Modal: Edit / Create Field Group -->
+  <div id="fieldGroupEditModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="fgModalTitle">⚙️ ჯგუფის რედაქტირება</h3>
+        <button id="closeFgModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="form-stack">
+        <label class="field-label">
+          <span>ჯგუფის ნომერი</span>
+          <input id="fgModalNumber" type="number" min="1" max="99" class="text-input" placeholder="1">
+        </label>
+        <label class="field-label">
+          <span>მოკლე სახელი (ღილაკზე)</span>
+          <input id="fgModalName" type="text" maxlength="80" class="text-input" placeholder="მაგ: ზვიადი">
+        </label>
+        <label class="field-label">
+          <span>სრული დასახელება</span>
+          <input id="fgModalFullName" type="text" maxlength="160" class="text-input" placeholder="მაგ: 1-ჯგუფი (ზვიადი ძაძამია)">
+        </label>
+        <label class="field-label">
+          <span>ზედამხედველი (სახელი და გვარი)</span>
+          <input id="fgModalOverseer" type="text" maxlength="120" class="text-input" placeholder="მაგ: ზვიად ძაძამია">
+        </label>
+        <label class="field-label">
+          <span>ზედამხედველის ელფოსტა (წვდომისთვის)</span>
+          <input id="fgModalOverseerEmail" type="email" maxlength="254" class="text-input" placeholder="email@gmail.com">
+        </label>
+        <div style="display:flex; gap:8px; justify-content:space-between; margin-top:6px;">
+          <button id="fgModalDeleteBtn" class="btn btn-sm btn-danger hidden" type="button">🗑️ წაშლა</button>
+          <div style="display:flex; gap:8px; margin-left:auto;">
+            <button id="fgModalCancelBtn" class="btn btn-sm btn-secondary" type="button">გაუქმება</button>
+            <button id="fgModalSaveBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Manage Group Assistants (დამხმარეები) -->
+  <div id="fgAssistantsModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="fgAsstModalTitle">➕ ჯგუფის დამხმარეები</h3>
+        <button id="closeFgAsstModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <p class="muted-small" style="margin:0 0 10px;">
+        დამატებული დამხმარეები შეძლებენ <b>მხოლოდ ამ ჯგუფის</b> ნახვას და ანგარიშების შევსებას (სხვა ჯგუფებს ვერ დაინახავენ).
+      </p>
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <input id="fgAsstEmailInput" type="email" maxlength="254" class="text-input" placeholder="damxmare@gmail.com" style="flex:1;">
+        <button id="fgAsstAddBtn" class="btn btn-sm btn-primary" type="button">+ დამატება</button>
+      </div>
+      <div id="fgAsstList" class="admin-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Service Year Summary (სამსახურებრივი წლის შეჯამება) -->
+  <div id="fgYearSummaryModal" class="modal-backdrop hidden">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3 id="fgYearSummaryTitle">📊 წლიური შეჯამება</h3>
+        <button id="closeFgYearSummaryBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="fgYearSummaryBody" class="excel-group-wrap fg-table-wrap"></div>
+      <p id="fgYearSummaryAvg" class="muted-small" style="margin:8px 0 0; font-weight:700;"></p>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden"></div>
 
@@ -1484,8 +1638,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=166"></script>
-  <script src="./songs-ka.js?v=166"></script>
-  <script src="./app.js?v=166"></script>
+  <script src="./firebase-sync.js?v=179"></script>
+  <script src="./songs-ka.js?v=179"></script>
+  <script src="./field-groups-seed.js?v=179"></script>
+  <script src="./app.js?v=185"></script>
 </body>
 </html>

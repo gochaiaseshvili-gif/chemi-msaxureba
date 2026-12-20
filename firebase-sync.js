@@ -12,7 +12,7 @@
   let currentUserCongId = '';
   let onAuthChangeCb = null;
 
-  const ALL_ADMIN_PERMS = ['congregation', 'territories', 'reports', 'users'];
+  const ALL_ADMIN_PERMS = ['congregation', 'territories', 'reports', 'users', 'allGroups'];
 
   function normalizeCongNumber(num) {
     return String(num || '').trim().toUpperCase().replace(/[^A-Z0-9\u10A0-\u10FF_-]/g, '').slice(0, 40);
@@ -94,13 +94,14 @@
 
   function getAdminPerms() {
     if (isSuperAdminUser() || (isRoleAdmin && isCongAdminFlag)) {
-      return { congregation: true, territories: true, reports: true, users: true };
+      return { congregation: true, territories: true, reports: true, users: true, allGroups: true };
     }
     return {
       congregation: Boolean(currentAdminPerms.congregation),
       territories: Boolean(currentAdminPerms.territories),
       reports: Boolean(currentAdminPerms.reports),
-      users: Boolean(currentAdminPerms.users)
+      users: Boolean(currentAdminPerms.users),
+      allGroups: Boolean(currentAdminPerms.allGroups)
     };
   }
 
@@ -848,6 +849,123 @@
     await db.collection('territories').doc(id).delete();
   }
 
+  // ---- Service Field Groups (7 ჯგუფი — ყოველთვიური ანგარიშები) ----
+  function getFieldGroupsCongId() {
+    if (currentUserCongId) return currentUserCongId;
+    return 'default';
+  }
+
+  function buildFieldGroupDocId(groupId, congId = getFieldGroupsCongId()) {
+    const safeCong = String(congId || 'default').replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const safeGroup = String(groupId || '').replace(/[^a-zA-Z0-9_\-]/g, '_');
+    return `${safeCong}__${safeGroup}`;
+  }
+
+  function sortFieldGroupList(list) {
+    list.sort((a, b) => (Number(a.number) || 99) - (Number(b.number) || 99) || String(a.name || '').localeCompare(String(b.name || ''), 'ka'));
+    return list;
+  }
+
+  async function fetchFieldGroups() {
+    if (!db || !currentUser) return [];
+    const congId = getFieldGroupsCongId();
+    // Only Super Admin or Congregation Head Admin (isCongAdmin) can view all groups.
+    // Every other user (including delegated admins) can ONLY read their own assigned group(s)
+    // as overseer OR assistant!
+    const canSeeAll = isSuperAdminUser() || isCongAdminUser() || hasAdminPerm('allGroups');
+    if (canSeeAll) {
+      const snap = await db.collection('fieldGroups').where('congId', '==', congId).get();
+      return sortFieldGroupList(snap.docs.map(d => ({ docId: d.id, ...d.data() })));
+    }
+    const email = String(currentUser.email || '').trim().toLowerCase();
+    if (!email) return [];
+    const [overSnap, asstSnap] = await Promise.all([
+      db.collection('fieldGroups').where('congId', '==', congId).where('overseerEmail', '==', email).get(),
+      db.collection('fieldGroups').where('congId', '==', congId).where('assistantEmails', 'array-contains', email).get()
+    ]);
+    const map = new Map();
+    overSnap.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
+    asstSnap.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
+    return sortFieldGroupList(Array.from(map.values()));
+  }
+
+  function subscribeFieldGroups(onUpdate) {
+    if (!db || !currentUser || typeof onUpdate !== 'function') return () => {};
+    const congId = getFieldGroupsCongId();
+    const canSeeAll = isSuperAdminUser() || isCongAdminUser() || hasAdminPerm('allGroups');
+    if (canSeeAll) {
+      return db.collection('fieldGroups').where('congId', '==', congId).onSnapshot(snap => {
+        onUpdate(sortFieldGroupList(snap.docs.map(d => ({ docId: d.id, ...d.data() }))));
+      }, err => {
+        console.warn('fieldGroups snapshot error:', err && err.message ? err.message : err);
+      });
+    }
+    const email = String(currentUser.email || '').trim().toLowerCase();
+    if (!email) return () => {};
+    const overMap = new Map();
+    const asstMap = new Map();
+    const emit = () => {
+      const merged = new Map([...overMap, ...asstMap]);
+      onUpdate(sortFieldGroupList(Array.from(merged.values())));
+    };
+    const u1 = db.collection('fieldGroups')
+      .where('congId', '==', congId)
+      .where('overseerEmail', '==', email)
+      .onSnapshot(snap => {
+        overMap.clear();
+        snap.docs.forEach(d => overMap.set(d.id, { docId: d.id, ...d.data() }));
+        emit();
+      }, err => console.warn('fieldGroups overseer snapshot error:', err && err.message ? err.message : err));
+    const u2 = db.collection('fieldGroups')
+      .where('congId', '==', congId)
+      .where('assistantEmails', 'array-contains', email)
+      .onSnapshot(snap => {
+        asstMap.clear();
+        snap.docs.forEach(d => asstMap.set(d.id, { docId: d.id, ...d.data() }));
+        emit();
+      }, err => console.warn('fieldGroups assistant snapshot error:', err && err.message ? err.message : err));
+    return () => {
+      try { u1(); } catch {}
+      try { u2(); } catch {}
+    };
+  }
+
+  async function saveFieldGroup(group) {
+    if (!db || !currentUser) throw new Error('ავტორიზაცია საჭიროა');
+    if (!group || !group.id) throw new Error('ჯგუფის ID არასწორია');
+    const congId = group.congId || getFieldGroupsCongId();
+    const docId = group.docId || buildFieldGroupDocId(group.id, congId);
+    const assistantEmails = Array.isArray(group.assistantEmails)
+      ? Array.from(new Set(group.assistantEmails.map(e => String(e || '').trim().toLowerCase()).filter(Boolean))).slice(0, 20)
+      : [];
+    const payload = {
+      congId,
+      groupId: String(group.id).slice(0, 80),
+      number: Number(group.number) || 1,
+      name: String(group.name || '').trim().slice(0, 80) || 'ჯგუფი',
+      fullName: String(group.fullName || group.name || '').trim().slice(0, 160),
+      overseer: String(group.overseer || '').trim().slice(0, 120),
+      overseerEmail: String(group.overseerEmail || '').trim().toLowerCase().slice(0, 254),
+      assistantEmails,
+      members: Array.isArray(group.members) ? group.members.slice(0, 100).map((m, idx) => ({
+        id: String(m.id || `m_${Date.now()}_${idx}`).slice(0, 60),
+        name: String(m.name || '').trim().slice(0, 120),
+        role: String(m.role || '').trim().slice(0, 60)
+      })) : [],
+      entriesByMonth: (group.entriesByMonth && typeof group.entriesByMonth === 'object') ? group.entriesByMonth : {},
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedBy: String(currentUser.email || currentUser.uid || '').slice(0, 254)
+    };
+    await db.collection('fieldGroups').doc(docId).set(payload, { merge: true });
+    return { docId, ...payload };
+  }
+
+  async function deleteFieldGroup(groupId, congId = getFieldGroupsCongId()) {
+    if (!db || (!isSuperAdminUser() && !isCongAdminUser())) throw new Error('არ გაქვთ ჯგუფის წაშლის უფლება');
+    const docId = buildFieldGroupDocId(groupId, congId);
+    await db.collection('fieldGroups').doc(docId).delete();
+  }
+
   window.CloudSync = {
     isConfigured: () => isConfigured && typeof firebase !== 'undefined',
     getUser: () => currentUser,
@@ -904,6 +1022,10 @@
     updateAssignedTerritoryHouses,
     fetchAllTerritories,
     saveTerritory,
-    deleteTerritory
+    deleteTerritory,
+    fetchFieldGroups,
+    subscribeFieldGroups,
+    saveFieldGroup,
+    deleteFieldGroup
   };
 })();

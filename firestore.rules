@@ -32,7 +32,7 @@ service cloud.firestore {
     //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
     //   - isCongAdmin: bool (optional; true grants full perms inside own congId; set only by super admin or atomic congregationKeys claim)
     //   - claimKey: string (optional, <= 200 chars; one-time congregationKeys doc ID set atomically on claim; immutable for owner)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin, Cong Admin in same congId, or atomic claim)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
     // Collection: congregationKeys
@@ -109,7 +109,7 @@ service cloud.firestore {
     //   - email: string (optional, empty or valid email <= 254 chars)
     //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
     //   - isCongAdmin: bool (optional; set only by super admin or atomic congregationKeys claim)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users'], bool values; super admin, Cong Admin in same congId, or atomic claim)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - blocked: bool (optional; cannot be set to true or modified by non-admin)
     //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
     //   - congregation: string (optional, <= 120 chars; immutable for owner once set or approved; delegated admins cannot modify)
@@ -150,6 +150,22 @@ service cloud.firestore {
     //   - fileName: string (optional, <= 200 chars)
     //   - createdAt: timestamp | string (<= 40 chars) | int (> 0) (required)
     //   - seenBy: map (optional, max 200 entries; { [uid]: name })
+    //
+    // Collection: fieldGroups
+    // Document ID: {docId} (e.g. '{congId}__{groupId}')
+    // Fields:
+    //   - congId: string (required, 1..120 chars, immutable for non-super-admin)
+    //   - groupId: string (required, 1..80 chars, immutable for non-super-admin)
+    //   - number: int (optional, 1..100)
+    //   - name: string (required, 1..80 chars)
+    //   - fullName: string (optional, <= 160 chars)
+    //   - overseer: string (optional, <= 120 chars)
+    //   - overseerEmail: string (optional, <= 254 chars; immutable for non-admin overseer/assistant)
+    //   - assistantEmails: list (optional, max 20 items; immutable for assistant)
+    //   - members: list (required, max 100 items)
+    //   - entriesByMonth: map (optional, max 60 keys)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //   - updatedBy: string (optional, <= 254 chars)
     //
     // ===============================================================
 
@@ -306,6 +322,46 @@ service cloud.firestore {
       );
     }
 
+    function isSameCongFullAdmin(targetCongId) {
+      let cid = myCongId();
+      return isSuperAdmin() || (
+        isCongAdmin() &&
+        cid != '' &&
+        targetCongId is string &&
+        targetCongId != '' &&
+        targetCongId == cid
+      );
+    }
+
+    function isFieldGroupOverseer() {
+      return (isApproved() || isRoleAdmin()) &&
+        myCongId() != '' &&
+        resource != null &&
+        resource.data.get('congId', '') == myCongId() &&
+        resource.data.get('overseerEmail', '') is string &&
+        resource.data.get('overseerEmail', '') != '' &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email.lower() == resource.data.overseerEmail.lower();
+    }
+
+    function isFieldGroupAssistant() {
+      return isAuthenticated() &&
+        (isApproved() || isRoleAdmin()) &&
+        myCongId() != '' &&
+        resource != null &&
+        resource.data.get('congId', '') == myCongId() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email != '' &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        resource.data.get('assistantEmails', []) is list &&
+        request.auth.token.email.lower() in resource.data.get('assistantEmails', []);
+    }
+
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -428,11 +484,12 @@ service cloud.firestore {
     function isValidAdminPerms(perms) {
       return perms is map &&
         perms.size() <= 10 &&
-        perms.keys().hasOnly(['congregation', 'territories', 'reports', 'users']) &&
+        perms.keys().hasOnly(['congregation', 'territories', 'reports', 'users', 'allGroups']) &&
         (!('congregation' in perms) || perms.congregation is bool) &&
         (!('territories' in perms) || perms.territories is bool) &&
         (!('reports' in perms) || perms.reports is bool) &&
-        (!('users' in perms) || perms.users is bool);
+        (!('users' in perms) || perms.users is bool) &&
+        (!('allGroups' in perms) || perms.allGroups is bool);
     }
 
     function isValidUserDoc(data) {
@@ -602,6 +659,26 @@ service cloud.firestore {
         (!('seenBy' in data) || (data.seenBy is map && data.seenBy.size() <= 200)) &&
         (('text' in data && data.text.size() >= 1) || ('mediaData' in data && data.mediaData.size() >= 1)) &&
         isValidTimestampOrTime(data.createdAt);
+    }
+
+    function isValidFieldGroup(data) {
+      return hasRequiredFields(['congId', 'groupId', 'name', 'members']) &&
+        hasOnlyAllowedFields([
+          'congId', 'groupId', 'number', 'name', 'fullName', 'overseer',
+          'overseerEmail', 'assistantEmails', 'members', 'entriesByMonth', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.congId is string && data.congId.size() >= 1 && data.congId.size() <= 120 &&
+        data.groupId is string && data.groupId.size() >= 1 && data.groupId.size() <= 80 &&
+        (!('number' in data) || (data.number is int && data.number >= 1 && data.number <= 100)) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        (!('fullName' in data) || (data.fullName is string && data.fullName.size() <= 160)) &&
+        (!('overseer' in data) || (data.overseer is string && data.overseer.size() <= 120)) &&
+        (!('overseerEmail' in data) || (data.overseerEmail is string && data.overseerEmail.size() <= 254)) &&
+        (!('assistantEmails' in data) || (data.assistantEmails is list && data.assistantEmails.size() <= 20)) &&
+        data.members is list && data.members.size() <= 100 &&
+        (!('entriesByMonth' in data) || (data.entriesByMonth is map && data.entriesByMonth.size() <= 60)) &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt)) &&
+        (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 254));
     }
 
     // ===============================================================
@@ -1088,6 +1165,55 @@ service cloud.firestore {
 
         allow delete: if isSuperAdmin();
       }
+    }
+
+    match /fieldGroups/{docId} {
+      allow get: if isSuperAdmin() ||
+        (isCongAdmin() && resource == null) ||
+        (hasAdminPerm('allGroups') && myCongId() != '' && resource == null) ||
+        (resource != null && isSameCongFullAdmin(resource.data.get('congId', ''))) ||
+        (resource != null && isSameCongAdmin('allGroups', resource.data.get('congId', ''))) ||
+        isFieldGroupOverseer() ||
+        isFieldGroupAssistant();
+
+      allow list: if isSuperAdmin() ||
+        (isCongAdmin() && myCongId() != '' && resource.data.congId == myCongId()) ||
+        (hasAdminPerm('allGroups') && myCongId() != '' && resource.data.congId == myCongId()) ||
+        (
+          (isApproved() || isRoleAdmin()) &&
+          myCongId() != '' &&
+          resource.data.congId == myCongId() &&
+          'email' in request.auth.token &&
+          request.auth.token.email is string &&
+          request.auth.token.email != '' &&
+          'email_verified' in request.auth.token &&
+          request.auth.token.email_verified == true &&
+          (
+            resource.data.overseerEmail == request.auth.token.email.lower() ||
+            request.auth.token.email.lower() in resource.data.assistantEmails
+          )
+        );
+
+      allow create: if isValidFieldGroup(request.resource.data) && (
+        isSuperAdmin() ||
+        isSameCongFullAdmin(request.resource.data.congId)
+      );
+
+      allow update: if isValidFieldGroup(request.resource.data) && (
+        isSuperAdmin() || (
+          isSameCongFullAdmin(resource.data.get('congId', '')) &&
+          areImmutableFieldsUnchanged(['congId', 'groupId'])
+        ) || (
+          isFieldGroupOverseer() &&
+          areImmutableFieldsUnchanged(['congId', 'groupId', 'overseerEmail'])
+        ) || (
+          isFieldGroupAssistant() &&
+          areImmutableFieldsUnchanged(['congId', 'groupId', 'overseerEmail', 'assistantEmails'])
+        )
+      );
+
+      allow delete: if isSuperAdmin() ||
+        (resource != null && isSameCongFullAdmin(resource.data.get('congId', '')));
     }
 
     // Default deny all other paths

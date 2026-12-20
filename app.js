@@ -293,6 +293,14 @@
     adminMeetingPlace: document.getElementById('adminMeetingPlace'),
     adminMeetingMapLink: document.getElementById('adminMeetingMapLink'),
     adminMeetingsList: document.getElementById('adminMeetingsList'),
+    quickAddTerritoryBtn: document.getElementById('quickAddTerritoryBtn'),
+    terrCoordinatorsCard: document.getElementById('terrCoordinatorsCard'),
+    terrCoordinatorsList: document.getElementById('terrCoordinatorsList'),
+    adminTerrCoord1Name: document.getElementById('adminTerrCoord1Name'),
+    adminTerrCoord1Phone: document.getElementById('adminTerrCoord1Phone'),
+    adminTerrCoord2Name: document.getElementById('adminTerrCoord2Name'),
+    adminTerrCoord2Phone: document.getElementById('adminTerrCoord2Phone'),
+    adminSaveTerrCoordsBtn: document.getElementById('adminSaveTerrCoordsBtn'),
     serviceMeetingsCard: document.getElementById('serviceMeetingsCard'),
     serviceMeetingsList: document.getElementById('serviceMeetingsList'),
     personalModeBar: document.getElementById('personalModeBar'),
@@ -307,8 +315,58 @@
     personalMyGroupPanel: document.getElementById('personalMyGroupPanel'),
     myGroupExcelWrap: document.getElementById('myGroupExcelWrap'),
     myGroupCountLabel: document.getElementById('myGroupCountLabel'),
+    fgAccessPanel: document.getElementById('fgAccessPanel'),
     saveMyGroupBtn: document.getElementById('saveMyGroupBtn'),
     copyMyGroupBtn: document.getElementById('copyMyGroupBtn'),
+    fgMissingToggleBtn: document.getElementById('fgMissingToggleBtn'),
+    fgYearSummaryBtn: document.getElementById('fgYearSummaryBtn'),
+    fgAddGroupBtn: document.getElementById('fgAddGroupBtn'),
+    fgExportJsonBtn: document.getElementById('fgExportJsonBtn'),
+    fgExportExcelBtn: document.getElementById('fgExportExcelBtn'),
+    fgPrintBtn: document.getElementById('fgPrintBtn'),
+    fgImportJsonBtn: document.getElementById('fgImportJsonBtn'),
+    fgImportJsonInput: document.getElementById('fgImportJsonInput'),
+    fgYearSummaryModal: document.getElementById('fgYearSummaryModal'),
+    fgYearSummaryTitle: document.getElementById('fgYearSummaryTitle'),
+    closeFgYearSummaryBtn: document.getElementById('closeFgYearSummaryBtn'),
+    fgYearSummaryBody: document.getElementById('fgYearSummaryBody'),
+    fgYearSummaryAvg: document.getElementById('fgYearSummaryAvg'),
+    fgToggleEditNamesBtn: document.getElementById('fgToggleEditNamesBtn'),
+    fgExportCsvBtn: document.getElementById('fgExportCsvBtn'),
+    fgPrevMonthBtn: document.getElementById('fgPrevMonthBtn'),
+    fgNextMonthBtn: document.getElementById('fgNextMonthBtn'),
+    fgMonthLabel: document.getElementById('fgMonthLabel'),
+    fgMonthStrip: document.getElementById('fgMonthStrip'),
+    fgGlobalSummary: document.getElementById('fgGlobalSummary'),
+    fgGroupTabs: document.getElementById('fgGroupTabs'),
+    fgActiveGroupBar: document.getElementById('fgActiveGroupBar'),
+    fgActiveGroupTitle: document.getElementById('fgActiveGroupTitle'),
+    fgActiveGroupMeta: document.getElementById('fgActiveGroupMeta'),
+    fgAddOverseerBtn: document.getElementById('fgAddOverseerBtn'),
+    fgEditGroupMetaBtn: document.getElementById('fgEditGroupMetaBtn'),
+    fgManageAssistantsBtn: document.getElementById('fgManageAssistantsBtn'),
+    fgAddMemberBtn: document.getElementById('fgAddMemberBtn'),
+    fgAssistantsModal: document.getElementById('fgAssistantsModal'),
+    fgAsstModalTitle: document.getElementById('fgAsstModalTitle'),
+    closeFgAsstModalBtn: document.getElementById('closeFgAsstModalBtn'),
+    fgAsstEmailInput: document.getElementById('fgAsstEmailInput'),
+    fgAsstAddBtn: document.getElementById('fgAsstAddBtn'),
+    fgAsstList: document.getElementById('fgAsstList'),
+    adminFieldGroupsBox: document.getElementById('adminFieldGroupsBox'),
+    adminOpenFieldGroupsBtn: document.getElementById('adminOpenFieldGroupsBtn'),
+    adminFieldGroupsSummary: document.getElementById('adminFieldGroupsSummary'),
+    adminFieldGroupsList: document.getElementById('adminFieldGroupsList'),
+    fieldGroupEditModal: document.getElementById('fieldGroupEditModal'),
+    fgModalTitle: document.getElementById('fgModalTitle'),
+    closeFgModalBtn: document.getElementById('closeFgModalBtn'),
+    fgModalNumber: document.getElementById('fgModalNumber'),
+    fgModalName: document.getElementById('fgModalName'),
+    fgModalFullName: document.getElementById('fgModalFullName'),
+    fgModalOverseer: document.getElementById('fgModalOverseer'),
+    fgModalOverseerEmail: document.getElementById('fgModalOverseerEmail'),
+    fgModalDeleteBtn: document.getElementById('fgModalDeleteBtn'),
+    fgModalCancelBtn: document.getElementById('fgModalCancelBtn'),
+    fgModalSaveBtn: document.getElementById('fgModalSaveBtn'),
     showNotesTabBtn: document.getElementById('showNotesTabBtn'),
     showRvTabBtn: document.getElementById('showRvTabBtn'),
     rvCountBadge: document.getElementById('rvCountBadge'),
@@ -358,6 +416,7 @@
     permTerritoriesChk: document.getElementById('permTerritoriesChk'),
     permReportsChk: document.getElementById('permReportsChk'),
     permUsersChk: document.getElementById('permUsersChk'),
+    permAllGroupsChk: document.getElementById('permAllGroupsChk'),
     adminTerritoryForm: document.getElementById('adminTerritoryForm'),
     adminTerrEditId: document.getElementById('adminTerrEditId'),
     adminTerrFormHeading: document.getElementById('adminTerrFormHeading'),
@@ -918,94 +977,1666 @@
     showToast('ჩანაწერი წაიშალა');
   });
 
-  // Personal Space switcher (📖 ბიბლია | ⏱️ მსახურება | 📝 ჩანაწერები | 👥 ჩემი ჯგუფი)
-  function getMyGroupRows() {
-    const raw = state.schedule && Array.isArray(state.schedule.myGroup) ? state.schedule.myGroup : [];
-    const rows = Array.from({ length: 22 }, (_, i) => (typeof raw[i] === 'string' ? raw[i] : ''));
-    return rows;
+  // Personal Space switcher (📖 ბიბლია | ⏱️ მსახურება | 📝 ჩანაწერები | 👥 ჩემი ჯგუფები)
+  const FG_STORAGE_KEY = 'chemi_msaxureba_field_groups_v1';
+  const FG_SEED_VER_KEY = 'chemi_msaxureba_field_groups_seed_ver';
+  const FG_MONTH_SHORT = ['იან', 'თებ', 'მარ', 'აპრ', 'მაი', 'ივნ', 'ივლ', 'აგვ', 'სექ', 'ოქტ', 'ნოე', 'დეკ'];
+  const FG_SERVICE_MONTH_ORDER = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7]; // Sep (8) -> Aug (7)
+  let fieldGroups = [];
+  let fgActiveGroupId = 'ALL'; // 'ALL' or 'group-1' .. 'group-7'
+  let fgEditMode = false;
+  let fgShowOnlyMissing = false;
+  let fgYear = currentYear;
+  let fgMonth = currentMonth; // 0..11
+  let fgUnsubscribe = null;
+  let fgCloudLoaded = false;
+  let fgEditingGroupId = null;
+  let fgAutoSaveTimers = {};
+  let fgDirtyIds = new Set();
+
+  function fgServiceYearStart(y = fgYear, m = fgMonth) {
+    // Sep-Dec belong to service year starting in y; Jan-Aug belong to service year starting in y - 1
+    return m >= 8 ? y : y - 1;
   }
 
-  function updateMyGroupCount() {
-    if (!els.myGroupCountLabel) return;
-    const filled = getMyGroupRows().filter(x => x.trim().length > 0).length;
-    els.myGroupCountLabel.textContent = `შევსებულია: ${filled} / 22`;
+  function fgMonthKey(y = fgYear, m = fgMonth) {
+    return `${y}-${String(m + 1).padStart(2, '0')}`;
+  }
+
+  function cloneSeedGroups() {
+    const seed = Array.isArray(window.FIELD_GROUPS_SEED) ? window.FIELD_GROUPS_SEED : [];
+    return JSON.parse(JSON.stringify(seed));
+  }
+
+  function mergeMissingSeedMonthsIntoGroups(existing) {
+    const seedVer = Number(window.FIELD_GROUPS_SEED_VERSION) || 1;
+    const storedVer = Number(localStorage.getItem(FG_SEED_VER_KEY) || 0);
+    if (storedVer >= seedVer) return false;
+    const seeds = cloneSeedGroups();
+    let changed = false;
+    for (const sg of seeds) {
+      const target = existing.find(g => g.id === sg.id);
+      if (!target) {
+        existing.push(sg);
+        changed = true;
+        continue;
+      }
+      if (!Array.isArray(target.members)) target.members = [];
+      for (const sm of (sg.members || [])) {
+        if (!target.members.some(m => m.id === sm.id || m.name === sm.name)) {
+          target.members.push(sm);
+          changed = true;
+        }
+      }
+      if (!target.entriesByMonth) target.entriesByMonth = {};
+      for (const [mk, mv] of Object.entries(sg.entriesByMonth || {})) {
+        if (!target.entriesByMonth[mk] || Object.keys(target.entriesByMonth[mk]).length === 0) {
+          target.entriesByMonth[mk] = mv;
+          changed = true;
+        }
+      }
+    }
+    try { localStorage.setItem(FG_SEED_VER_KEY, String(seedVer)); } catch {}
+    return changed;
+  }
+
+  function loadFieldGroupsLocal() {
+    try {
+      const raw = localStorage.getItem(FG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          fieldGroups = parsed;
+          if (mergeMissingSeedMonthsIntoGroups(fieldGroups)) {
+            sortFieldGroups();
+            saveFieldGroupsLocal();
+          }
+          return;
+        }
+      }
+    } catch {}
+    fieldGroups = cloneSeedGroups();
+    try { localStorage.setItem(FG_SEED_VER_KEY, String(Number(window.FIELD_GROUPS_SEED_VERSION) || 1)); } catch {}
+    saveFieldGroupsLocal();
+  }
+
+  function saveFieldGroupsLocal() {
+    try {
+      localStorage.setItem(FG_STORAGE_KEY, JSON.stringify(fieldGroups));
+    } catch {}
+  }
+
+  function isFieldGroupsAdmin() {
+    if (!window.CloudSync) return false;
+    // STRICT ISOLATION: Only Super Admin or Congregation Head Admin (isCongAdmin)
+    // can manage ALL 7 groups and assign overseers.
+    return Boolean(window.CloudSync.isSuperAdmin() || window.CloudSync.isCongAdmin());
+  }
+
+  function canViewAllFieldGroups() {
+    if (!window.CloudSync) return false;
+    return isFieldGroupsAdmin() || Boolean(window.CloudSync.hasAdminPerm && window.CloudSync.hasAdminPerm('allGroups'));
+  }
+
+  function getUserEmailLower() {
+    const u = window.CloudSync && window.CloudSync.getUser ? window.CloudSync.getUser() : null;
+    return u && u.email ? String(u.email).trim().toLowerCase() : '';
+  }
+
+  function isOverseerOfGroup(g) {
+    const em = getUserEmailLower();
+    if (!em || !g) return false;
+    return String(g.overseerEmail || '').trim().toLowerCase() === em;
+  }
+
+  function isAssistantOfGroup(g) {
+    const em = getUserEmailLower();
+    if (!em || !g || !Array.isArray(g.assistantEmails)) return false;
+    return g.assistantEmails.some(e => String(e || '').trim().toLowerCase() === em);
+  }
+
+  function canManageAssistantsOfGroup(g) {
+    return isFieldGroupsAdmin() || isOverseerOfGroup(g);
+  }
+
+  function getVisibleFieldGroups() {
+    if (canViewAllFieldGroups()) return fieldGroups;
+    const em = getUserEmailLower();
+    if (!em) return [];
+    return fieldGroups.filter(g => isOverseerOfGroup(g) || isAssistantOfGroup(g));
+  }
+
+  function canAccessFieldGroupsTab() {
+    return canViewAllFieldGroups() || getVisibleFieldGroups().length > 0;
+  }
+
+  function sortFieldGroups() {
+    fieldGroups.sort((a, b) => (Number(a.number) || 99) - (Number(b.number) || 99) || String(a.name || '').localeCompare(String(b.name || ''), 'ka'));
+  }
+
+  function parseNumericHours(val) {
+    const s = String(val ?? '').trim().replace(',', '.');
+    if (!s) return 0;
+    if (/^[იiIyY✓✔+]+$/i.test(s)) return 0;
+    const n = parseFloat(s);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function isParticipatedFlag(val) {
+    const s = String(val ?? '').trim();
+    if (!s) return false;
+    if (/^[იiIyY✓✔+]+$/i.test(s)) return true;
+    return parseNumericHours(s) > 0;
+  }
+
+  function isInactiveEntry(entry) {
+    const note = String((entry && entry.note) || '').trim();
+    return /არააქტიურ/i.test(note);
+  }
+
+  function calcGroupMonthStats(group, mKey = fgMonthKey()) {
+    const members = Array.isArray(group.members) ? group.members : [];
+    const entries = (group.entriesByMonth && group.entriesByMonth[mKey]) ? group.entriesByMonth[mKey] : {};
+    let hours = 0;
+    let studies = 0;
+    let pioneers = 0;
+    let pioneerHours = 0;
+    let participated = 0;
+    let onlyYCount = 0;
+    let inactiveCount = 0;
+    let filled = 0;
+    for (const m of members) {
+      const e = entries[m.id] || {};
+      const hStr = String(e.hours ?? '').trim();
+      const h = parseNumericHours(hStr);
+      const st = parseInt(String(e.studies ?? '').trim(), 10) || 0;
+      const isPio = /პიონერ/i.test(String(m.role || ''));
+      const isYOnly = /^[იiIyY✓✔+]+$/i.test(hStr);
+      const did = isYOnly || h > 0;
+      if (isPio) {
+        pioneers++;
+        pioneerHours += h;
+      }
+      if (isYOnly) onlyYCount++;
+      if (!did && isInactiveEntry(e)) inactiveCount++;
+      if (did) participated++;
+      if (did || st > 0 || String(e.note || '').trim()) filled++;
+      hours += h;
+      studies += st;
+    }
+    return {
+      totalMembers: members.length,
+      hours: Math.round(hours * 100) / 100,
+      studies,
+      pioneers,
+      pioneerHours: Math.round(pioneerHours * 100) / 100,
+      participated,
+      onlyYCount,
+      inactiveCount,
+      filled
+    };
+  }
+
+  function calcAllGroupsMonthStats(groups, mKey = fgMonthKey()) {
+    return groups.reduce((acc, g) => {
+      const s = calcGroupMonthStats(g, mKey);
+      acc.totalMembers += s.totalMembers;
+      acc.hours = Math.round((acc.hours + s.hours) * 100) / 100;
+      acc.studies += s.studies;
+      acc.pioneers += s.pioneers;
+      acc.pioneerHours = Math.round((acc.pioneerHours + s.pioneerHours) * 100) / 100;
+      acc.participated += s.participated;
+      acc.onlyYCount += s.onlyYCount;
+      acc.inactiveCount += s.inactiveCount;
+      acc.filled += s.filled;
+      return acc;
+    }, { totalMembers: 0, hours: 0, studies: 0, pioneers: 0, pioneerHours: 0, participated: 0, onlyYCount: 0, inactiveCount: 0, filled: 0 });
+  }
+
+  function formatHoursNum(n) {
+    const v = Math.round((Number(n) || 0) * 100) / 100;
+    return Number.isInteger(v) ? String(v) : v.toFixed(1).replace(/\.0$/, '');
+  }
+
+  function renderSummaryCardsHtml(stats) {
+    return `
+      <div class="fg-stat">
+        <span class="fg-stat-val">${formatHoursNum(stats.hours)}</span>
+        <span class="fg-stat-lbl">⏱️ სულ საათი</span>
+      </div>
+      <div class="fg-stat green">
+        <span class="fg-stat-val">${stats.studies}</span>
+        <span class="fg-stat-lbl">📖 ბიბლ. შესწ.</span>
+      </div>
+      <div class="fg-stat amber">
+        <span class="fg-stat-val">${stats.pioneers}</span>
+        <span class="fg-stat-lbl">⭐ პიონერი</span>
+      </div>
+      <div class="fg-stat teal">
+        <span class="fg-stat-val">${stats.onlyYCount || 0}</span>
+        <span class="fg-stat-lbl">✍️ „ი“ (იმსახურა)</span>
+      </div>
+      <div class="fg-stat">
+        <span class="fg-stat-val">${stats.participated}/${stats.totalMembers}</span>
+        <span class="fg-stat-lbl">✅ ჩაბარებული</span>
+      </div>`;
+  }
+
+  async function persistFieldGroupToCloud(groupId, showToastMsg = false) {
+    const g = fieldGroups.find(x => x.id === groupId);
+    if (!g) return;
+    saveFieldGroupsLocal();
+    if (!window.CloudSync || !window.CloudSync.getUser || !window.CloudSync.getUser()) {
+      if (showToastMsg) showToast('ლოკალურად შენახულია ✓');
+      return;
+    }
+    try {
+      const saved = await window.CloudSync.saveFieldGroup(g);
+      if (saved && saved.docId) g.docId = saved.docId;
+      fgDirtyIds.delete(groupId);
+      if (showToastMsg) showToast(`„${g.name}“ შენახულია და განახლდა ადმინთან ✓`);
+    } catch (err) {
+      console.warn('saveFieldGroup failed:', err);
+      if (showToastMsg) showToast('ლოკალურად შენახულია (ონლაინ სინქი ვერ მოხერხდა)');
+    }
+  }
+
+  function scheduleFieldGroupSave(groupId) {
+    saveFieldGroupsLocal();
+    fgDirtyIds.add(groupId);
+    clearTimeout(fgAutoSaveTimers[groupId]);
+    fgAutoSaveTimers[groupId] = setTimeout(() => {
+      persistFieldGroupToCloud(groupId, false);
+    }, 900);
+  }
+
+  async function initFieldGroupsFromCloud(forceSeed = false) {
+    if (fieldGroups.length === 0) loadFieldGroupsLocal();
+    if (!window.CloudSync || !window.CloudSync.getUser || !window.CloudSync.getUser()) {
+      updateMyGroupBtnVisibility();
+      renderMyGroupTable();
+      renderAdminFieldGroupsSummary();
+      return;
+    }
+    try {
+      const remote = await window.CloudSync.fetchFieldGroups();
+      if (remote && remote.length > 0) {
+        fieldGroups = remote.map(r => ({
+          docId: r.docId,
+          id: r.groupId || r.id,
+          congId: r.congId,
+          number: Number(r.number) || 1,
+          name: r.name || 'ჯგუფი',
+          fullName: r.fullName || r.name || 'ჯგუფი',
+          overseer: r.overseer || '',
+          overseerEmail: r.overseerEmail || '',
+          assistantEmails: Array.isArray(r.assistantEmails) ? r.assistantEmails : [],
+          members: Array.isArray(r.members) ? r.members : [],
+          entriesByMonth: (r.entriesByMonth && typeof r.entriesByMonth === 'object') ? r.entriesByMonth : {}
+        }));
+        sortFieldGroups();
+        if (mergeMissingSeedMonthsIntoGroups(fieldGroups) && isFieldGroupsAdmin()) {
+          for (const g of fieldGroups) {
+            try { await window.CloudSync.saveFieldGroup(g); } catch {}
+          }
+        }
+        saveFieldGroupsLocal();
+        fgCloudLoaded = true;
+      } else if ((forceSeed || !fgCloudLoaded) && isFieldGroupsAdmin()) {
+        // Auto-seed all 7 groups from JGUFEBI into Firestore once!
+        const seeds = cloneSeedGroups();
+        fieldGroups = seeds;
+        sortFieldGroups();
+        saveFieldGroupsLocal();
+        for (const g of fieldGroups) {
+          try {
+            const saved = await window.CloudSync.saveFieldGroup(g);
+            if (saved && saved.docId) g.docId = saved.docId;
+          } catch (e) {
+            console.warn('seed saveFieldGroup err:', e);
+          }
+        }
+        fgCloudLoaded = true;
+        showToast('7 ჯგუფი დაემატა და სინქრონიზდა ✓');
+      }
+    } catch (err) {
+      console.warn('fetchFieldGroups failed:', err);
+    }
+
+    if (fgUnsubscribe) {
+      try { fgUnsubscribe(); } catch {}
+      fgUnsubscribe = null;
+    }
+    if (window.CloudSync.subscribeFieldGroups) {
+      fgUnsubscribe = window.CloudSync.subscribeFieldGroups((remoteList) => {
+        if (!Array.isArray(remoteList) || remoteList.length === 0) return;
+        // Preserve any group currently being typed locally
+        const byId = new Map(fieldGroups.map(g => [g.id, g]));
+        const next = remoteList.map(r => {
+          const gid = r.groupId || r.id;
+          if (fgDirtyIds.has(gid) && byId.has(gid)) return byId.get(gid);
+          return {
+            docId: r.docId,
+            id: gid,
+            congId: r.congId,
+            number: Number(r.number) || 1,
+            name: r.name || 'ჯგუფი',
+            fullName: r.fullName || r.name || 'ჯგუფი',
+            overseer: r.overseer || '',
+            overseerEmail: r.overseerEmail || '',
+            assistantEmails: Array.isArray(r.assistantEmails) ? r.assistantEmails : [],
+            members: Array.isArray(r.members) ? r.members : [],
+            entriesByMonth: (r.entriesByMonth && typeof r.entriesByMonth === 'object') ? r.entriesByMonth : {}
+          };
+        });
+        fieldGroups = next;
+        sortFieldGroups();
+        saveFieldGroupsLocal();
+        updateMyGroupBtnVisibility();
+        if (els.personalMyGroupPanel && !els.personalMyGroupPanel.classList.contains('hidden')) {
+          // Don't blow away focus if user is actively typing in an input
+          const ae = document.activeElement;
+          const typingInside = ae && els.myGroupExcelWrap && els.myGroupExcelWrap.contains(ae);
+          if (!typingInside) renderMyGroupTable();
+          else updateFieldGroupSummaryOnly();
+        }
+        renderAdminFieldGroupsSummary();
+      });
+    }
+
+    updateMyGroupBtnVisibility();
+    if (els.personalMyGroupPanel && !els.personalMyGroupPanel.classList.contains('hidden')) {
+      renderMyGroupTable();
+    }
+    renderAdminFieldGroupsSummary();
+  }
+
+  function getSummaryTargetGroups(visible) {
+    if (fgActiveGroupId !== 'ALL') {
+      const one = visible.find(x => x.id === fgActiveGroupId);
+      if (one) return [one];
+    }
+    return visible;
+  }
+
+  function updateFieldGroupSummaryOnly() {
+    const mKey = fgMonthKey();
+    const visible = getVisibleFieldGroups();
+    if (els.fgGlobalSummary) {
+      els.fgGlobalSummary.innerHTML = renderSummaryCardsHtml(calcAllGroupsMonthStats(getSummaryTargetGroups(visible), mKey));
+    }
+    if (fgActiveGroupId !== 'ALL') {
+      const g = visible.find(x => x.id === fgActiveGroupId);
+      if (g) {
+        const s = calcGroupMonthStats(g, mKey);
+        const hCell = document.getElementById('fgSumHours');
+        const stCell = document.getElementById('fgSumStudies');
+        const pCell = document.getElementById('fgSumPart');
+        if (hCell) hCell.textContent = formatHoursNum(s.hours);
+        if (stCell) stCell.textContent = String(s.studies);
+        if (pCell) pCell.textContent = `ი: ${s.onlyYCount || 0} • მონაწ.: ${s.participated}/${s.totalMembers}`;
+        const thPart = document.getElementById('fgHeadPart');
+        const thHoursY = document.getElementById('fgHeadHoursY');
+        const thStudies = document.getElementById('fgHeadStudies');
+        const thPio = document.getElementById('fgHeadPio');
+        if (thPart) thPart.textContent = `✅ ჩაბ.: ${s.participated}/${s.totalMembers}`;
+        if (thHoursY) thHoursY.textContent = `${formatHoursNum(s.hours)} / ${s.onlyYCount || 0}`;
+        if (thStudies) thStudies.textContent = String(s.studies);
+        if (thPio) thPio.textContent = `⭐ ${s.pioneers}`;
+        if (els.myGroupCountLabel) {
+          els.myGroupCountLabel.textContent = `შევსებულია: ${s.participated} / ${s.totalMembers} • საათი: ${formatHoursNum(s.hours)} • ი: ${s.onlyYCount || 0} • შესწ.: ${s.studies}`;
+        }
+      }
+    }
+    renderAdminFieldGroupsSummary();
+  }
+
+  function renderAdminFieldGroupsSummary() {
+    if (!els.adminFieldGroupsBox || !els.adminFieldGroupsSummary || !els.adminFieldGroupsList) return;
+    if (!canViewAllFieldGroups()) {
+      els.adminFieldGroupsBox.classList.add('hidden');
+      return;
+    }
+    els.adminFieldGroupsBox.classList.remove('hidden');
+    if (fieldGroups.length === 0) loadFieldGroupsLocal();
+    const mKey = monthKey();
+    const allStats = calcAllGroupsMonthStats(fieldGroups, mKey);
+    els.adminFieldGroupsSummary.innerHTML = renderSummaryCardsHtml(allStats);
+    els.adminFieldGroupsList.innerHTML = fieldGroups.map(g => {
+      const s = calcGroupMonthStats(g, mKey);
+      return `
+        <div class="fg-overview-card" data-admin-open-fg="${escapeHtml(g.id)}">
+          <div>
+            <div class="fg-overview-name">${g.number}. ${escapeHtml(g.name)}</div>
+            <div class="fg-overview-sub">${escapeHtml(g.overseer || '')} • წევრი: ${s.totalMembers} • ჩაბ.: ${s.participated}/${s.totalMembers}</div>
+          </div>
+          <div class="fg-overview-nums">
+            <div>${formatHoursNum(s.hours)} სთ</div>
+            <div class="muted-small">${s.studies} შესწ.</div>
+          </div>
+        </div>`;
+    }).join('');
+    els.adminFieldGroupsList.querySelectorAll('[data-admin-open-fg]').forEach(el => {
+      el.addEventListener('click', () => {
+        if (els.adminModal) els.adminModal.classList.add('hidden');
+        fgYear = currentYear;
+        fgMonth = currentMonth;
+        fgActiveGroupId = el.dataset.adminOpenFg;
+        switchTab('home');
+        setPersonalViewMode('group');
+      });
+    });
+  }
+
+  if (els.adminOpenFieldGroupsBtn) {
+    els.adminOpenFieldGroupsBtn.addEventListener('click', () => {
+      if (els.adminModal) els.adminModal.classList.add('hidden');
+      fgYear = currentYear;
+      fgMonth = currentMonth;
+      fgActiveGroupId = 'ALL';
+      switchTab('home');
+      setPersonalViewMode('group');
+    });
+  }
+
+  let fgFullAccessUsers = [];
+  let fgFullAccessLoaded = false;
+
+  async function refreshFgFullAccessPanel(force = false) {
+    if (!els.fgAccessPanel) return;
+    els.fgAccessPanel.classList.add('hidden');
+    els.fgAccessPanel.innerHTML = '';
+    return;
+  }
+
+  function renderGroupSumHeadRowHtml(s) {
+    return `
+      <tr class="fg-sum-head-row">
+        <th id="fgHeadPart" colspan="2" style="text-align:left;">✅ ჩაბ.: ${s.participated}/${s.totalMembers}</th>
+        <th id="fgHeadHoursY" style="text-align:center;">${formatHoursNum(s.hours)} / ${s.onlyYCount || 0}</th>
+        <th id="fgHeadStudies" style="text-align:center;">${s.studies}</th>
+        <th id="fgHeadPio" style="text-align:center;">⭐ ${s.pioneers}</th>
+        <th style="text-align:center;">${escapeHtml(MONTHS_KA[fgMonth])}</th>
+      </tr>`;
   }
 
   function renderMyGroupTable() {
     if (!els.myGroupExcelWrap) return;
-    const rows = getMyGroupRows();
-    const tbody = rows.map((val, idx) => `
-      <tr>
-        <td class="excel-group-num">${idx + 1}</td>
-        <td><input type="text" class="excel-group-input" data-group-row="${idx}" value="${escapeHtml(val)}" placeholder="სახელი და გვარი"></td>
-      </tr>`).join('');
-    els.myGroupExcelWrap.innerHTML = `
-      <table class="excel-group-table">
-        <thead>
-          <tr><th>№</th><th>სახელი და გვარი</th></tr>
-        </thead>
-        <tbody>${tbody}</tbody>
-      </table>`;
-    updateMyGroupCount();
+    if (fieldGroups.length === 0) loadFieldGroupsLocal();
+
+    const admin = isFieldGroupsAdmin();
+    const canSeeAll = canViewAllFieldGroups();
+    refreshFgFullAccessPanel();
+    const visible = getVisibleFieldGroups();
+    const mKey = fgMonthKey();
+
+    if (els.fgMissingToggleBtn) {
+      els.fgMissingToggleBtn.classList.toggle('active', fgShowOnlyMissing);
+    }
+    if (els.fgExportJsonBtn) els.fgExportJsonBtn.classList.toggle('hidden', !admin);
+    if (els.fgImportJsonBtn) els.fgImportJsonBtn.classList.toggle('hidden', !admin);
+
+    const syStart = fgServiceYearStart(fgYear, fgMonth);
+    if (els.fgMonthLabel) {
+      els.fgMonthLabel.textContent = `${MONTHS_KA[fgMonth]} ${fgYear} (${syStart}–${syStart + 1})`;
+    }
+    if (els.fgMonthStrip) {
+      const nowKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+      els.fgMonthStrip.innerHTML = FG_SERVICE_MONTH_ORDER.map(mo => {
+        const yr = mo >= 8 ? syStart : syStart + 1;
+        const mk = fgMonthKey(yr, mo);
+        const st = calcAllGroupsMonthStats(visible, mk);
+        const hasData = st.participated > 0 || st.hours > 0 || st.studies > 0;
+        const isCurrent = mk === nowKey;
+        const isActive = mo === fgMonth && yr === fgYear;
+        const dot = hasData
+          ? '<span class="fg-m-dot red"></span>'
+          : (isCurrent ? '<span class="fg-m-dot green"></span>' : '');
+        const cls = ['fg-month-pill'];
+        if (isActive) cls.push('active');
+        else if (isCurrent) cls.push('is-current');
+        else if (hasData) cls.push('has-data');
+        return `<button type="button" class="${cls.join(' ')}" data-fg-month="${mo}" data-fg-year="${yr}">${dot}${FG_MONTH_SHORT[mo]}</button>`;
+      }).join('');
+    }
+    if (els.fgAddGroupBtn) els.fgAddGroupBtn.classList.toggle('hidden', !admin);
+    if (els.fgToggleEditNamesBtn) {
+      els.fgToggleEditNamesBtn.classList.toggle('active', fgEditMode);
+      els.fgToggleEditNamesBtn.textContent = fgEditMode ? '✅ მზადაა' : '✏️ რედაქტირება';
+      els.fgToggleEditNamesBtn.classList.toggle('hidden', !admin && visible.length === 0);
+    }
+
+    // Ensure valid active selection
+    if (!canSeeAll && visible.length > 0 && (fgActiveGroupId === 'ALL' || !visible.some(g => g.id === fgActiveGroupId))) {
+      fgActiveGroupId = visible[0].id;
+    } else if (canSeeAll && fgActiveGroupId !== 'ALL' && !visible.some(g => g.id === fgActiveGroupId)) {
+      fgActiveGroupId = 'ALL';
+    }
+
+    // Top summary banner: ALL groups when "ყველა" is active, ONLY the selected group otherwise
+    const globalStats = calcAllGroupsMonthStats(visible, mKey);
+    const activeSummaryStats = calcAllGroupsMonthStats(getSummaryTargetGroups(visible), mKey);
+    if (els.fgGlobalSummary) {
+      els.fgGlobalSummary.innerHTML = renderSummaryCardsHtml(activeSummaryStats);
+    }
+
+    // Group tabs bar (hidden when a non-admin overseer only has 1 assigned group)
+    if (els.fgMissingToggleBtn) {
+    els.fgMissingToggleBtn.addEventListener('click', () => {
+      fgShowOnlyMissing = !fgShowOnlyMissing;
+      renderMyGroupTable();
+    });
   }
 
-  let myGroupSaveTimer = null;
-  function commitMyGroupFromInputs(showMsg = false) {
-    if (!els.myGroupExcelWrap) return;
-    const inputs = els.myGroupExcelWrap.querySelectorAll('[data-group-row]');
-    if (!state.schedule || typeof state.schedule !== 'object') state.schedule = {};
-    const rows = Array.from({ length: 22 }, () => '');
-    inputs.forEach(inp => {
-      const idx = parseInt(inp.dataset.groupRow, 10);
-      if (idx >= 0 && idx < 22) rows[idx] = inp.value.trim().slice(0, 120);
+  // Service Year Summary Modal (სამსახურებრივი წლის შეჯამება: სექ → აგვ)
+  function openFgYearSummaryModal() {
+    if (!els.fgYearSummaryModal || !els.fgYearSummaryBody) return;
+    const visible = getVisibleFieldGroups();
+    const targets = getSummaryTargetGroups(visible);
+    const syStart = fgServiceYearStart(fgYear, fgMonth);
+    const scopeLabel = (fgActiveGroupId === 'ALL' || targets.length > 1)
+      ? `ყველა ჯგუფი (${targets.length})`
+      : (targets[0] ? (targets[0].fullName || targets[0].name) : '');
+
+    if (els.fgYearSummaryTitle) {
+      els.fgYearSummaryTitle.textContent = `📊 წლიური (${syStart}–${syStart + 1}) — ${scopeLabel}`;
+    }
+
+    let totH = 0, totY = 0, totSt = 0, totPart = 0, activeMonths = 0;
+    const rowsHtml = FG_SERVICE_MONTH_ORDER.map(mo => {
+      const yr = mo >= 8 ? syStart : syStart + 1;
+      const mk = fgMonthKey(yr, mo);
+      const st = calcAllGroupsMonthStats(targets, mk);
+      const hasAny = st.hours > 0 || st.studies > 0 || st.participated > 0;
+      if (hasAny) {
+        activeMonths++;
+        totH += st.hours;
+        totY += st.onlyYCount || 0;
+        totSt += st.studies;
+        totPart += st.participated;
+      }
+      return `
+        <tr>
+          <td class="fg-cell-name">${MONTHS_KA[mo]} ${yr}</td>
+          <td style="text-align:center; font-weight:700;">${hasAny ? formatHoursNum(st.hours) : '—'}</td>
+          <td style="text-align:center;">${hasAny ? (st.onlyYCount || 0) : '—'}</td>
+          <td style="text-align:center;">${hasAny ? st.studies : '—'}</td>
+          <td style="text-align:center;">${hasAny ? `${st.participated}/${st.totalMembers}` : '—'}</td>
+        </tr>`;
+    }).join('');
+
+    els.fgYearSummaryBody.innerHTML = `
+      <table class="excel-group-table fg-table" style="min-width:340px;">
+        <thead>
+          <tr><th>თვე</th><th>საათი</th><th>„ი“</th><th>შესწ.</th><th>ჩაბარებული</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td>ჯამი</td>
+            <td style="text-align:center;">${formatHoursNum(totH)}</td>
+            <td style="text-align:center;">${totY}</td>
+            <td style="text-align:center;">${totSt}</td>
+            <td style="text-align:center;">${totPart}</td>
+          </tr>
+        </tfoot>
+      </table>`;
+
+    if (els.fgYearSummaryAvg) {
+      if (activeMonths > 0) {
+        els.fgYearSummaryAvg.textContent = `საშუალო თვეში (${activeMonths} თვე): ${formatHoursNum(totH / activeMonths)} სთ • „ი“: ${(totY / activeMonths).toFixed(1)} • შესწ.: ${(totSt / activeMonths).toFixed(1)}`;
+      } else {
+        els.fgYearSummaryAvg.textContent = 'ამ სამსახურებრივ წელში მონაცემები ჯერ არ არის.';
+      }
+    }
+    els.fgYearSummaryModal.classList.remove('hidden');
+  }
+
+  if (els.fgYearSummaryBtn) els.fgYearSummaryBtn.addEventListener('click', openFgYearSummaryModal);
+  if (els.closeFgYearSummaryBtn) els.closeFgYearSummaryBtn.addEventListener('click', () => {
+    if (els.fgYearSummaryModal) els.fgYearSummaryModal.classList.add('hidden');
+  });
+
+  // JSON Backup & Restore for all 7 field groups
+  if (els.fgExportJsonBtn) {
+    els.fgExportJsonBtn.addEventListener('click', () => {
+      if (!isFieldGroupsAdmin()) return;
+      const payload = {
+        app: 'chemi-msaxureba',
+        type: 'field-groups-backup',
+        exportedAt: new Date().toISOString(),
+        groups: fieldGroups
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jgufebi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('7 ჯგუფის სარეზერვო ასლი (JSON) ჩამოიტვირთა ✓');
     });
-    state.schedule.myGroup = rows;
-    saveState();
-    updateMyGroupCount();
-    if (showMsg) showToast('ჯგუფის სია შენახულია ✓');
+  }
+  if (els.fgImportJsonBtn && els.fgImportJsonInput) {
+    els.fgImportJsonBtn.addEventListener('click', () => {
+      if (!isFieldGroupsAdmin()) return;
+      els.fgImportJsonInput.click();
+    });
+    els.fgImportJsonInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file || !isFieldGroupsAdmin()) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.groups) ? parsed.groups : null);
+        if (!list || list.length === 0) {
+          showToast('JSON ფაილი არასწორია');
+          return;
+        }
+        if (!confirm(`აღდგეს ${list.length} ჯგუფი სარეზერვო ასლიდან?`)) return;
+        fieldGroups = list;
+        sortFieldGroups();
+        saveFieldGroupsLocal();
+        for (const g of fieldGroups) {
+          await persistFieldGroupToCloud(g.id, false);
+        }
+        renderMyGroupTable();
+        renderAdminFieldGroupsSummary();
+        showToast(`${list.length} ჯგუფი აღდგა და სინქრონიზდა ✓`);
+      } catch (err) {
+        console.warn('JSON restore failed:', err);
+        showToast('აღდგენა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  if (els.fgGroupTabs) {
+      if (!canSeeAll && visible.length <= 1) {
+        els.fgGroupTabs.classList.add('hidden');
+        els.fgGroupTabs.innerHTML = '';
+      } else {
+        els.fgGroupTabs.classList.remove('hidden');
+        const pills = [];
+        if (canSeeAll) {
+          pills.push(`<button type="button" class="fg-group-pill ${fgActiveGroupId === 'ALL' ? 'active' : ''}" data-fg-tab="ALL">📊 ყველა <span class="fg-pill-cnt">(${visible.length})</span></button>`);
+        }
+        for (const g of visible) {
+          const s = calcGroupMonthStats(g, mKey);
+          pills.push(`<button type="button" class="fg-group-pill ${fgActiveGroupId === g.id ? 'active' : ''}" data-fg-tab="${escapeHtml(g.id)}">${g.number}. ${escapeHtml(g.name)} <span class="fg-pill-cnt">${s.participated}/${s.totalMembers}</span></button>`);
+        }
+        els.fgGroupTabs.innerHTML = pills.join('');
+      }
+    }
+
+    // Empty state
+    if (visible.length === 0) {
+      if (els.fgActiveGroupBar) els.fgActiveGroupBar.classList.add('hidden');
+      els.myGroupExcelWrap.innerHTML = '<p class="muted-small" style="padding:12px;">ჯგუფი ჯერ არ არის მომაგრებული.</p>';
+      if (els.myGroupCountLabel) els.myGroupCountLabel.textContent = '';
+      return;
+    }
+
+    // ALL GROUPS overview (Admin aggregated view!)
+    if (fgActiveGroupId === 'ALL') {
+      if (els.fgActiveGroupBar) els.fgActiveGroupBar.classList.add('hidden');
+
+      if (fgShowOnlyMissing) {
+        const missingAll = [];
+        let inactiveAll = 0;
+        for (const g of visible) {
+          const gEntries = (g.entriesByMonth && g.entriesByMonth[mKey]) || {};
+          for (const m of (g.members || [])) {
+            const ent = gEntries[m.id] || {};
+            if (isParticipatedFlag(ent.hours)) continue;
+            if (isInactiveEntry(ent)) { inactiveAll++; continue; }
+            missingAll.push({
+              name: m.name,
+              role: m.role || '',
+              groupId: g.id,
+              groupNumber: g.number,
+              groupName: g.name
+            });
+          }
+        }
+        const msgLines = [
+          `⏳ ჩაუბარებელი — ${MONTHS_KA[fgMonth]} ${fgYear} (${missingAll.length}):`,
+          ...missingAll.map((x, i) => `${i + 1}. ${x.name} — ${x.groupNumber}-ჯგ. (${x.groupName})`)
+        ];
+        const shareText = encodeURIComponent(msgLines.join('\n'));
+        const bannerHtml = `
+          <div class="fg-remind-bar">
+            <span>⏳ ჩაუბარებელია: <strong>${missingAll.length}</strong>${inactiveAll ? ` • არააქტ.: ${inactiveAll}` : ''}</span>
+            <div style="display:flex; gap:5px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm btn-secondary" data-fg-copy-missing-all="1">📋 სიის კოპირება</button>
+              <a class="terr-coord-app wa" href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="terr-coord-app viber" href="viber://forward?text=${shareText}">Viber</a>
+            </div>
+          </div>`;
+        const rowsHtml = missingAll.map((x, idx) => `
+          <tr data-fg-open="${escapeHtml(x.groupId)}" style="cursor:pointer;">
+            <td class="fg-cell-num">${idx + 1}</td>
+            <td class="fg-cell-name">${escapeHtml(x.name)}${x.role ? ` <span class="fg-role-badge">${escapeHtml(x.role)}</span>` : ''}</td>
+            <td style="padding:4px 8px; white-space:nowrap;"><span class="fg-month-badge">${x.groupNumber}. ${escapeHtml(x.groupName)}</span></td>
+          </tr>`).join('');
+        els.myGroupExcelWrap.innerHTML = `${bannerHtml}
+          <table class="excel-group-table fg-table" style="min-width:340px;">
+            <thead><tr><th>№</th><th>სახელი და გვარი</th><th>ჯგუფი</th></tr></thead>
+            <tbody>${rowsHtml || '<tr><td colspan="3" style="text-align:center; padding:14px;" class="muted-small">🎉 7-ვე ჯგუფში ყველამ ჩააბარა!</td></tr>'}</tbody>
+          </table>`;
+        if (els.myGroupCountLabel) {
+          els.myGroupCountLabel.textContent = `ჩაუბარებელია ${missingAll.length} მაუწყებელი (${visible.length} ჯგუფი)`;
+        }
+        return;
+      }
+
+      const cards = visible.map(g => {
+        const s = calcGroupMonthStats(g, mKey);
+        return `
+          <div class="fg-overview-card" data-fg-open="${escapeHtml(g.id)}">
+            <div>
+              <div class="fg-overview-name">${escapeHtml(g.fullName || `${g.number}-ჯგუფი (${g.name})`)}</div>
+              <div class="fg-overview-sub">წევრი: ${s.totalMembers} • პიონერი: ${s.pioneers} • ჩაბარებული: ${s.participated}/${s.totalMembers}</div>
+            </div>
+            <div class="fg-overview-nums">
+              <div>${formatHoursNum(s.hours)} სთ</div>
+              <div class="muted-small">📖 ${s.studies}</div>
+            </div>
+          </div>`;
+      }).join('');
+      els.myGroupExcelWrap.innerHTML = `<div style="display:flex; flex-direction:column; gap:7px; padding:8px;">${cards}</div>`;
+      if (els.myGroupCountLabel) {
+        els.myGroupCountLabel.textContent = `სულ ${visible.length} ჯგუფი • ${globalStats.totalMembers} წევრი • ${globalStats.participated} ჩაბარებული • ${formatHoursNum(globalStats.hours)} სთ • ${globalStats.studies} შესწავლა`;
+      }
+      return;
+    }
+
+    // SINGLE GROUP table view
+    const group = visible.find(g => g.id === fgActiveGroupId);
+    if (!group) return;
+    if (!group.entriesByMonth) group.entriesByMonth = {};
+    if (!group.entriesByMonth[mKey]) group.entriesByMonth[mKey] = {};
+    const entries = group.entriesByMonth[mKey];
+    const members = Array.isArray(group.members) ? group.members : [];
+    const stats = calcGroupMonthStats(group, mKey);
+
+    if (els.fgActiveGroupBar) {
+      els.fgActiveGroupBar.classList.remove('hidden');
+      const groupTitleText = group.fullName || `${group.number}-ჯგუფი (${group.name})`;
+      const monthTitleText = `${MONTHS_KA[fgMonth]} ${fgYear}`;
+      if (els.fgActiveGroupTitle) {
+        els.fgActiveGroupTitle.innerHTML = `${escapeHtml(groupTitleText)} <span class="fg-month-badge">📅 ${escapeHtml(monthTitleText)}</span>`;
+      }
+      if (els.fgActiveGroupMeta) {
+        const em = group.overseerEmail ? ` • 🔒 ${group.overseerEmail}` : (admin ? ' • ⚠️ ელფოსტა არ არის მიბმული' : '');
+        const asstCnt = Array.isArray(group.assistantEmails) ? group.assistantEmails.length : 0;
+        const asstTxt = asstCnt > 0 ? ` • დამხმარე: ${asstCnt}` : '';
+        els.fgActiveGroupMeta.textContent = `ზედამხედველი: ${group.overseer || '—'}${em}${asstTxt}`;
+      }
+      if (els.fgAddOverseerBtn) els.fgAddOverseerBtn.classList.toggle('hidden', !admin);
+      if (els.fgManageAssistantsBtn) els.fgManageAssistantsBtn.classList.toggle('hidden', !canManageAssistantsOfGroup(group));
+      if (els.fgEditGroupMetaBtn) els.fgEditGroupMetaBtn.classList.toggle('hidden', !admin);
+      if (els.fgAddMemberBtn) els.fgAddMemberBtn.classList.toggle('hidden', !admin && !fgEditMode);
+    }
+
+    const otherGroupsOptions = (currentGid) => fieldGroups.map(og =>
+      `<option value="${escapeHtml(og.id)}" ${og.id === currentGid ? 'selected' : ''}>${og.number}. ${escapeHtml(og.name)}</option>`
+    ).join('');
+
+    const displayMembers = fgShowOnlyMissing && !fgEditMode
+      ? members.filter(m => {
+          const ent = entries[m.id] || {};
+          return !isParticipatedFlag(ent.hours) && !isInactiveEntry(ent);
+        })
+      : members;
+
+    const tbody = displayMembers.map((m, idx) => {
+      const e = entries[m.id] || {};
+      const hoursVal = String(e.hours ?? '');
+      const isY = /^[იiIyY✓✔+]+$/i.test(hoursVal.trim());
+      const studiesVal = String(e.studies ?? '');
+      const noteVal = String(e.note ?? '');
+      const roleVal = String(m.role ?? '');
+      const isPio = /პიონერ/i.test(roleVal);
+
+      if (fgEditMode) {
+        return `
+          <tr data-fg-member-id="${escapeHtml(m.id)}">
+            <td class="fg-cell-num">${idx + 1}</td>
+            <td class="fg-cell-name">
+              <input type="text" class="excel-group-input" data-fg-field="memberName" data-mid="${escapeHtml(m.id)}" value="${escapeHtml(m.name)}" placeholder="სახელი და გვარი">
+            </td>
+            <td class="fg-cell-role">
+              <select class="fg-role-select" data-fg-field="memberRole" data-mid="${escapeHtml(m.id)}">
+                <option value="" ${!roleVal ? 'selected' : ''}>მაუწყებელი</option>
+                <option value="პიონერი" ${isPio && !/დამხმ/.test(roleVal) ? 'selected' : ''}>პიონერი</option>
+                <option value="დამხმ. პიონერი" ${/დამხმ/.test(roleVal) ? 'selected' : ''}>დამხმ. პიონერი</option>
+                <option value="უხუცესი" ${/უხუც/.test(roleVal) ? 'selected' : ''}>უხუცესი</option>
+                <option value="მომსახურე" ${/მომსახ/.test(roleVal) ? 'selected' : ''}>მომსახურე</option>
+              </select>
+            </td>
+            <td class="fg-cell-note" colspan="2">
+              ${admin ? `<select class="fg-move-select" data-fg-move-mid="${escapeHtml(m.id)}" title="სხვა ჯგუფში გადატანა">${otherGroupsOptions(group.id)}</select>` : ''}
+            </td>
+            <td>
+              <div class="fg-edit-actions">
+                <button type="button" class="fg-mini-btn" data-fg-up="${idx}" title="ზევით">↑</button>
+                <button type="button" class="fg-mini-btn" data-fg-down="${idx}" title="ქვევით">↓</button>
+                <button type="button" class="fg-mini-btn danger" data-fg-del="${escapeHtml(m.id)}" title="წაშლა">✕</button>
+              </div>
+            </td>
+          </tr>`;
+      }
+
+      return `
+        <tr data-fg-member-id="${escapeHtml(m.id)}">
+          <td class="fg-cell-num">${idx + 1}</td>
+          <td class="fg-cell-name">${escapeHtml(m.name)}</td>
+          <td class="fg-cell-hours">
+            <div class="fg-hours-wrap">
+              <input type="text" inputmode="decimal" class="fg-hours-input" data-fg-field="hours" data-mid="${escapeHtml(m.id)}" value="${escapeHtml(hoursVal)}" placeholder="სთ">
+              <button type="button" class="fg-y-btn ${isY ? 'active' : ''}" data-fg-toggle-y="${escapeHtml(m.id)}" title="მონაწილეობა (ი)">ი</button>
+            </div>
+          </td>
+          <td class="fg-cell-studies">
+            <input type="number" min="0" inputmode="numeric" class="excel-group-input" style="text-align:center;" data-fg-field="studies" data-mid="${escapeHtml(m.id)}" value="${escapeHtml(studiesVal)}" placeholder="0">
+          </td>
+          <td class="fg-cell-role" style="text-align:center; padding:2px 4px;">
+            ${roleVal ? `<span class="fg-role-badge">${escapeHtml(roleVal)}</span>` : '<span class="muted-small">—</span>'}
+          </td>
+          <td class="fg-cell-note">
+            <input type="text" class="excel-group-input" data-fg-field="note" data-mid="${escapeHtml(m.id)}" value="${escapeHtml(noteVal)}" placeholder="შენიშვნა">
+          </td>
+        </tr>`;
+    }).join('');
+
+    const thead = fgEditMode
+      ? `<tr><th>№</th><th>სახელი და გვარი</th><th>პასუხისმგ.</th><th colspan="2">${admin ? 'ჯგუფში გადატანა' : '—'}</th><th>მოქმ.</th></tr>`
+      : `${renderGroupSumHeadRowHtml(stats)}<tr><th>№</th><th>სახელი და გვარი</th><th>საათი / ი</th><th>შესწ.</th><th>სტატუსი</th><th>შენიშვნა (${escapeHtml(MONTHS_KA[fgMonth])})</th></tr>`;
+
+    const tfoot = fgEditMode ? '' : `
+      <tfoot>
+        <tr>
+          <td colspan="2">ჯამი (${escapeHtml(group.name)})</td>
+          <td id="fgSumHours" style="text-align:center;">${formatHoursNum(stats.hours)}</td>
+          <td id="fgSumStudies" style="text-align:center;">${stats.studies}</td>
+          <td id="fgSumPart" colspan="2" style="text-align:right;">ი: ${stats.onlyYCount || 0} • მონაწ.: ${stats.participated}/${stats.totalMembers}</td>
+        </tr>
+      </tfoot>`;
+
+    const inactiveCount = members.filter(m => {
+      const ent = entries[m.id] || {};
+      return !isParticipatedFlag(ent.hours) && isInactiveEntry(ent);
+    }).length;
+    const missingMembers = members.filter(m => {
+      const ent = entries[m.id] || {};
+      return !isParticipatedFlag(ent.hours) && !isInactiveEntry(ent);
+    });
+    const missingCount = missingMembers.length;
+    const singleShareMsg = [
+      `⏳ ${group.fullName || group.name} — ${MONTHS_KA[fgMonth]} ${fgYear}`,
+      `ჩაუბარებელია (${missingCount}):`,
+      ...missingMembers.map((m, i) => `${i + 1}. ${m.name} — ${group.number}-ჯგ. (${group.name})`)
+    ].join('\n');
+    const singleShareEnc = encodeURIComponent(singleShareMsg);
+    const missingBannerHtml = fgShowOnlyMissing && !fgEditMode ? `
+      <div class="fg-remind-bar">
+        <span>⏳ ჩაუბარებელია: <strong>${missingCount}</strong>${inactiveCount ? ` • არააქტ.: ${inactiveCount}` : ''}</span>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-secondary" data-fg-copy-missing="1">📋 სიის კოპირება</button>
+          <a class="terr-coord-app wa" href="https://wa.me/?text=${singleShareEnc}" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="terr-coord-app viber" href="viber://forward?text=${singleShareEnc}">Viber</a>
+        </div>
+      </div>` : '';
+
+    els.myGroupExcelWrap.innerHTML = `${missingBannerHtml}
+      <table class="excel-group-table fg-table">
+        <thead>${thead}</thead>
+        <tbody>${tbody || '<tr><td colspan="6" style="text-align:center; padding:14px;" class="muted-small">🎉 ამ თვეში ყველამ ჩააბარა!</td></tr>'}</tbody>
+        ${tfoot}
+      </table>`;
+
+    if (els.myGroupCountLabel) {
+      els.myGroupCountLabel.textContent = `შევსებულია: ${stats.participated} / ${stats.totalMembers} • საათი: ${formatHoursNum(stats.hours)} • შესწ.: ${stats.studies}`;
+    }
+  }
+
+  // Event listeners for Field Groups
+  if (els.fgMissingToggleBtn) {
+    els.fgMissingToggleBtn.addEventListener('click', () => {
+      fgShowOnlyMissing = !fgShowOnlyMissing;
+      renderMyGroupTable();
+    });
+  }
+
+  // Service Year Summary Modal (სამსახურებრივი წლის შეჯამება: სექ → აგვ)
+  function openFgYearSummaryModal() {
+    if (!els.fgYearSummaryModal || !els.fgYearSummaryBody) return;
+    const visible = getVisibleFieldGroups();
+    const targets = getSummaryTargetGroups(visible);
+    const syStart = fgServiceYearStart(fgYear, fgMonth);
+    const scopeLabel = (fgActiveGroupId === 'ALL' || targets.length > 1)
+      ? `ყველა ჯგუფი (${targets.length})`
+      : (targets[0] ? (targets[0].fullName || targets[0].name) : '');
+
+    if (els.fgYearSummaryTitle) {
+      els.fgYearSummaryTitle.textContent = `📊 წლიური (${syStart}–${syStart + 1}) — ${scopeLabel}`;
+    }
+
+    let totH = 0, totY = 0, totSt = 0, totPart = 0, activeMonths = 0;
+    const rowsHtml = FG_SERVICE_MONTH_ORDER.map(mo => {
+      const yr = mo >= 8 ? syStart : syStart + 1;
+      const mk = fgMonthKey(yr, mo);
+      const st = calcAllGroupsMonthStats(targets, mk);
+      const hasAny = st.hours > 0 || st.studies > 0 || st.participated > 0;
+      if (hasAny) {
+        activeMonths++;
+        totH += st.hours;
+        totY += st.onlyYCount || 0;
+        totSt += st.studies;
+        totPart += st.participated;
+      }
+      return `
+        <tr>
+          <td class="fg-cell-name">${MONTHS_KA[mo]} ${yr}</td>
+          <td style="text-align:center; font-weight:700;">${hasAny ? formatHoursNum(st.hours) : '—'}</td>
+          <td style="text-align:center;">${hasAny ? (st.onlyYCount || 0) : '—'}</td>
+          <td style="text-align:center;">${hasAny ? st.studies : '—'}</td>
+          <td style="text-align:center;">${hasAny ? `${st.participated}/${st.totalMembers}` : '—'}</td>
+        </tr>`;
+    }).join('');
+
+    els.fgYearSummaryBody.innerHTML = `
+      <table class="excel-group-table fg-table" style="min-width:340px;">
+        <thead>
+          <tr><th>თვე</th><th>საათი</th><th>„ი“</th><th>შესწ.</th><th>ჩაბარებული</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td>ჯამი</td>
+            <td style="text-align:center;">${formatHoursNum(totH)}</td>
+            <td style="text-align:center;">${totY}</td>
+            <td style="text-align:center;">${totSt}</td>
+            <td style="text-align:center;">${totPart}</td>
+          </tr>
+        </tfoot>
+      </table>`;
+
+    if (els.fgYearSummaryAvg) {
+      if (activeMonths > 0) {
+        els.fgYearSummaryAvg.textContent = `საშუალო თვეში (${activeMonths} თვე): ${formatHoursNum(totH / activeMonths)} სთ • „ი“: ${(totY / activeMonths).toFixed(1)} • შესწ.: ${(totSt / activeMonths).toFixed(1)}`;
+      } else {
+        els.fgYearSummaryAvg.textContent = 'ამ სამსახურებრივ წელში მონაცემები ჯერ არ არის.';
+      }
+    }
+    els.fgYearSummaryModal.classList.remove('hidden');
+  }
+
+  if (els.fgYearSummaryBtn) els.fgYearSummaryBtn.addEventListener('click', openFgYearSummaryModal);
+  if (els.closeFgYearSummaryBtn) els.closeFgYearSummaryBtn.addEventListener('click', () => {
+    if (els.fgYearSummaryModal) els.fgYearSummaryModal.classList.add('hidden');
+  });
+
+  // JSON Backup & Restore for all 7 field groups
+  if (els.fgExportJsonBtn) {
+    els.fgExportJsonBtn.addEventListener('click', () => {
+      if (!isFieldGroupsAdmin()) return;
+      const payload = {
+        app: 'chemi-msaxureba',
+        type: 'field-groups-backup',
+        exportedAt: new Date().toISOString(),
+        groups: fieldGroups
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jgufebi-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('7 ჯგუფის სარეზერვო ასლი (JSON) ჩამოიტვირთა ✓');
+    });
+  }
+  if (els.fgImportJsonBtn && els.fgImportJsonInput) {
+    els.fgImportJsonBtn.addEventListener('click', () => {
+      if (!isFieldGroupsAdmin()) return;
+      els.fgImportJsonInput.click();
+    });
+    els.fgImportJsonInput.addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file || !isFieldGroupsAdmin()) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.groups) ? parsed.groups : null);
+        if (!list || list.length === 0) {
+          showToast('JSON ფაილი არასწორია');
+          return;
+        }
+        if (!confirm(`აღდგეს ${list.length} ჯგუფი სარეზერვო ასლიდან?`)) return;
+        fieldGroups = list;
+        sortFieldGroups();
+        saveFieldGroupsLocal();
+        for (const g of fieldGroups) {
+          await persistFieldGroupToCloud(g.id, false);
+        }
+        renderMyGroupTable();
+        renderAdminFieldGroupsSummary();
+        showToast(`${list.length} ჯგუფი აღდგა და სინქრონიზდა ✓`);
+      } catch (err) {
+        console.warn('JSON restore failed:', err);
+        showToast('აღდგენა ვერ მოხერხდა');
+      }
+    });
+  }
+
+  if (els.fgGroupTabs) {
+    els.fgGroupTabs.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fg-tab]');
+      if (!btn) return;
+      fgActiveGroupId = btn.dataset.fgTab;
+      renderMyGroupTable();
+    });
+  }
+
+  if (els.fgMonthStrip) {
+    els.fgMonthStrip.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-fg-month]');
+      if (!btn) return;
+      fgMonth = parseInt(btn.dataset.fgMonth, 10);
+      fgYear = parseInt(btn.dataset.fgYear, 10);
+      renderMyGroupTable();
+    });
+  }
+
+  if (els.fgPrevMonthBtn) {
+    els.fgPrevMonthBtn.addEventListener('click', () => {
+      fgYear--;
+      renderMyGroupTable();
+    });
+  }
+  if (els.fgNextMonthBtn) {
+    els.fgNextMonthBtn.addEventListener('click', () => {
+      fgYear++;
+      renderMyGroupTable();
+    });
+  }
+
+  if (els.fgToggleEditNamesBtn) {
+    els.fgToggleEditNamesBtn.addEventListener('click', () => {
+      if (fgActiveGroupId === 'ALL') {
+        const vis = getVisibleFieldGroups();
+        if (vis.length > 0) fgActiveGroupId = vis[0].id;
+      }
+      fgEditMode = !fgEditMode;
+      renderMyGroupTable();
+    });
+  }
+
+  if (els.fgAddMemberBtn) {
+    els.fgAddMemberBtn.addEventListener('click', () => {
+      const g = fieldGroups.find(x => x.id === fgActiveGroupId);
+      if (!g) return;
+      if (!Array.isArray(g.members)) g.members = [];
+      g.members.push({
+        id: `m_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+        name: 'ახალი წევრი',
+        role: ''
+      });
+      fgEditMode = true;
+      scheduleFieldGroupSave(g.id);
+      renderMyGroupTable();
+      const last = els.myGroupExcelWrap.querySelector('tbody tr:last-child [data-fg-field="memberName"]');
+      if (last) { last.focus(); last.select(); }
+    });
   }
 
   if (els.myGroupExcelWrap) {
-    els.myGroupExcelWrap.addEventListener('input', (e) => {
-      if (!e.target.closest('[data-group-row]')) return;
-      clearTimeout(myGroupSaveTimer);
-      myGroupSaveTimer = setTimeout(() => commitMyGroupFromInputs(false), 500);
-    });
-    els.myGroupExcelWrap.addEventListener('keydown', (e) => {
-      const inp = e.target.closest('[data-group-row]');
-      if (!inp || e.key !== 'Enter') return;
-      e.preventDefault();
-      const idx = parseInt(inp.dataset.groupRow, 10);
-      const next = els.myGroupExcelWrap.querySelector(`[data-group-row="${idx + 1}"]`);
-      if (next) next.focus();
-      else commitMyGroupFromInputs(true);
-    });
-  }
-  if (els.saveMyGroupBtn) {
-    els.saveMyGroupBtn.addEventListener('click', () => commitMyGroupFromInputs(true));
-  }
-  if (els.copyMyGroupBtn) {
-    els.copyMyGroupBtn.addEventListener('click', async () => {
-      commitMyGroupFromInputs(false);
-      const lines = getMyGroupRows()
-        .map((v, i) => (v.trim() ? `${i + 1}. ${v.trim()}` : ''))
-        .filter(Boolean);
-      if (lines.length === 0) {
-        showToast('სია ცარიელია');
+    els.myGroupExcelWrap.addEventListener('click', (e) => {
+      const copyMissingAllBtn = e.target.closest('[data-fg-copy-missing-all]');
+      if (copyMissingAllBtn) {
+        const vis = getVisibleFieldGroups();
+        const mk = fgMonthKey();
+        const lines = [];
+        for (const grp of vis) {
+          const ge = (grp.entriesByMonth && grp.entriesByMonth[mk]) || {};
+          for (const m of (grp.members || [])) {
+            const ent = ge[m.id] || {};
+            if (!isParticipatedFlag(ent.hours) && !isInactiveEntry(ent)) {
+              lines.push(`${lines.length + 1}. ${m.name} — ${grp.number}-ჯგ. (${grp.name})`);
+            }
+          }
+        }
+        if (lines.length === 0) { showToast('🎉 ყველა ჯგუფში ჩაბარებულია!'); return; }
+        const msg = `⏳ ჩაუბარებელი — ${MONTHS_KA[fgMonth]} ${fgYear} (${lines.length}):\n${lines.join('\n')}`;
+        navigator.clipboard.writeText(msg)
+          .then(() => showToast('ჩაუბარებლების სია დაკოპირდა 📋'))
+          .catch(() => showToast('კოპირება ვერ მოხერხდა'));
         return;
       }
-      const txt = `ჩემი ჯგუფი:\n${lines.join('\n')}`;
+
+      const copyMissingBtn = e.target.closest('[data-fg-copy-missing]');
+      if (copyMissingBtn) {
+        const curEntries = (g.entriesByMonth && g.entriesByMonth[mKey]) || {};
+        const names = (g.members || [])
+          .filter(m => {
+            const ent = curEntries[m.id] || {};
+            return !isParticipatedFlag(ent.hours) && !isInactiveEntry(ent);
+          })
+          .map((m, i) => `${i + 1}. ${m.name} — ${g.number}-ჯგ. (${g.name})`);
+        if (names.length === 0) { showToast('🎉 ყველამ ჩააბარა!'); return; }
+        const msg = `⏳ ${g.fullName || g.name} — ${MONTHS_KA[fgMonth]} ${fgYear}\nჩაუბარებელია (${names.length}):\n${names.join('\n')}`;
+        navigator.clipboard.writeText(msg)
+          .then(() => showToast('ჩაუბარებლების სია დაკოპირდა 📋'))
+          .catch(() => showToast('კოპირება ვერ მოხერხდა'));
+        return;
+      }
+
+      const openCard = e.target.closest('[data-fg-open]');
+      if (openCard) {
+        fgActiveGroupId = openCard.dataset.fgOpen;
+        renderMyGroupTable();
+        return;
+      }
+      const g = fieldGroups.find(x => x.id === fgActiveGroupId);
+      if (!g) return;
+      const mKey = fgMonthKey();
+
+      const yBtn = e.target.closest('[data-fg-toggle-y]');
+      if (yBtn) {
+        const mid = yBtn.dataset.fgToggleY;
+        if (!g.entriesByMonth) g.entriesByMonth = {};
+        if (!g.entriesByMonth[mKey]) g.entriesByMonth[mKey] = {};
+        const cur = g.entriesByMonth[mKey][mid] || { hours: '', studies: '', note: '' };
+        const wasY = /^[იiIyY✓✔+]+$/i.test(String(cur.hours || '').trim());
+        cur.hours = wasY ? '' : 'ი';
+        g.entriesByMonth[mKey][mid] = cur;
+        scheduleFieldGroupSave(g.id);
+        renderMyGroupTable();
+        return;
+      }
+
+      const upBtn = e.target.closest('[data-fg-up]');
+      if (upBtn) {
+        const i = parseInt(upBtn.dataset.fgUp, 10);
+        if (i > 0 && i < g.members.length) {
+          [g.members[i - 1], g.members[i]] = [g.members[i], g.members[i - 1]];
+          scheduleFieldGroupSave(g.id);
+          renderMyGroupTable();
+        }
+        return;
+      }
+
+      const downBtn = e.target.closest('[data-fg-down]');
+      if (downBtn) {
+        const i = parseInt(downBtn.dataset.fgDown, 10);
+        if (i >= 0 && i < g.members.length - 1) {
+          [g.members[i], g.members[i + 1]] = [g.members[i + 1], g.members[i]];
+          scheduleFieldGroupSave(g.id);
+          renderMyGroupTable();
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('[data-fg-del]');
+      if (delBtn) {
+        const mid = delBtn.dataset.fgDel;
+        const m = g.members.find(x => x.id === mid);
+        if (!m) return;
+        if (!confirm(`წაიშალოს „${m.name}“ ჯგუფიდან?`)) return;
+        g.members = g.members.filter(x => x.id !== mid);
+        scheduleFieldGroupSave(g.id);
+        renderMyGroupTable();
+      }
+    });
+
+    els.myGroupExcelWrap.addEventListener('input', (e) => {
+      const el = e.target.closest('[data-fg-field]');
+      if (!el) return;
+      const g = fieldGroups.find(x => x.id === fgActiveGroupId);
+      if (!g) return;
+      const field = el.dataset.fgField;
+      const mid = el.dataset.mid;
+      const val = el.value;
+      if (field === 'memberName') {
+        const m = g.members.find(x => x.id === mid);
+        if (m) m.name = val.slice(0, 120);
+        scheduleFieldGroupSave(g.id);
+        return;
+      }
+      const mKey = fgMonthKey();
+      if (!g.entriesByMonth) g.entriesByMonth = {};
+      if (!g.entriesByMonth[mKey]) g.entriesByMonth[mKey] = {};
+      if (!g.entriesByMonth[mKey][mid]) g.entriesByMonth[mKey][mid] = { hours: '', studies: '', note: '' };
+      g.entriesByMonth[mKey][mid][field] = val.trim().slice(0, 200);
+      if (field === 'hours') {
+        const yBtn = els.myGroupExcelWrap.querySelector(`[data-fg-toggle-y="${mid}"]`);
+        if (yBtn) yBtn.classList.toggle('active', /^[იiIyY✓✔+]+$/i.test(val.trim()));
+      }
+      scheduleFieldGroupSave(g.id);
+      updateFieldGroupSummaryOnly();
+    });
+
+    els.myGroupExcelWrap.addEventListener('change', (e) => {
+      const roleSel = e.target.closest('[data-fg-field="memberRole"]');
+      if (roleSel) {
+        const g = fieldGroups.find(x => x.id === fgActiveGroupId);
+        if (!g) return;
+        const m = g.members.find(x => x.id === roleSel.dataset.mid);
+        if (m) {
+          m.role = roleSel.value;
+          scheduleFieldGroupSave(g.id);
+        }
+        return;
+      }
+      const moveSel = e.target.closest('[data-fg-move-mid]');
+      if (moveSel) {
+        const src = fieldGroups.find(x => x.id === fgActiveGroupId);
+        const dst = fieldGroups.find(x => x.id === moveSel.value);
+        if (!src || !dst || src.id === dst.id) return;
+        const mid = moveSel.dataset.fgMoveMid;
+        const idx = src.members.findIndex(x => x.id === mid);
+        if (idx === -1) return;
+        const [member] = src.members.splice(idx, 1);
+        if (!Array.isArray(dst.members)) dst.members = [];
+        dst.members.push(member);
+        // Move current month entry along with member
+        const mKey = fgMonthKey();
+        if (src.entriesByMonth && src.entriesByMonth[mKey] && src.entriesByMonth[mKey][mid]) {
+          if (!dst.entriesByMonth) dst.entriesByMonth = {};
+          if (!dst.entriesByMonth[mKey]) dst.entriesByMonth[mKey] = {};
+          dst.entriesByMonth[mKey][mid] = src.entriesByMonth[mKey][mid];
+          delete src.entriesByMonth[mKey][mid];
+        }
+        persistFieldGroupToCloud(src.id, false);
+        persistFieldGroupToCloud(dst.id, false);
+        renderMyGroupTable();
+        showToast(`„${member.name}“ გადავიდა ჯგუფში „${dst.name}“ ✓`);
+      }
+    });
+  }
+
+  // Group Meta Edit / Create Modal
+  function openFieldGroupModal(groupId = null, focusOverseerEmail = false) {
+    if (!els.fieldGroupEditModal) return;
+    fgEditingGroupId = groupId;
+    if (groupId) {
+      const g = fieldGroups.find(x => x.id === groupId);
+      if (!g) return;
+      els.fgModalTitle.textContent = focusOverseerEmail
+        ? `➕ ჯგუფის ხელმძღვანელის დამატება — ${g.name}`
+        : '⚙️ ჯგუფის რედაქტირება';
+      els.fgModalNumber.value = g.number || 1;
+      els.fgModalName.value = g.name || '';
+      els.fgModalFullName.value = g.fullName || '';
+      els.fgModalOverseer.value = g.overseer || '';
+      els.fgModalOverseerEmail.value = g.overseerEmail || '';
+      els.fgModalDeleteBtn.classList.remove('hidden');
+    } else {
+      const nextNum = fieldGroups.reduce((m, g) => Math.max(m, Number(g.number) || 0), 0) + 1;
+      els.fgModalTitle.textContent = '➕ ახალი ჯგუფი';
+      els.fgModalNumber.value = nextNum;
+      els.fgModalName.value = '';
+      els.fgModalFullName.value = '';
+      els.fgModalOverseer.value = '';
+      els.fgModalOverseerEmail.value = '';
+      els.fgModalDeleteBtn.classList.add('hidden');
+    }
+    els.fieldGroupEditModal.classList.remove('hidden');
+    if (focusOverseerEmail && els.fgModalOverseerEmail) {
+      setTimeout(() => {
+        els.fgModalOverseerEmail.focus();
+        els.fgModalOverseerEmail.select();
+      }, 60);
+    }
+  }
+
+  function closeFieldGroupModal() {
+    if (els.fieldGroupEditModal) els.fieldGroupEditModal.classList.add('hidden');
+    fgEditingGroupId = null;
+  }
+
+  if (els.fgAddGroupBtn) els.fgAddGroupBtn.addEventListener('click', () => openFieldGroupModal(null));
+  if (els.fgAddOverseerBtn) els.fgAddOverseerBtn.addEventListener('click', () => {
+    if (fgActiveGroupId !== 'ALL') openFieldGroupModal(fgActiveGroupId, true);
+  });
+  if (els.fgEditGroupMetaBtn) els.fgEditGroupMetaBtn.addEventListener('click', () => {
+    if (fgActiveGroupId !== 'ALL') openFieldGroupModal(fgActiveGroupId, false);
+  });
+  if (els.closeFgModalBtn) els.closeFgModalBtn.addEventListener('click', closeFieldGroupModal);
+  if (els.fgModalCancelBtn) els.fgModalCancelBtn.addEventListener('click', closeFieldGroupModal);
+
+  // Assistants modal (ქვედამხმარეები — ზედამხედველს შეუძლია თვითონ დაამატოს!)
+  let fgAsstGroupId = null;
+  function renderFgAssistantsList() {
+    if (!els.fgAsstList) return;
+    const g = fieldGroups.find(x => x.id === fgAsstGroupId);
+    if (!g) return;
+    const list = Array.isArray(g.assistantEmails) ? g.assistantEmails : [];
+    if (list.length === 0) {
+      els.fgAsstList.innerHTML = '<p class="muted-small">დამხმარეები ჯერ არ არის დამატებული.</p>';
+      return;
+    }
+    els.fgAsstList.innerHTML = list.map(em => `
+      <div class="admin-row">
+        <div>
+          <div class="admin-row-title">${escapeHtml(em)}</div>
+          <div class="admin-row-sub">დამხმარე — ხედავს და ავსებს მხოლოდ ამ ჯგუფს</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger" data-fg-asst-del="${escapeHtml(em)}">✕</button>
+      </div>`).join('');
+  }
+
+  function openFgAssistantsModal(groupId) {
+    const g = fieldGroups.find(x => x.id === groupId);
+    if (!g || !canManageAssistantsOfGroup(g) || !els.fgAssistantsModal) return;
+    fgAsstGroupId = groupId;
+    if (els.fgAsstModalTitle) {
+      els.fgAsstModalTitle.textContent = `➕ დამხმარეები — ${g.name}`;
+    }
+    if (els.fgAsstEmailInput) els.fgAsstEmailInput.value = '';
+    renderFgAssistantsList();
+    els.fgAssistantsModal.classList.remove('hidden');
+  }
+
+  function closeFgAssistantsModal() {
+    if (els.fgAssistantsModal) els.fgAssistantsModal.classList.add('hidden');
+    fgAsstGroupId = null;
+  }
+
+  if (els.fgManageAssistantsBtn) {
+    els.fgManageAssistantsBtn.addEventListener('click', () => {
+      if (fgActiveGroupId !== 'ALL') openFgAssistantsModal(fgActiveGroupId);
+    });
+  }
+  if (els.closeFgAsstModalBtn) els.closeFgAsstModalBtn.addEventListener('click', closeFgAssistantsModal);
+  if (els.fgAsstAddBtn) {
+    els.fgAsstAddBtn.addEventListener('click', async () => {
+      const g = fieldGroups.find(x => x.id === fgAsstGroupId);
+      if (!g || !canManageAssistantsOfGroup(g)) return;
+      const email = String(els.fgAsstEmailInput.value || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) {
+        showToast('ჩაწერეთ სწორი Gmail მისამართი');
+        return;
+      }
+      if (!Array.isArray(g.assistantEmails)) g.assistantEmails = [];
+      if (g.assistantEmails.includes(email)) {
+        showToast('ეს დამხმარე უკვე დამატებულია');
+        return;
+      }
+      if (g.assistantEmails.length >= 20) {
+        showToast('მაქსიმუმ 20 დამხმარე');
+        return;
+      }
+      g.assistantEmails.push(email);
+      els.fgAsstEmailInput.value = '';
+      renderFgAssistantsList();
+      renderMyGroupTable();
+      await persistFieldGroupToCloud(g.id, true);
+    });
+  }
+  if (els.fgAsstList) {
+    els.fgAsstList.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-fg-asst-del]');
+      if (!btn) return;
+      const g = fieldGroups.find(x => x.id === fgAsstGroupId);
+      if (!g || !canManageAssistantsOfGroup(g)) return;
+      const target = btn.dataset.fgAsstDel;
+      g.assistantEmails = (g.assistantEmails || []).filter(x => x !== target);
+      renderFgAssistantsList();
+      renderMyGroupTable();
+      await persistFieldGroupToCloud(g.id, true);
+    });
+  }
+
+  if (els.fgModalSaveBtn) {
+    els.fgModalSaveBtn.addEventListener('click', async () => {
+      const num = parseInt(els.fgModalNumber.value, 10) || 1;
+      const name = String(els.fgModalName.value || '').trim();
+      if (!name) { showToast('ჩაწერეთ ჯგუფის სახელი'); return; }
+      const fullName = String(els.fgModalFullName.value || '').trim() || `${num}-ჯგუფი (${name})`;
+      const overseer = String(els.fgModalOverseer.value || '').trim();
+      const overseerEmail = String(els.fgModalOverseerEmail.value || '').trim().toLowerCase();
+
+      if (fgEditingGroupId) {
+        const g = fieldGroups.find(x => x.id === fgEditingGroupId);
+        if (g) {
+          g.number = num;
+          g.name = name;
+          g.fullName = fullName;
+          g.overseer = overseer;
+          g.overseerEmail = overseerEmail;
+          sortFieldGroups();
+          await persistFieldGroupToCloud(g.id, true);
+        }
+      } else {
+        const newId = `group-${Date.now()}`;
+        fieldGroups.push({
+          id: newId,
+          number: num,
+          name,
+          fullName,
+          overseer,
+          overseerEmail,
+          members: [],
+          entriesByMonth: {}
+        });
+        sortFieldGroups();
+        fgActiveGroupId = newId;
+        await persistFieldGroupToCloud(newId, true);
+      }
+      closeFieldGroupModal();
+      renderMyGroupTable();
+      renderAdminFieldGroupsSummary();
+    });
+  }
+
+  if (els.fgModalDeleteBtn) {
+    els.fgModalDeleteBtn.addEventListener('click', async () => {
+      if (!fgEditingGroupId) return;
+      const g = fieldGroups.find(x => x.id === fgEditingGroupId);
+      if (!g) return;
+      if (!confirm(`ნამდვილად წაიშალოს „${g.name}“?`)) return;
+      fieldGroups = fieldGroups.filter(x => x.id !== fgEditingGroupId);
+      saveFieldGroupsLocal();
+      if (window.CloudSync && window.CloudSync.deleteFieldGroup) {
+        try { await window.CloudSync.deleteFieldGroup(g.id, g.congId); } catch {}
+      }
+      fgActiveGroupId = 'ALL';
+      closeFieldGroupModal();
+      renderMyGroupTable();
+      renderAdminFieldGroupsSummary();
+      showToast('ჯგუფი წაიშალა');
+    });
+  }
+
+  if (els.saveMyGroupBtn) {
+    els.saveMyGroupBtn.addEventListener('click', async () => {
+      if (fgActiveGroupId === 'ALL') {
+        for (const g of fieldGroups) await persistFieldGroupToCloud(g.id, false);
+        showToast('ყველა ჯგუფი შენახულია და განახლდა ადმინთან ✓');
+      } else {
+        await persistFieldGroupToCloud(fgActiveGroupId, true);
+      }
+      renderAdminFieldGroupsSummary();
+    });
+  }
+
+  if (els.copyMyGroupBtn) {
+    els.copyMyGroupBtn.addEventListener('click', async () => {
+      const mKey = fgMonthKey();
+      const visible = getVisibleFieldGroups();
+      const targets = fgActiveGroupId === 'ALL' ? visible : visible.filter(g => g.id === fgActiveGroupId);
+      const lines = [`📊 ანგარიში — ${MONTHS_KA[fgMonth]} ${fgYear}`];
+      for (const g of targets) {
+        const s = calcGroupMonthStats(g, mKey);
+        lines.push(`\n${g.fullName || g.name}: ${formatHoursNum(s.hours)} სთ | შესწ.: ${s.studies} | ჩაბ.: ${s.participated}/${s.totalMembers}`);
+        if (targets.length === 1) {
+          const entries = (g.entriesByMonth && g.entriesByMonth[mKey]) || {};
+          g.members.forEach((m, i) => {
+            const e = entries[m.id] || {};
+            const info = [e.hours ? `${e.hours}` : '', e.studies ? `შესწ:${e.studies}` : '', m.role || '', e.note || ''].filter(Boolean).join(' • ');
+            lines.push(`${i + 1}. ${m.name}${info ? ' — ' + info : ''}`);
+          });
+        }
+      }
       try {
-        await navigator.clipboard.writeText(txt);
-        showToast('ჯგუფის სია დაკოპირდა 📋');
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showToast('ანგარიში დაკოპირდა 📋');
       } catch {
         showToast('კოპირება ვერ მოხერხდა');
       }
     });
   }
 
+  // Helper: build clean HTML report for Excel (.xls) and Printing (A4)
+  function buildFieldGroupsReportHtml(targets, mKey, forPrint = false) {
+    const monthTitle = `${MONTHS_KA[fgMonth]} ${fgYear}`;
+    const totalStats = calcAllGroupsMonthStats(targets, mKey);
+    const sections = targets.map(g => {
+      const entries = (g.entriesByMonth && g.entriesByMonth[mKey]) || {};
+      const st = calcGroupMonthStats(g, mKey);
+      const rows = (g.members || []).map((m, i) => {
+        const e = entries[m.id] || {};
+        return `
+          <tr>
+            <td style="text-align:center;">${i + 1}</td>
+            <td>${escapeHtml(m.name)}</td>
+            <td style="text-align:center;">${escapeHtml(e.hours || '')}</td>
+            <td style="text-align:center;">${escapeHtml(e.studies || '')}</td>
+            <td style="text-align:center;">${escapeHtml(m.role || '')}</td>
+            <td>${escapeHtml(e.note || '')}</td>
+          </tr>`;
+      }).join('');
+      return `
+        <div class="grp-block" style="margin-bottom:22px; ${forPrint ? 'page-break-inside:avoid;' : ''}">
+          <h3 style="margin:0 0 6px; font-size:14pt;">${escapeHtml(g.fullName || `${g.number}-ჯგუფი (${g.name})`)} — ${escapeHtml(monthTitle)}</h3>
+          <table border="1" cellspacing="0" cellpadding="5" style="width:100%; border-collapse:collapse; font-size:10pt;">
+            <thead>
+              <tr style="background:#e2e8f0; font-weight:bold;">
+                <th style="width:36px;">№</th>
+                <th>სახელი და გვარი</th>
+                <th style="width:82px;">საათი / ი</th>
+                <th style="width:72px;">ბიბლ. შესწ.</th>
+                <th style="width:100px;">პასუხისმგ.</th>
+                <th>შენიშვნა</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+            <tfoot>
+              <tr style="background:#f1f5f9; font-weight:bold;">
+                <td colspan="2">ჯამი (${escapeHtml(g.name)})</td>
+                <td style="text-align:center;">${formatHoursNum(st.hours)}</td>
+                <td style="text-align:center;">${st.studies}</td>
+                <td colspan="2">„ი“: ${st.onlyYCount || 0} | პიონერი: ${st.pioneers} | ჩაბარებული: ${st.participated}/${st.totalMembers}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>`;
+    }).join('');
+
+    const grandBar = targets.length > 1 ? `
+      <div style="margin-bottom:14px; padding:8px 10px; border:1px solid #94a3b8; background:#f8fafc; font-weight:bold; font-size:10.5pt;">
+        სულ (${targets.length} ჯგუფი) — ${escapeHtml(monthTitle)}:
+        საათი: ${formatHoursNum(totalStats.hours)} |
+        „ი“: ${totalStats.onlyYCount || 0} |
+        ბიბლ. შესწ.: ${totalStats.studies} |
+        პიონერი: ${totalStats.pioneers} |
+        ჩაბარებული: ${totalStats.participated}/${totalStats.totalMembers}
+      </div>` : '';
+
+    return `<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<title>ანგარიში — ${escapeHtml(monthTitle)}</title>
+<style>
+  body { font-family: "Sylfaen", "DejaVu Sans", Arial, sans-serif; color: #0f172a; margin: 16px; }
+  table, th, td { border: 1px solid #64748b; }
+  th, td { padding: 5px 7px; }
+  @media print {
+    body { margin: 8mm; }
+    .no-print { display: none !important; }
+  }
+</style>
+</head>
+<body>
+  ${forPrint ? `<div class="no-print" style="margin-bottom:12px;"><button onclick="window.print()" style="padding:8px 16px; font-size:13px; cursor:pointer;">🖨️ ბეჭდვა</button></div>` : ''}
+  ${grandBar}
+  ${sections}
+</body>
+</html>`;
+  }
+
+  if (els.fgExportExcelBtn) {
+    els.fgExportExcelBtn.addEventListener('click', () => {
+      const mKey = fgMonthKey();
+      const visible = getVisibleFieldGroups();
+      const targets = fgActiveGroupId === 'ALL' ? visible : visible.filter(g => g.id === fgActiveGroupId);
+      if (targets.length === 0) { showToast('მონაცემები არ არის'); return; }
+      const html = buildFieldGroupsReportHtml(targets, mKey, false);
+      const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const suffix = targets.length === 1 ? `jgufi-${targets[0].number}` : 'yvela-jgufi';
+      a.download = `${suffix}-${mKey}.xls`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Excel ფაილი ჩამოიტვირთა ✓');
+    });
+  }
+
+  if (els.fgPrintBtn) {
+    els.fgPrintBtn.addEventListener('click', () => {
+      const mKey = fgMonthKey();
+      const visible = getVisibleFieldGroups();
+      const targets = fgActiveGroupId === 'ALL' ? visible : visible.filter(g => g.id === fgActiveGroupId);
+      if (targets.length === 0) { showToast('მონაცემები არ არის'); return; }
+      const html = buildFieldGroupsReportHtml(targets, mKey, true);
+      const win = window.open('', '_blank');
+      if (!win) {
+        showToast('გთხოვთ დაუშვათ pop-up ფანჯარა ბეჭდვისთვის');
+        return;
+      }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      win.focus();
+      setTimeout(() => { try { win.print(); } catch {} }, 250);
+    });
+  }
+
+  if (els.fgExportCsvBtn) {
+    els.fgExportCsvBtn.addEventListener('click', () => {
+      const mKey = fgMonthKey();
+      const visible = getVisibleFieldGroups();
+      const targets = fgActiveGroupId === 'ALL' ? visible : visible.filter(g => g.id === fgActiveGroupId);
+      const esc = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+      let csv = '\uFEFFჯგუფი,№,სახელი და გვარი,საათი/ი,ბიბლ. შესწ.,პასუხისმგ.,შენიშვნა\n';
+      for (const g of targets) {
+        const entries = (g.entriesByMonth && g.entriesByMonth[mKey]) || {};
+        g.members.forEach((m, i) => {
+          const e = entries[m.id] || {};
+          csv += [esc(g.fullName || g.name), i + 1, esc(m.name), esc(e.hours || ''), esc(e.studies || ''), esc(m.role || ''), esc(e.note || '')].join(',') + '\n';
+        });
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `jgufebi-${mKey}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV ჩამოიტვირთა ✓');
+    });
+  }
+
   function updateMyGroupBtnVisibility() {
-    const canSee = Boolean(window.CloudSync && window.CloudSync.isAdmin());
+    if (fieldGroups.length === 0) loadFieldGroupsLocal();
+    const canSee = canAccessFieldGroupsTab();
     if (els.showPersonalMyGroupBtn) {
       els.showPersonalMyGroupBtn.classList.toggle('hidden', !canSee);
     }
@@ -1021,7 +2652,7 @@
     if (!els.personalServicePanel || !els.personalNotesPanel) return;
     const isNotes = mode === 'notes';
     const isBible = mode === 'bible';
-    const isGroup = mode === 'group' && Boolean(window.CloudSync && window.CloudSync.isAdmin());
+    const isGroup = mode === 'group' && canAccessFieldGroupsTab();
     const isService = !isNotes && !isBible && !isGroup;
     if (els.showPersonalBibleBtn) els.showPersonalBibleBtn.classList.toggle('active', isBible);
     if (els.showPersonalServiceBtn) els.showPersonalServiceBtn.classList.toggle('active', isService);
@@ -2852,6 +4483,28 @@
     document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
       btn.classList.toggle('hidden', !canEdit);
     });
+    const canManageTerr = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('territories'));
+    if (els.quickAddTerritoryBtn) {
+      els.quickAddTerritoryBtn.classList.toggle('hidden', !canManageTerr);
+    }
+  }
+
+  if (els.quickAddTerritoryBtn) {
+    els.quickAddTerritoryBtn.addEventListener('click', () => {
+      if (!window.CloudSync || !window.CloudSync.hasAdminPerm('territories')) {
+        showToast('უბნის დამატების უფლება არ გაქვთ');
+        return;
+      }
+      if (els.adminModal) els.adminModal.classList.remove('hidden');
+      const terrTabBtn = document.querySelector('[data-admin-tab="admin-tab-territories"]');
+      if (terrTabBtn) terrTabBtn.click();
+      if (typeof resetAdminTerritoryForm === 'function') resetAdminTerritoryForm();
+      const sheet = els.adminModal ? els.adminModal.querySelector('.modal-sheet') : null;
+      if (sheet) sheet.scrollTop = 0;
+      setTimeout(() => {
+        if (els.adminTerrNumberInput) els.adminTerrNumberInput.focus();
+      }, 80);
+    });
   }
 
   document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
@@ -4551,6 +6204,7 @@
       els.adminOpenBtn.classList.toggle('hidden', !hasAnyAdmin);
       updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
+      initFieldGroupsFromCloud();
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -4558,6 +6212,10 @@
       }
       if (els.welcomeModal) els.welcomeModal.classList.add('hidden');
     } else {
+      if (fgUnsubscribe) {
+        try { fgUnsubscribe(); } catch {}
+        fgUnsubscribe = null;
+      }
       els.cloudStatusText.textContent = 'ლოკალური რეჟიმი — შეგიძლიათ შეხვიდეთ Google-ით სინქრონიზაციისთვის.';
       els.cloudSignedOutBox.classList.remove('hidden');
       els.cloudSignedInBox.classList.add('hidden');
@@ -4816,6 +6474,10 @@
         if (typeof shared.bibleReading === 'string') state.program.bibleReading = shared.bibleReading;
         if (typeof shared.bibleReader === 'string') state.program.bibleReader = shared.bibleReader;
         state.serviceMeetings = Array.isArray(shared.serviceMeetings) ? shared.serviceMeetings : [];
+        if (Array.isArray(shared.territoryCoordinators)) {
+          state.territoryCoordinators = shared.territoryCoordinators.slice(0, 2);
+          renderTerritoryCoordinators();
+        }
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } else {
         clearSharedCongregationUI();
@@ -5015,6 +6677,10 @@
           if (Array.isArray(shared.serviceMeetings)) {
             state.serviceMeetings = shared.serviceMeetings;
           }
+          if (Array.isArray(shared.territoryCoordinators)) {
+            state.territoryCoordinators = shared.territoryCoordinators.slice(0, 2);
+          }
+          renderTerritoryCoordinators();
         } else {
           const curCong = (window.CloudSync.getActiveCongregation() || state.userCongregation || state.congName || '').trim();
           if (els.adminTopCongInput) els.adminTopCongInput.value = curCong;
@@ -5355,6 +7021,7 @@
   }
 
   async function loadAdminReports() {
+    renderAdminFieldGroupsSummary();
     const key = monthKey();
     els.adminReportsMonthLbl.textContent = `${MONTHS_KA[currentMonth]} ${currentYear}`;
     latestAdminReports = await window.CloudSync.fetchMonthReports(key);
@@ -5651,6 +7318,7 @@
         els.permTerritoriesChk.checked = Boolean(p.territories);
         els.permReportsChk.checked = Boolean(p.reports);
         els.permUsersChk.checked = Boolean(p.users);
+        if (els.permAllGroupsChk) els.permAllGroupsChk.checked = Boolean(p.allGroups);
         els.adminPermsCheckboxes.classList.toggle('hidden', !els.permIsAdminToggle.checked || (isSuper && els.permIsCongAdminChk && els.permIsCongAdminChk.checked));
         els.adminPermsModal.classList.remove('hidden');
       });
@@ -5703,10 +7371,12 @@
         congregation: Boolean(els.permCongregationChk.checked),
         territories: Boolean(els.permTerritoriesChk.checked),
         reports: Boolean(els.permReportsChk.checked),
-        users: Boolean(els.permUsersChk.checked)
+        users: Boolean(els.permUsersChk.checked),
+        allGroups: Boolean(els.permAllGroupsChk && els.permAllGroupsChk.checked)
       };
       try {
         await window.CloudSync.setUserAdminRoleAndPerms(uid, makeAdmin, perms, cong, makeCongAdmin);
+      fgFullAccessLoaded = false;
         els.adminPermsModal.classList.add('hidden');
         await loadAdminUsers();
         showToast(makeAdmin ? 'ადმინის უფლებები შენახულია 🛡️✓' : 'ადმინის უფლება მოიხსნა');
@@ -6382,6 +8052,18 @@
       if (t.status === 'completed') statusTxt = `✅ დასრულებულია: ${escapeHtml(t.assignedToName || '')}`;
       const due = getTerritoryDueLabel(t);
       const dueSub = due ? ` • <span style="font-weight:700; color:${due.daysLeft <= 7 ? 'var(--danger)' : 'var(--primary)'};">${due.text}</span>` : '';
+      let overdueBadge = '';
+      if (t.status === 'assigned' && t.assignedAt) {
+        const ms = t.assignedAt.toMillis ? t.assignedAt.toMillis() : new Date(t.assignedAt).getTime();
+        if (Number.isFinite(ms) && ms > 0) {
+          const monthsHeld = Math.floor((Date.now() - ms) / (1000 * 60 * 60 * 24 * 30.44));
+          if (monthsHeld >= 4) {
+            overdueBadge = ` <span class="fg-overdue-badge danger">⏰ ${monthsHeld} თვეა</span>`;
+          } else if (monthsHeld >= 3) {
+            overdueBadge = ` <span class="fg-overdue-badge warn">⏰ ${monthsHeld} თვეა</span>`;
+          }
+        }
+      }
 
       const isVisible = t.visibleToPublishers !== false;
       const imgCnt = getTerritoryImages(t).length;
@@ -6390,8 +8072,14 @@
       const editBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-edit="${t.id}">✏️ შეცვლა${imgCnt ? ` (${imgCnt} 🖼️)` : ''}</button>`;
 
       let actionBtn = `<button class="btn btn-sm btn-primary" type="button" data-terr-assign="${t.id}">📤 გაცემა</button>`;
+      let remindBtnsHtml = '';
       if (t.status === 'assigned') {
         actionBtn = `<button class="btn btn-sm btn-success" type="button" data-terr-complete="${t.id}">✅ ჩაბარება (დასრულება)</button>`;
+        const rMsg = `გამარჯობა${t.assignedToName ? ', ' + t.assignedToName : ''}! შეგახსენებთ უბნის (${formatTerritoryTitle(t)}) მუშაობის/ჩაბარების შესახებ 🙏`;
+        const rEnc = encodeURIComponent(rMsg);
+        remindBtnsHtml = `
+          <a class="terr-coord-app wa" href="https://wa.me/?text=${rEnc}" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="terr-coord-app viber" href="viber://forward?text=${rEnc}">Viber</a>`;
       } else if (t.status === 'completed') {
         actionBtn = `<button class="btn btn-sm btn-secondary" type="button" data-terr-return="${t.id}">🟢 ასაღებში გადატანა</button>`;
       }
@@ -6416,7 +8104,7 @@
       return `
         <div class="admin-row ${rowStatusCls}">
           <div style="width:100%; min-width:0; cursor:pointer;" data-terr-edit="${t.id}">
-            <div class="admin-row-title">${escapeHtml(formatTerritoryTitle(t))}</div>
+            <div class="admin-row-title">${escapeHtml(formatTerritoryTitle(t))}${overdueBadge}</div>
             <div class="admin-row-sub">${t.note ? `🏘️ ${escapeHtml(t.note)} • ` : ''}${statusTxt}${dueSub}</div>
             ${commentSub}
             ${progHtml}
@@ -6425,6 +8113,7 @@
             ${housesBtn}
             ${editBtn}
             ${visBtn}
+            ${remindBtnsHtml}
             ${actionBtn}
             <button class="btn btn-sm btn-danger" type="button" data-terr-del="${t.id}">🗑️</button>
           </div>
@@ -6591,6 +8280,91 @@
       }
     });
   }
+
+  function normalizePhoneForApps(rawPhone) {
+    let digits = String(rawPhone || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('00')) digits = digits.slice(2);
+    if (digits.startsWith('0')) digits = digits.slice(1);
+    if (digits.length === 9 && digits.startsWith('5')) {
+      digits = '995' + digits;
+    }
+    return digits;
+  }
+
+  // Territory Coordinators (უბნებზე პასუხისმგებელი — 2 ხელით შესაყვანი ნომერი)
+  function renderTerritoryCoordinators() {
+    const coords = Array.isArray(state.territoryCoordinators) ? state.territoryCoordinators : [];
+    const c1 = coords[0] || { name: '', phone: '' };
+    const c2 = coords[1] || { name: '', phone: '' };
+
+    if (els.adminTerrCoord1Name && document.activeElement !== els.adminTerrCoord1Name) els.adminTerrCoord1Name.value = c1.name || '';
+    if (els.adminTerrCoord1Phone && document.activeElement !== els.adminTerrCoord1Phone) els.adminTerrCoord1Phone.value = c1.phone || '';
+    if (els.adminTerrCoord2Name && document.activeElement !== els.adminTerrCoord2Name) els.adminTerrCoord2Name.value = c2.name || '';
+    if (els.adminTerrCoord2Phone && document.activeElement !== els.adminTerrCoord2Phone) els.adminTerrCoord2Phone.value = c2.phone || '';
+
+    if (!els.terrCoordinatorsCard || !els.terrCoordinatorsList) return;
+    const filled = [
+      { idx: 1, name: String(c1.name || '').trim(), phone: String(c1.phone || '').trim() },
+      { idx: 2, name: String(c2.name || '').trim(), phone: String(c2.phone || '').trim() }
+    ].filter(x => x.phone || x.name);
+
+    if (filled.length === 0) {
+      els.terrCoordinatorsCard.classList.add('hidden');
+      els.terrCoordinatorsList.innerHTML = '';
+      return;
+    }
+
+    els.terrCoordinatorsCard.classList.remove('hidden');
+    els.terrCoordinatorsList.innerHTML = filled.map(c => {
+      const appDigits = normalizePhoneForApps(c.phone);
+      const telHref = c.phone ? `tel:${c.phone.replace(/[^\d+]/g, '')}` : '';
+      const waHref = appDigits ? `https://wa.me/${appDigits}` : '';
+      const viberHref = appDigits ? `viber://chat?number=%2B${appDigits}` : '';
+      return `
+        <div class="terr-coord-row">
+          <div class="terr-coord-info">
+            <div class="terr-coord-label">უბნებზე პასუხისმგებელი ${c.idx}</div>
+            <div class="terr-coord-name">${escapeHtml(c.name || '—')}</div>
+          </div>
+          ${c.phone ? `
+            <div class="terr-coord-actions">
+              <a class="terr-coord-app wa" href="${escapeHtml(waHref)}" target="_blank" rel="noopener" title="WhatsApp">WhatsApp</a>
+              <a class="terr-coord-app viber" href="${escapeHtml(viberHref)}" title="Viber">Viber</a>
+              <a class="terr-coord-call" href="${escapeHtml(telHref)}" title="დარეკვა">📞 ${escapeHtml(c.phone)}</a>
+            </div>` : ''}
+        </div>`;
+    }).join('');
+  }
+
+  if (els.adminSaveTerrCoordsBtn) {
+    els.adminSaveTerrCoordsBtn.addEventListener('click', async () => {
+      const next = [
+        {
+          name: String((els.adminTerrCoord1Name && els.adminTerrCoord1Name.value) || '').trim().slice(0, 100),
+          phone: String((els.adminTerrCoord1Phone && els.adminTerrCoord1Phone.value) || '').trim().slice(0, 40)
+        },
+        {
+          name: String((els.adminTerrCoord2Name && els.adminTerrCoord2Name.value) || '').trim().slice(0, 100),
+          phone: String((els.adminTerrCoord2Phone && els.adminTerrCoord2Phone.value) || '').trim().slice(0, 40)
+        }
+      ];
+      state.territoryCoordinators = next;
+      saveState();
+      renderTerritoryCoordinators();
+      if (window.CloudSync && window.CloudSync.saveSharedCongregation && window.CloudSync.hasAdminPerm('congregation')) {
+        try {
+          await window.CloudSync.saveSharedCongregation({ territoryCoordinators: next });
+          showToast('უბნებზე პასუხისმგებლები შენახულია ✓');
+          return;
+        } catch (err) {
+          console.warn('save territoryCoordinators failed:', err);
+        }
+      }
+      showToast('ლოკალურად შენახულია ✓');
+    });
+  }
+  renderTerritoryCoordinators();
 
   els.adminRefreshTerrBtn.addEventListener('click', loadAdminTerritories);
 
@@ -7265,6 +9039,11 @@
         state.serviceMeetings = shared.serviceMeetings;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         renderServiceMeetings();
+      }
+      if (Array.isArray(shared.territoryCoordinators)) {
+        state.territoryCoordinators = shared.territoryCoordinators.slice(0, 2);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        renderTerritoryCoordinators();
       }
       if (shared.programData && typeof shared.programData === 'object') {
         state.program = { ...state.program, ...shared.programData };
