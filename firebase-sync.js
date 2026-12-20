@@ -8,6 +8,7 @@
   let isRoleAdmin = false;
   let isCongAdminFlag = false;
   let currentAdminPerms = {};
+  let previewAsPublisher = false;
   let currentUserCongregation = '';
   let currentUserCongId = '';
   let onAuthChangeCb = null;
@@ -63,16 +64,22 @@
     return currentUserCongregation;
   }
 
-  function isSuperAdminUser(user = currentUser) {
-    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
-      return false;
-    }
+  function isRealSuperAdmin(user = currentUser) {
     if (!user || !user.email) return false;
     const admins = (window.ADMIN_EMAILS || []).map(e => e.toLowerCase());
     return admins.includes(user.email.toLowerCase());
   }
 
+  function isSuperAdminUser(user = currentUser) {
+    if (previewAsPublisher) return false;
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
+      return false;
+    }
+    return isRealSuperAdmin(user);
+  }
+
   function isAdminUser(user = currentUser) {
+    if (previewAsPublisher) return false;
     if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('preview') === 'publisher') {
       return false;
     }
@@ -81,11 +88,13 @@
   }
 
   function isCongAdminUser(user = currentUser) {
+    if (previewAsPublisher) return false;
     if (isSuperAdminUser(user)) return true;
     return Boolean(isRoleAdmin && isCongAdminFlag);
   }
 
   function hasAdminPerm(perm, user = currentUser) {
+    if (previewAsPublisher) return false;
     if (isSuperAdminUser(user)) return true;
     if (!isRoleAdmin) return false;
     if (isCongAdminFlag) return true;
@@ -1110,11 +1119,20 @@
     });
   }
 
+  function setPreviewAsPublisher(on) {
+    if (!isRealSuperAdmin()) return;
+    previewAsPublisher = Boolean(on);
+    if (onAuthChangeCb) onAuthChangeCb(currentUser, isAdminUser(currentUser));
+  }
+
   window.CloudSync = {
     isConfigured: () => isConfigured && typeof firebase !== 'undefined',
     getUser: () => currentUser,
     isAdmin: () => isAdminUser(),
     isSuperAdmin: () => isSuperAdminUser(),
+    isRealSuperAdmin: () => isRealSuperAdmin(),
+    isPreviewAsPublisher: () => previewAsPublisher,
+    setPreviewAsPublisher,
     isCongAdmin: () => isCongAdminUser(),
     hasAdminPerm: (perm) => hasAdminPerm(perm),
     getAdminPerms,

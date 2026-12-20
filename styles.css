@@ -4336,6 +4336,22 @@ body.dark .fg-table thead tr.fg-sum-head-row th {
   box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.25);
 }
 
+.pub-preview-banner {
+  position: sticky;
+  top: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  background: #f59e0b;
+  color: #111827;
+  font-size: 0.78rem;
+  font-weight: 800;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
 .terr-coord-label {
   font-size: 0.72rem;
   font-weight: 700;

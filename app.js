@@ -402,6 +402,9 @@
     homeOnlineList: document.getElementById('homeOnlineList'),
     homeRecentWrap: document.getElementById('homeRecentWrap'),
     homeRecentList: document.getElementById('homeRecentList'),
+    publisherPreviewBanner: document.getElementById('publisherPreviewBanner'),
+    enterPublisherPreviewBtn: document.getElementById('enterPublisherPreviewBtn'),
+    exitPublisherPreviewBtn: document.getElementById('exitPublisherPreviewBtn'),
     adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
     adminUserFilters: document.getElementById('adminUserFilters'),
     adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
@@ -7709,6 +7712,24 @@
         }
       }
     }
+  }
+
+  if (els.enterPublisherPreviewBtn) {
+    els.enterPublisherPreviewBtn.addEventListener('click', () => {
+      if (!window.CloudSync || !window.CloudSync.setPreviewAsPublisher) return;
+      window.CloudSync.setPreviewAsPublisher(true);
+      if (els.publisherPreviewBanner) els.publisherPreviewBanner.classList.remove('hidden');
+      if (els.adminModal) els.adminModal.classList.add('hidden');
+      showToast('👁️ მაუწყებლის ხედი ჩართულია');
+    });
+  }
+  if (els.exitPublisherPreviewBtn) {
+    els.exitPublisherPreviewBtn.addEventListener('click', () => {
+      if (!window.CloudSync || !window.CloudSync.setPreviewAsPublisher) return;
+      window.CloudSync.setPreviewAsPublisher(false);
+      if (els.publisherPreviewBanner) els.publisherPreviewBanner.classList.add('hidden');
+      showToast('🛡️ დაბრუნდით ადმინის რეჟიმში');
+    });
   }
 
   if (els.homeOnlineToggleBtn && els.homeOnlineDetails) {

@@ -11,9 +11,14 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=194">
+  <link rel="stylesheet" href="./styles.css?v=195">
 </head>
 <body>
+  <div id="publisherPreviewBanner" class="pub-preview-banner hidden">
+    <span>👁️ მაუწყებლის ხედი (სატესტო რეჟიმი)</span>
+    <button id="exitPublisherPreviewBtn" class="btn btn-sm btn-primary" type="button">🔙 ადმინზე დაბრუნება</button>
+  </div>
+
   <div class="app-shell">
     <!-- Top Header -->
     <header class="app-header">
@@ -47,9 +52,12 @@
       <section id="tab-home" class="tab-panel">
         <!-- Live Online & Recent Visitors Card (Super Admin Only) -->
         <div id="homeOnlineBox" class="admin-online-box hidden" style="margin-bottom: 10px;">
-          <div class="admin-online-title" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="admin-online-title" style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <span>🟢 ახლა საიტზე (<span id="homeOnlineCount">0</span>)</span>
-            <button id="homeOnlineToggleBtn" class="btn btn-sm btn-secondary" type="button" style="padding:2px 8px; font-size:0.72rem;">▼</button>
+            <div style="display:flex; gap:5px; align-items:center;">
+              <button id="enterPublisherPreviewBtn" class="btn btn-sm btn-secondary" type="button" style="padding:2px 8px; font-size:0.72rem;">👁️ მაუწყებელი</button>
+              <button id="homeOnlineToggleBtn" class="btn btn-sm btn-secondary" type="button" style="padding:2px 8px; font-size:0.72rem;">▼</button>
+            </div>
           </div>
           <div id="homeOnlineDetails">
             <div id="homeOnlineList" class="admin-online-list"></div>
@@ -1669,9 +1677,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=191"></script>
-  <script src="./songs-ka.js?v=191"></script>
-  <script src="./field-groups-seed.js?v=191"></script>
-  <script src="./app.js?v=194"></script>
+  <script src="./firebase-sync.js?v=195"></script>
+  <script src="./songs-ka.js?v=195"></script>
+  <script src="./field-groups-seed.js?v=195"></script>
+  <script src="./app.js?v=195"></script>
 </body>
 </html>
