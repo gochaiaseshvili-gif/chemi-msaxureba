@@ -364,6 +364,7 @@
     fgModalFullName: document.getElementById('fgModalFullName'),
     fgModalOverseer: document.getElementById('fgModalOverseer'),
     fgModalOverseerEmail: document.getElementById('fgModalOverseerEmail'),
+    fgMemberEmailsDatalist: document.getElementById('fgMemberEmailsDatalist'),
     fgModalDeleteBtn: document.getElementById('fgModalDeleteBtn'),
     fgModalCancelBtn: document.getElementById('fgModalCancelBtn'),
     fgModalSaveBtn: document.getElementById('fgModalSaveBtn'),
@@ -2285,9 +2286,50 @@
     });
   }
 
+  // Populate email autocomplete datalist from registered users/directory
+  let fgKnownDirectoryUsers = [];
+  async function loadFgMemberEmailSuggestions() {
+    if (!els.fgMemberEmailsDatalist) return;
+    let users = [];
+    if (window.CloudSync) {
+      try {
+        if (isFieldGroupsAdmin() && window.CloudSync.fetchAllUsers) {
+          users = await window.CloudSync.fetchAllUsers();
+        } else if (window.CloudSync.fetchDirectory) {
+          users = await window.CloudSync.fetchDirectory();
+        }
+      } catch {}
+    }
+    const seen = new Set();
+    const clean = [];
+    for (const u of (users || [])) {
+      const em = String(u.email || '').trim().toLowerCase();
+      if (!em || seen.has(em)) continue;
+      seen.add(em);
+      const name = String((u.profile && u.profile.name) || u.name || '').trim();
+      const roleLbl = u.role === 'admin' ? ' (ადმინი)' : '';
+      clean.push({ email: em, name, label: name ? `${name}${roleLbl}` : (u.role === 'admin' ? 'ადმინი' : '') });
+    }
+    clean.sort((a, b) => a.email.localeCompare(b.email));
+    fgKnownDirectoryUsers = clean;
+    els.fgMemberEmailsDatalist.innerHTML = clean
+      .map(u => `<option value="${escapeHtml(u.email)}">${escapeHtml(u.label)}</option>`)
+      .join('');
+  }
+
+  if (els.fgModalOverseerEmail) {
+    els.fgModalOverseerEmail.addEventListener('change', () => {
+      const em = String(els.fgModalOverseerEmail.value || '').trim().toLowerCase();
+      if (!em || !els.fgModalOverseer || els.fgModalOverseer.value.trim()) return;
+      const hit = fgKnownDirectoryUsers.find(u => u.email === em);
+      if (hit && hit.name) els.fgModalOverseer.value = hit.name;
+    });
+  }
+
   // Group Meta Edit / Create Modal
   function openFieldGroupModal(groupId = null, focusOverseerEmail = false) {
     if (!els.fieldGroupEditModal) return;
+    loadFgMemberEmailSuggestions();
     fgEditingGroupId = groupId;
     if (groupId) {
       const g = fieldGroups.find(x => x.id === groupId);
@@ -2359,6 +2401,7 @@
   function openFgAssistantsModal(groupId) {
     const g = fieldGroups.find(x => x.id === groupId);
     if (!g || !canManageAssistantsOfGroup(g) || !els.fgAssistantsModal) return;
+    loadFgMemberEmailSuggestions();
     fgAsstGroupId = groupId;
     if (els.fgAsstModalTitle) {
       els.fgAsstModalTitle.textContent = `➕ დამხმარეები — ${g.name}`;

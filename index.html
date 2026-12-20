@@ -1618,8 +1618,9 @@
         </label>
         <label class="field-label">
           <span>ზედამხედველის ელფოსტა (წვდომისთვის)</span>
-          <input id="fgModalOverseerEmail" type="email" maxlength="254" class="text-input" placeholder="email@gmail.com">
+          <input id="fgModalOverseerEmail" list="fgMemberEmailsDatalist" type="email" maxlength="254" class="text-input" placeholder="აირჩიეთ ან ჩაწერეთ Gmail">
         </label>
+        <datalist id="fgMemberEmailsDatalist"></datalist>
         <div style="display:flex; gap:8px; justify-content:space-between; margin-top:6px;">
           <button id="fgModalDeleteBtn" class="btn btn-sm btn-danger hidden" type="button">🗑️ წაშლა</button>
           <div style="display:flex; gap:8px; margin-left:auto;">
@@ -1642,7 +1643,7 @@
         დამატებული დამხმარეები შეძლებენ <b>მხოლოდ ამ ჯგუფის</b> ნახვას და ანგარიშების შევსებას (სხვა ჯგუფებს ვერ დაინახავენ).
       </p>
       <div style="display:flex; gap:6px; margin-bottom:10px;">
-        <input id="fgAsstEmailInput" type="email" maxlength="254" class="text-input" placeholder="damxmare@gmail.com" style="flex:1;">
+        <input id="fgAsstEmailInput" list="fgMemberEmailsDatalist" type="email" maxlength="254" class="text-input" placeholder="აირჩიეთ ან ჩაწერეთ Gmail" style="flex:1;">
         <button id="fgAsstAddBtn" class="btn btn-sm btn-primary" type="button">+ დამატება</button>
       </div>
       <div id="fgAsstList" class="admin-list"></div>
@@ -1671,6 +1672,6 @@
   <script src="./firebase-sync.js?v=191"></script>
   <script src="./songs-ka.js?v=191"></script>
   <script src="./field-groups-seed.js?v=191"></script>
-  <script src="./app.js?v=191"></script>
+  <script src="./app.js?v=192"></script>
 </body>
 </html>
