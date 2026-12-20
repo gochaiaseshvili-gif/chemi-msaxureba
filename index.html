@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=185">
+  <link rel="stylesheet" href="./styles.css?v=187">
 </head>
 <body>
   <div class="app-shell">
@@ -1339,6 +1339,12 @@
 
       <!-- Admin Tab 3: Users -->
       <div id="admin-tab-users" class="admin-panel">
+        <!-- Live Online Users (Super Admin Only) -->
+        <div id="adminOnlineBox" class="admin-online-box hidden">
+          <div class="admin-online-title">🟢 ახლა საიტზე (<span id="adminOnlineCount">0</span>)</div>
+          <div id="adminOnlineList" class="admin-online-list"></div>
+        </div>
+
         <div class="admin-reports-bar">
           <span class="muted-label">რეგისტრირებული წევრები</span>
           <button id="adminRefreshUsersBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
@@ -1638,9 +1644,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=179"></script>
-  <script src="./songs-ka.js?v=179"></script>
-  <script src="./field-groups-seed.js?v=179"></script>
-  <script src="./app.js?v=186"></script>
+  <script src="./firebase-sync.js?v=187"></script>
+  <script src="./songs-ka.js?v=187"></script>
+  <script src="./field-groups-seed.js?v=187"></script>
+  <script src="./app.js?v=187"></script>
 </body>
 </html>

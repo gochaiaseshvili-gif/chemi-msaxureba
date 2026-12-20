@@ -167,6 +167,16 @@ service cloud.firestore {
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //   - updatedBy: string (optional, <= 254 chars)
     //
+    // Collection: presence
+    // Document ID: {userId} (matches request.auth.uid)
+    // Fields:
+    //   - uid: string (required, == request.auth.uid, 1..128 chars)
+    //   - name: string (optional, <= 120 chars)
+    //   - email: string (optional, <= 254 chars)
+    //   - congId: string (optional, <= 120 chars)
+    //   - lastSeenMs: int (required, > 0)
+    //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -679,6 +689,18 @@ service cloud.firestore {
         (!('entriesByMonth' in data) || (data.entriesByMonth is map && data.entriesByMonth.size() <= 60)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt)) &&
         (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 254));
+    }
+
+    function isValidPresence(data) {
+      return hasRequiredFields(['uid', 'lastSeenMs']) &&
+        hasOnlyAllowedFields(['uid', 'name', 'email', 'congId', 'lastSeenMs', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.uid == request.auth.uid &&
+        (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+        (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
+        data.lastSeenMs is int && data.lastSeenMs > 0 &&
+        (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
     // ===============================================================
@@ -1214,6 +1236,17 @@ service cloud.firestore {
 
       allow delete: if isSuperAdmin() ||
         (resource != null && isSameCongFullAdmin(resource.data.get('congId', '')));
+    }
+
+    match /presence/{userId} {
+      allow read: if isSuperAdmin();
+
+      allow create, update: if isAuthenticated() &&
+        request.auth.uid == userId &&
+        isValidPresence(request.resource.data);
+
+      allow delete: if isSuperAdmin() ||
+        (isAuthenticated() && request.auth.uid == userId);
     }
 
     // Default deny all other paths

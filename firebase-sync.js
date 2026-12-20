@@ -966,6 +966,31 @@
     await db.collection('fieldGroups').doc(docId).delete();
   }
 
+  // ---- Online Presence (მხოლოდ მთავარი ადმინისთვის) ----
+  async function sendPresenceHeartbeat(displayName = '') {
+    if (!db || !currentUser) return;
+    try {
+      await db.collection('presence').doc(currentUser.uid).set({
+        uid: currentUser.uid,
+        name: String(displayName || currentUser.displayName || '').trim().slice(0, 120),
+        email: String(currentUser.email || '').trim().toLowerCase().slice(0, 254),
+        congId: String(currentUserCongId || '').slice(0, 120),
+        lastSeenMs: Date.now(),
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true });
+    } catch {}
+  }
+
+  function subscribeOnlinePresence(onUpdate) {
+    if (!db || !isSuperAdminUser() || typeof onUpdate !== 'function') return () => {};
+    return db.collection('presence').onSnapshot(snap => {
+      const list = snap.docs.map(d => d.data()).filter(Boolean);
+      onUpdate(list);
+    }, err => {
+      console.warn('presence snapshot error:', err && err.message ? err.message : err);
+    });
+  }
+
   window.CloudSync = {
     isConfigured: () => isConfigured && typeof firebase !== 'undefined',
     getUser: () => currentUser,
@@ -1026,6 +1051,8 @@
     fetchFieldGroups,
     subscribeFieldGroups,
     saveFieldGroup,
-    deleteFieldGroup
+    deleteFieldGroup,
+    sendPresenceHeartbeat,
+    subscribeOnlinePresence
   };
 })();

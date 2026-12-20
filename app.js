@@ -387,6 +387,9 @@
     rvNextDateInput: document.getElementById('rvNextDateInput'),
     rvNoteInput: document.getElementById('rvNoteInput'),
     deleteRvBtn: document.getElementById('deleteRvBtn'),
+    adminOnlineBox: document.getElementById('adminOnlineBox'),
+    adminOnlineCount: document.getElementById('adminOnlineCount'),
+    adminOnlineList: document.getElementById('adminOnlineList'),
     adminRefreshUsersBtn: document.getElementById('adminRefreshUsersBtn'),
     adminUserFilters: document.getElementById('adminUserFilters'),
     adminUserCongFilterWrap: document.getElementById('adminUserCongFilterWrap'),
@@ -6217,6 +6220,10 @@
       updateQuickEditButtonsVisibility();
       updateMyGroupBtnVisibility();
       initFieldGroupsFromCloud();
+      startPresenceHeartbeat();
+      if (window.CloudSync && window.CloudSync.isSuperAdmin && window.CloudSync.isSuperAdmin()) {
+        startOnlinePresenceListener();
+      }
       if (!state.profile.name) {
         state.profile.name = user.displayName || (user.email ? user.email.split('@')[0] : 'მაუწყებელი');
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -6228,6 +6235,8 @@
         try { fgUnsubscribe(); } catch {}
         fgUnsubscribe = null;
       }
+      stopPresenceHeartbeat();
+      stopOnlinePresenceListener();
       els.cloudStatusText.textContent = 'ლოკალური რეჟიმი — შეგიძლიათ შეხვიდეთ Google-ით სინქრონიზაციისთვის.';
       els.cloudSignedOutBox.classList.remove('hidden');
       els.cloudSignedInBox.classList.add('hidden');
@@ -7536,6 +7545,79 @@
     els.adminTerrAssignSelect.innerHTML = options.join('');
 
     renderAdminUsersList();
+  }
+
+  // ---- Online Presence Heartbeat & Super Admin Live Viewer ----
+  let presenceTimer = null;
+  let presenceUnsub = null;
+  let presenceRefreshTimer = null;
+  let lastPresenceList = [];
+  const ONLINE_WINDOW_MS = 3 * 60 * 1000; // active within last 3 minutes
+
+  function sendPresencePing() {
+    if (document.visibilityState !== 'visible') return;
+    if (window.CloudSync && window.CloudSync.sendPresenceHeartbeat) {
+      window.CloudSync.sendPresenceHeartbeat((state.profile && state.profile.name) || '');
+    }
+  }
+
+  function startPresenceHeartbeat() {
+    stopPresenceHeartbeat();
+    sendPresencePing();
+    presenceTimer = setInterval(sendPresencePing, 60 * 1000);
+    document.addEventListener('visibilitychange', sendPresencePing);
+  }
+
+  function stopPresenceHeartbeat() {
+    if (presenceTimer) { clearInterval(presenceTimer); presenceTimer = null; }
+    document.removeEventListener('visibilitychange', sendPresencePing);
+  }
+
+  function formatAgoKa(ms) {
+    const sec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+    if (sec < 35) return 'ახლა';
+    const min = Math.floor(sec / 60);
+    if (min <= 1) return '1 წთ წინ';
+    return `${min} წთ წინ`;
+  }
+
+  function renderOnlinePresence() {
+    if (!els.adminOnlineBox || !els.adminOnlineList || !els.adminOnlineCount) return;
+    if (!window.CloudSync || !window.CloudSync.isSuperAdmin || !window.CloudSync.isSuperAdmin()) {
+      els.adminOnlineBox.classList.add('hidden');
+      return;
+    }
+    const now = Date.now();
+    const online = (lastPresenceList || [])
+      .filter(p => p && Number(p.lastSeenMs) > 0 && (now - Number(p.lastSeenMs)) <= ONLINE_WINDOW_MS)
+      .sort((a, b) => Number(b.lastSeenMs) - Number(a.lastSeenMs));
+
+    els.adminOnlineBox.classList.remove('hidden');
+    els.adminOnlineCount.textContent = String(online.length);
+    if (online.length === 0) {
+      els.adminOnlineList.innerHTML = '<span class="muted-small">ახლა არავინ ჩანს.</span>';
+      return;
+    }
+    els.adminOnlineList.innerHTML = online.map(p => {
+      const label = p.name ? `${escapeHtml(p.name)} (${escapeHtml(p.email || '')})` : escapeHtml(p.email || p.uid || 'უცნობი');
+      return `<span class="admin-online-chip"><span class="admin-online-dot"></span>${label} <span class="muted-small">• ${formatAgoKa(Number(p.lastSeenMs))}</span></span>`;
+    }).join('');
+  }
+
+  function startOnlinePresenceListener() {
+    stopOnlinePresenceListener();
+    if (!window.CloudSync || !window.CloudSync.subscribeOnlinePresence || !window.CloudSync.isSuperAdmin()) return;
+    presenceUnsub = window.CloudSync.subscribeOnlinePresence((list) => {
+      lastPresenceList = list;
+      renderOnlinePresence();
+    });
+    presenceRefreshTimer = setInterval(renderOnlinePresence, 30 * 1000);
+  }
+
+  function stopOnlinePresenceListener() {
+    if (presenceUnsub) { try { presenceUnsub(); } catch {} presenceUnsub = null; }
+    if (presenceRefreshTimer) { clearInterval(presenceRefreshTimer); presenceRefreshTimer = null; }
+    if (els.adminOnlineBox) els.adminOnlineBox.classList.add('hidden');
   }
 
   els.adminRefreshUsersBtn.addEventListener('click', loadAdminUsers);
