@@ -1,4 +1,4 @@
-const CACHE_NAME = 'chemi-msaxureba-v185';
+const CACHE_NAME = 'chemi-msaxureba-v186';
 const ASSETS = [
   './',
   './index.html',
@@ -34,13 +34,36 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   if (!event.request.url.startsWith(self.location.origin)) return;
 
+  const isHtml = event.request.mode === 'navigate' ||
+    (event.request.headers.get('accept') || '').includes('text/html');
+
+  // HTML: Network-First so new releases always arrive quickly
+  if (isHtml) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Static assets (JS/CSS/icons/manifest): Stale-While-Revalidate for instant 0ms loads on 4G
   event.respondWith(
-    fetch(event.request, { cache: 'no-cache' })
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    caches.match(event.request).then((cached) => {
+      const net = fetch(event.request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || net;
+    })
   );
 });

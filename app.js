@@ -1241,8 +1241,12 @@
     }
   }
 
+  let fgLocalSaveTimer = null;
   function scheduleFieldGroupSave(groupId) {
-    saveFieldGroupsLocal();
+    clearTimeout(fgLocalSaveTimer);
+    fgLocalSaveTimer = setTimeout(() => {
+      saveFieldGroupsLocal();
+    }, 250);
     fgDirtyIds.add(groupId);
     clearTimeout(fgAutoSaveTimers[groupId]);
     fgAutoSaveTimers[groupId] = setTimeout(() => {
@@ -2154,7 +2158,15 @@
         cur.hours = wasY ? '' : 'ი';
         g.entriesByMonth[mKey][mid] = cur;
         scheduleFieldGroupSave(g.id);
-        renderMyGroupTable();
+        if (fgShowOnlyMissing) {
+          renderMyGroupTable();
+        } else {
+          // Instant zero-rebuild DOM update for snappy mobile taps
+          yBtn.classList.toggle('active', !wasY);
+          const inp = els.myGroupExcelWrap.querySelector(`[data-fg-field="hours"][data-mid="${mid}"]`);
+          if (inp) inp.value = cur.hours;
+          updateFieldGroupSummaryOnly();
+        }
         return;
       }
 
