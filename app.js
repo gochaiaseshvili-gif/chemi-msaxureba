@@ -693,6 +693,7 @@
 
   // Navigation
   function switchTab(tabId) {
+    document.body.classList.toggle('fg-wide-mode', tabId === 'home' && els.personalMyGroupPanel && !els.personalMyGroupPanel.classList.contains('hidden'));
     document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
     document.getElementById(tabId).classList.add('active');
@@ -2682,6 +2683,7 @@
     if (els.showPersonalMyGroupBtn) els.showPersonalMyGroupBtn.classList.toggle('active', isGroup);
     if (els.personalBiblePanel) els.personalBiblePanel.classList.toggle('hidden', !isBible);
     if (els.personalMyGroupPanel) els.personalMyGroupPanel.classList.toggle('hidden', !isGroup);
+    document.body.classList.toggle('fg-wide-mode', isGroup);
     els.personalServicePanel.classList.toggle('hidden', !isService);
     els.personalNotesPanel.classList.toggle('hidden', !isNotes);
     if (isNotes) {
