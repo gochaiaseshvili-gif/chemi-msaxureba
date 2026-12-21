@@ -317,6 +317,8 @@
     myGroupCountLabel: document.getElementById('myGroupCountLabel'),
     fgAccessPanel: document.getElementById('fgAccessPanel'),
     saveMyGroupBtn: document.getElementById('saveMyGroupBtn'),
+    fgSettingsToggleBtn: document.getElementById('fgSettingsToggleBtn'),
+    fgSettingsPanel: document.getElementById('fgSettingsPanel'),
     copyMyGroupBtn: document.getElementById('copyMyGroupBtn'),
     fgMissingToggleBtn: document.getElementById('fgMissingToggleBtn'),
     fgYearSummaryBtn: document.getElementById('fgYearSummaryBtn'),
@@ -2546,6 +2548,14 @@
       renderMyGroupTable();
       renderAdminFieldGroupsSummary();
       showToast('ჯგუფი წაიშალა');
+    });
+  }
+
+  if (els.fgSettingsToggleBtn && els.fgSettingsPanel) {
+    els.fgSettingsToggleBtn.addEventListener('click', () => {
+      const isHidden = els.fgSettingsPanel.classList.toggle('hidden');
+      els.fgSettingsToggleBtn.classList.toggle('active', !isHidden);
+      els.fgSettingsToggleBtn.setAttribute('aria-expanded', String(!isHidden));
     });
   }
 

@@ -89,21 +89,26 @@
 
         <div id="personalMyGroupPanel" class="hidden">
           <div class="card fg-card">
-            <div class="card-header-row" style="margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+            <div class="card-header-row fg-header-row">
               <h2 style="margin:0;">👥 ჩემი ჯგუფები</h2>
-              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <div class="fg-header-actions">
                 <button id="fgMissingToggleBtn" class="btn btn-sm btn-secondary" type="button">⏳ ჩაუბარებელი</button>
                 <button id="fgYearSummaryBtn" class="btn btn-sm btn-secondary" type="button">📊 წლიური</button>
                 <button id="fgAddGroupBtn" class="btn btn-sm btn-secondary hidden" type="button">+ ჯგუფი</button>
                 <button id="fgToggleEditNamesBtn" class="btn btn-sm btn-secondary" type="button">✏️ რედაქტირება</button>
+                <button id="fgPrintBtn" class="btn btn-sm btn-secondary" type="button">🖨️ ბეჭდვა</button>
+                <button id="copyMyGroupBtn" class="btn btn-sm btn-secondary" type="button">📋 კოპირება</button>
+                <button id="fgSettingsToggleBtn" class="btn btn-sm btn-secondary" type="button" aria-expanded="false" aria-controls="fgSettingsPanel">⚙️ პარამეტრები</button>
+                <button id="saveMyGroupBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
+              </div>
+            </div>
+            <div id="fgSettingsPanel" class="fg-settings-panel hidden">
+              <div class="fg-settings-grid">
                 <button id="fgExportCsvBtn" class="btn btn-sm btn-secondary" type="button">⬇️ CSV</button>
                 <button id="fgExportExcelBtn" class="btn btn-sm btn-secondary" type="button">📗 Excel</button>
-                <button id="fgPrintBtn" class="btn btn-sm btn-secondary" type="button">🖨️ ბეჭდვა</button>
                 <button id="fgExportJsonBtn" class="btn btn-sm btn-secondary hidden" type="button">⬇️ JSON</button>
                 <button id="fgImportJsonBtn" class="btn btn-sm btn-secondary hidden" type="button">⬆️ აღდგენა</button>
                 <input id="fgImportJsonInput" type="file" accept=".json,application/json" class="hidden">
-                <button id="copyMyGroupBtn" class="btn btn-sm btn-secondary" type="button">📋 კოპირება</button>
-                <button id="saveMyGroupBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
               </div>
             </div>
 

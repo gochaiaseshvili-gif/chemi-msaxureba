@@ -4195,6 +4195,55 @@ body.dark .fg-overdue-badge.danger { color: #fca5a5; }
   color: #fff;
 }
 
+.fg-header-row {
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.fg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+#fgSettingsToggleBtn {
+  position: relative;
+}
+
+#fgSettingsToggleBtn.active {
+  background: var(--primary, #2563eb);
+  border-color: var(--primary, #2563eb);
+  color: #fff;
+}
+
+.fg-settings-panel {
+  margin-bottom: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+body.dark .fg-settings-panel {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.fg-settings-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fg-settings-grid .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+
 .fg-table thead tr.fg-sum-head-row th {
   background: linear-gradient(90deg, #312e81 0%, #4338ca 55%, #2563eb 100%);
   color: #fff;
