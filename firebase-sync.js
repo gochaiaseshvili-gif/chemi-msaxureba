@@ -127,7 +127,57 @@
     auth = firebase.auth();
     db = firebase.firestore();
 
+    let userMetaUnsub = null;
+    let lastMetaSig = '';
+
+    function applyUserDocMeta(user, d) {
+      let nextRoleAdmin = false;
+      let nextCongAdmin = false;
+      let nextPerms = {};
+      let nextCong = '';
+      let nextCongId = '';
+      if (d && typeof d.congregation === 'string' && d.congregation.trim()) {
+        nextCong = d.congregation.trim().slice(0, 120);
+        nextCongId = normalizeCongId(nextCong);
+      } else if (d && typeof d.congId === 'string' && d.congId.trim()) {
+        nextCongId = normalizeCongId(d.congId);
+      }
+      if (!isSuperAdminUser(user) && d && d.role === 'admin' && !d.blocked) {
+        nextRoleAdmin = true;
+        nextCongAdmin = Boolean(d.isCongAdmin);
+        const rawPerms = (d.adminPerms && typeof d.adminPerms === 'object') ? d.adminPerms : {};
+        nextPerms = nextCongAdmin
+          ? { congregation: true, territories: true, reports: true, users: true, allGroups: true }
+          : {
+              congregation: Boolean(rawPerms.congregation),
+              territories: Boolean(rawPerms.territories),
+              reports: Boolean(rawPerms.reports),
+              users: Boolean(rawPerms.users),
+              allGroups: Boolean(rawPerms.allGroups)
+            };
+      }
+      isRoleAdmin = nextRoleAdmin;
+      isCongAdminFlag = nextCongAdmin;
+      currentAdminPerms = nextPerms;
+      currentUserCongregation = nextCong;
+      currentUserCongId = nextCongId;
+      return JSON.stringify({
+        uid: user ? user.uid : '',
+        r: isRoleAdmin,
+        c: isCongAdminFlag,
+        p: currentAdminPerms,
+        cid: currentUserCongId,
+        b: Boolean(d && d.blocked),
+        a: Boolean(d && d.approved)
+      });
+    }
+
     auth.onAuthStateChanged(async (user) => {
+      if (userMetaUnsub) {
+        try { userMetaUnsub(); } catch {}
+        userMetaUnsub = null;
+      }
+      lastMetaSig = '';
       currentUser = user;
       isRoleAdmin = false;
       isCongAdminFlag = false;
@@ -138,27 +188,23 @@
         try {
           const snap = await db.collection('users').doc(user.uid).get();
           const d = snap.exists ? snap.data() : null;
-          if (d && typeof d.congregation === 'string' && d.congregation.trim()) {
-            setActiveCongregation(d.congregation);
-          }
-          if (!isSuperAdminUser(user) && d && d.role === 'admin' && !d.blocked) {
-            isRoleAdmin = true;
-            isCongAdminFlag = Boolean(d.isCongAdmin);
-            const rawPerms = (d.adminPerms && typeof d.adminPerms === 'object') ? d.adminPerms : {};
-            currentAdminPerms = isCongAdminFlag
-              ? { congregation: true, territories: true, reports: true, users: true }
-              : {
-                  congregation: Boolean(rawPerms.congregation),
-                  territories: Boolean(rawPerms.territories),
-                  reports: Boolean(rawPerms.reports),
-                  users: Boolean(rawPerms.users)
-                };
-          }
+          lastMetaSig = applyUserDocMeta(user, d);
         } catch {
           isRoleAdmin = false;
           isCongAdminFlag = false;
           currentAdminPerms = {};
         }
+        try {
+          userMetaUnsub = db.collection('users').doc(user.uid).onSnapshot((snap) => {
+            if (!currentUser || currentUser.uid !== user.uid) return;
+            const d = snap.exists ? snap.data() : null;
+            const nextSig = applyUserDocMeta(user, d);
+            if (nextSig !== lastMetaSig) {
+              lastMetaSig = nextSig;
+              if (onAuthChangeCb) onAuthChangeCb(currentUser, isAdminUser(currentUser));
+            }
+          }, () => {});
+        } catch {}
       }
       if (onAuthChangeCb) onAuthChangeCb(user, isAdminUser(user));
     });
@@ -542,7 +588,7 @@
       throw new Error('ეს კოდი მიბმულია სხვა Gmail ანგარიშზე');
     }
 
-    const fullPerms = { congregation: true, territories: true, reports: true, users: true };
+    const fullPerms = { congregation: true, territories: true, reports: true, users: true, allGroups: true };
     const dirName = String(profileName || currentUser.displayName || (myEmail ? myEmail.split('@')[0] : 'კრების ადმინი')).trim().slice(0, 120);
     const batch = db.batch();
     batch.update(keyRef, {

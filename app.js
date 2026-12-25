@@ -7333,6 +7333,7 @@
         if (uPerms.territories) permLabels.push('🗺️ უბნები');
         if (uPerms.reports) permLabels.push('📊 ანგარიშები');
         if (uPerms.users) permLabels.push('👥 წევრები');
+        if (uPerms.allGroups) permLabels.push('📑 ყველა ჯგუფი');
       }
       const permsRow = (!isSuperAdmin && !isUserCongAdmin && isUserAdmin)
         ? `<div style="margin-top:4px;">${permLabels.length > 0 ? permLabels.map(pl => `<span class="perm-mini-pill">${pl}</span>`).join('') : '<span class="perm-mini-pill">⚠️ უფლებების გარეშე</span>'}</div>`
