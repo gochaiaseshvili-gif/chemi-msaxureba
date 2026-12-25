@@ -660,6 +660,27 @@
       <button id="welcomeGoogleSignInBtn" class="btn btn-primary btn-full" type="button">
         🔐 Google-ით შესვლა (Gmail)
       </button>
+      <details style="margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;">
+        <summary style="cursor: pointer; font-weight: 700; font-size: 0.9rem;">🔽 თუ Google-ით ვერ შედიხართ (სარეზერვო შესვლა)</summary>
+        <div style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
+          <form id="welcomePhonePinForm" style="display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
+            <div style="font-weight:700; font-size:0.86rem;">📱 1. ტელეფონის ნომრით + კოდით (SMS-ის გარეშე)</div>
+            <input id="welcomePhoneInput" type="tel" placeholder="ტელეფონი (მაგ: 599 12 34 56)" required>
+            <input id="welcomePinInput" type="password" minlength="6" placeholder="მოიფიქრეთ კოდი (მინ. 6 სიმბოლო)" required>
+            <button class="btn btn-sm btn-secondary" type="submit">📱 შესვლა / რეგისტრაცია</button>
+          </form>
+          <form id="welcomePersonalCodeForm" style="display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
+            <div style="font-weight:700; font-size:0.86rem;">🔑 2. ადმინის პირადი კოდით</div>
+            <input id="welcomePersonalCodeInput" type="text" placeholder="ჩაწერეთ კოდი (მინ. 4 სიმბოლო)" required>
+            <button class="btn btn-sm btn-secondary" type="submit">🔑 კოდით შესვლა</button>
+          </form>
+          <form id="welcomeMagicLinkForm" style="display:flex; flex-direction:column; gap:6px;">
+            <div style="font-weight:700; font-size:0.86rem;">✉️ 3. Gmail ბმულით (პაროლის გარეშე)</div>
+            <input id="welcomeMagicEmailInput" type="email" placeholder="თქვენი Gmail (example@gmail.com)" required>
+            <button class="btn btn-sm btn-secondary" type="submit">✉️ ბმულის გაგზავნა</button>
+          </form>
+        </div>
+      </details>
       <div id="welcomeBrowserHint" style="margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); font-size: 0.92rem; line-height: 1.55; text-align: left;">
         <div style="font-weight: 700; margin-bottom: 6px;">💡 თუ Google-ით არ შედის (WhatsApp / Viber):</div>
         <div>1. ეკრანის ზედა მარჯვენა კუთხეში დააჭირეთ <span style="display:inline-block; padding:1px 7px; border-radius:6px; background:#fff; color:#111; border:1px solid #cbd5e1; font-weight:800;">⋮</span> (სამ წერტილს)</div>
@@ -1780,9 +1801,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=219"></script>
+  <script src="./firebase-sync.js?v=220"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=219"></script>
+  <script src="./app.js?v=220"></script>
 </body>
 </html>

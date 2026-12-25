@@ -3448,8 +3448,8 @@
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong
-      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=219`
-      : `${baseUrl}?v=219`;
+      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=220`
+      : `${baseUrl}?v=220`;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
@@ -6768,6 +6768,49 @@
     });
   }
 
+  const wPhonePinForm = document.getElementById('welcomePhonePinForm');
+  if (wPhonePinForm) {
+    wPhonePinForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const ph = (document.getElementById('welcomePhoneInput') || {}).value || '';
+      const pin = (document.getElementById('welcomePinInput') || {}).value || '';
+      try {
+        state.profile.phone = ph.trim().slice(0, 40);
+        saveState();
+        await window.CloudSync.signInWithPhoneAndPin(ph, pin);
+        showToast('შესვლა წარმატებულია ✓');
+      } catch (err) {
+        showToast((err && err.message) || 'შესვლა ვერ მოხერხდა');
+      }
+    });
+  }
+  const wCodeForm = document.getElementById('welcomePersonalCodeForm');
+  if (wCodeForm) {
+    wCodeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = (document.getElementById('welcomePersonalCodeInput') || {}).value || '';
+      try {
+        await window.CloudSync.signInWithPersonalCode(code);
+        showToast('კოდით შესვლა წარმატებულია ✓');
+      } catch (err) {
+        showToast((err && err.message) || 'კოდით შესვლა ვერ მოხერხდა');
+      }
+    });
+  }
+  const wMagicForm = document.getElementById('welcomeMagicLinkForm');
+  if (wMagicForm) {
+    wMagicForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const em = (document.getElementById('welcomeMagicEmailInput') || {}).value || '';
+      try {
+        await window.CloudSync.sendMagicEmailLink(em);
+        showToast('ბმული გაიგზავნა თქვენს Gmail-ზე ✉️✓');
+      } catch (err) {
+        showToast((err && err.message) || 'ბმულის გაგზავნა ვერ მოხერხდა');
+      }
+    });
+  }
+
   els.googleSignInBtn.addEventListener('click', handleGoogleSignIn);
   if (els.welcomeGoogleSignInBtn) {
     els.welcomeGoogleSignInBtn.addEventListener('click', handleGoogleSignIn);
@@ -7137,7 +7180,7 @@
       return;
     }
     const baseUrl = 'https://chemi-msaxureba.web.app/';
-    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=219`;
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=220`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
       const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
@@ -7829,7 +7872,7 @@
         const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
         const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
         const appBase = `${window.location.origin}${window.location.pathname}`;
-        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=219\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=220\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
         return `
           <div class="admin-row">
             <div style="min-width:0; flex:1;">

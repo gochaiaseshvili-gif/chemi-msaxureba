@@ -141,6 +141,23 @@
     auth = firebase.auth();
     db = firebase.firestore();
     auth.getRedirectResult().catch(() => {});
+    // Finish Magic Link (passwordless email link) sign-in if present
+    try {
+      if (auth.isSignInWithEmailLink && auth.isSignInWithEmailLink(window.location.href)) {
+        let linkEmail = '';
+        try { linkEmail = localStorage.getItem('msx_email_link') || ''; } catch {}
+        if (!linkEmail) linkEmail = window.prompt('დაადასტურეთ თქვენი Gmail მისამართი:') || '';
+        if (linkEmail.trim()) {
+          auth.signInWithEmailLink(linkEmail.trim(), window.location.href)
+            .then(() => {
+              try { localStorage.removeItem('msx_email_link'); } catch {}
+              const cleanUrl = window.location.origin + window.location.pathname + (window.location.search.includes('cong=') ? '?cong=' + encodeURIComponent(new URLSearchParams(window.location.search).get('cong') || '') : '');
+              window.history.replaceState({}, document.title, cleanUrl);
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {}
 
     let userMetaUnsub = null;
     let lastMetaSig = '';
@@ -252,6 +269,58 @@
       }
       throw err;
     }
+  }
+
+  async function signInWithPhoneAndPin(phone, pin) {
+    if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
+    const digits = String(phone || '').replace(/\D+/g, '');
+    const cleanPin = String(pin || '').trim();
+    if (digits.length < 6) throw new Error('ჩაწერეთ სწორი ტელეფონის ნომერი');
+    if (cleanPin.length < 6) throw new Error('კოდი მინიმუმ 6 სიმბოლო უნდა იყოს');
+    const synthEmail = `p${digits}@chemi-msaxureba.app`;
+    try {
+      return await auth.signInWithEmailAndPassword(synthEmail, cleanPin);
+    } catch (err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials') {
+        try {
+          return await auth.createUserWithEmailAndPassword(synthEmail, cleanPin);
+        } catch (createErr) {
+          throw new Error((createErr && createErr.code === 'auth/email-already-in-use')
+            ? 'არასწორი კოდი/პაროლი'
+            : 'Firebase-ში ჩართეთ Email/Password შესვლა');
+        }
+      }
+      throw err;
+    }
+  }
+
+  async function signInWithPersonalCode(personalCode) {
+    if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
+    const clean = String(personalCode || '').trim().toUpperCase().replace(/[^A-Z0-9\u10A0-\u10FF_-]/g, '');
+    if (clean.length < 4) throw new Error('კოდი მინიმუმ 4 სიმბოლო უნდა იყოს');
+    const synthEmail = `c_${clean.toLowerCase()}@chemi-msaxureba.app`;
+    const synthPass = `msx_${clean}_2026`;
+    try {
+      return await auth.signInWithEmailAndPassword(synthEmail, synthPass);
+    } catch (err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/user-not-found' || code === 'auth/invalid-credential' || code === 'auth/invalid-login-credentials') {
+        return auth.createUserWithEmailAndPassword(synthEmail, synthPass);
+      }
+      throw err;
+    }
+  }
+
+  async function sendMagicEmailLink(email) {
+    if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || !clean.includes('@')) throw new Error('ჩაწერეთ სწორი Gmail მისამართი');
+    const cong = new URLSearchParams(window.location.search).get('cong') || '';
+    const base = window.location.origin + window.location.pathname;
+    const url = cong ? `${base}?cong=${encodeURIComponent(cong)}` : base;
+    await auth.sendSignInLinkToEmail(clean, { url, handleCodeInApp: true });
+    try { localStorage.setItem('msx_email_link', clean); } catch {}
   }
 
   async function signOut() {
@@ -1283,6 +1352,9 @@
     claimCongregationAdmin,
     init,
     signInWithGoogle,
+    signInWithPhoneAndPin,
+    signInWithPersonalCode,
+    sendMagicEmailLink,
     signOut,
     loadUserFromCloud,
     syncUserToCloud,
