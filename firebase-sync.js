@@ -297,8 +297,8 @@
 
   async function signInWithPersonalCode(personalCode) {
     if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
-    const clean = String(personalCode || '').trim().toUpperCase().replace(/[^A-Z0-9\u10A0-\u10FF_-]/g, '');
-    if (clean.length < 4) throw new Error('კოდი მინიმუმ 4 სიმბოლო უნდა იყოს');
+    const clean = String(personalCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (clean.length < 4) throw new Error('კოდი მინიმუმ 4 ლათინური სიმბოლო/ციფრი უნდა იყოს');
     const synthEmail = `c_${clean.toLowerCase()}@chemi-msaxureba.app`;
     const synthPass = `msx_${clean}_2026`;
     try {

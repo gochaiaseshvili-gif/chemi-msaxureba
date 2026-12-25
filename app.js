@@ -3448,8 +3448,8 @@
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong
-      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=220`
-      : `${baseUrl}?v=220`;
+      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=221`
+      : `${baseUrl}?v=221`;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
@@ -7180,7 +7180,7 @@
       return;
     }
     const baseUrl = 'https://chemi-msaxureba.web.app/';
-    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=220`;
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=221`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
       const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
@@ -7853,6 +7853,43 @@
     });
   }
 
+  // 1-Click Free Personal Login Code Generator (in Admin -> Users)
+  const genCodeBtn = document.getElementById('adminGenPersonalCodeBtn');
+  const genCodeNameInput = document.getElementById('adminGenCodeNameInput');
+  const genCodeResult = document.getElementById('adminGenCodeResult');
+  const genCodeText = document.getElementById('adminGenCodeText');
+  const genCodeCopyBtn = document.getElementById('adminGenCodeCopyBtn');
+  const genCodeWaBtn = document.getElementById('adminGenCodeWaBtn');
+  let latestPersonalCodeMsg = '';
+
+  if (genCodeBtn && genCodeResult && genCodeText) {
+    genCodeBtn.addEventListener('click', () => {
+      const code = (window.CloudSync && window.CloudSync.generateClaimCode)
+        ? window.CloudSync.generateClaimCode()
+        : `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+      const labelName = genCodeNameInput ? genCodeNameInput.value.trim() : '';
+      const cong = (state.congName || (window.CloudSync && window.CloudSync.getActiveCongregation && window.CloudSync.getActiveCongregation()) || '').trim();
+      const base = `${window.location.origin}${window.location.pathname}`;
+      const link = cong ? `${base}?cong=${encodeURIComponent(cong)}&v=221` : `${base}?v=221`;
+      latestPersonalCodeMsg = `${labelName ? labelName + ', ' : ''}აი თქვენი პირადი შესვლის კოდი („ჩემი მსახურება“${cong ? ' — ' + cong : ''}):\n\n🔑 კოდი: ${code}\n🔗 ბმული: ${link}\n\nშესვლა: გახსენით ბმული → დააჭირეთ „🔽 თუ Google-ით ვერ შედიხართ“ → „🔑 2. ადმინის პირადი კოდით“ → ჩაწერეთ კოდი.`;
+      genCodeText.textContent = code;
+      if (genCodeWaBtn) genCodeWaBtn.href = `https://wa.me/?text=${encodeURIComponent(latestPersonalCodeMsg)}`;
+      genCodeResult.classList.remove('hidden');
+      showToast(`კოდი შეიქმნა: ${code} ✓`);
+    });
+  }
+  if (genCodeCopyBtn) {
+    genCodeCopyBtn.addEventListener('click', async () => {
+      if (!latestPersonalCodeMsg) return;
+      try {
+        await navigator.clipboard.writeText(latestPersonalCodeMsg);
+        showToast('კოდი და მოწვევის ტექსტი დაკოპირდა 📋✓');
+      } catch {
+        prompt('დააკოპირეთ ტექსტი:', latestPersonalCodeMsg);
+      }
+    });
+  }
+
   // Super Admin: Congregation Admin Registration Keys Management
   async function loadAdminCongKeys() {
     if (!els.adminCongKeysList || !window.CloudSync || !window.CloudSync.isSuperAdmin()) return;
@@ -7872,7 +7909,7 @@
         const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
         const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
         const appBase = `${window.location.origin}${window.location.pathname}`;
-        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=220\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=221\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
         return `
           <div class="admin-row">
             <div style="min-width:0; flex:1;">
