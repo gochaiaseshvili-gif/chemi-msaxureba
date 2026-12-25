@@ -3412,7 +3412,8 @@
     const cong = (getActiveInviteCong() || state.userCongregation || state.congName || '').trim();
     if (els.welcomeCongBadge) {
       if (cong) {
-        els.welcomeCongBadge.textContent = `🏛️ თქვენ რეგისტრირდებით ${cong}-ს გვერდზე`;
+        const congLabel = /კრებ/i.test(cong) ? cong : `${cong} კრება`;
+        els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით: ${congLabel}`;
         els.welcomeCongBadge.classList.remove('hidden');
       } else {
         els.welcomeCongBadge.textContent = '🔐 შესვლა მხოლოდ Gmail-ით';
