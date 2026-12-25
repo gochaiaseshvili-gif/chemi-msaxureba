@@ -32,7 +32,7 @@ service cloud.firestore {
     //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
     //   - isCongAdmin: bool (optional; true grants full perms inside own congId; set only by super admin or atomic congregationKeys claim)
     //   - claimKey: string (optional, <= 200 chars; one-time congregationKeys doc ID set atomically on claim; immutable for owner)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups'], bool values; super admin, Cong Admin in same congId, or atomic claim)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups', 'lifeMinistry', 'publicTalks', 'announcements', 'ownGroup'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
     // Collection: congregationKeys
@@ -98,6 +98,7 @@ service cloud.firestore {
     //   - visibleToPublishers: bool (optional)
     //   - status: string (required, in ['available', 'assigned', 'completed'])
     //   - houses: list (optional, max 500 items)
+    //   - history: list (optional, max 50 items)
     //   - assignedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //   - updatedAt: timestamp | string (<= 40 chars) | int (> 0) (optional)
     //
@@ -107,9 +108,10 @@ service cloud.firestore {
     //   - uid: string (optional for admin partial updates, required & == request.auth.uid for owner, 1..128 chars, immutable for owner)
     //   - name: string (optional, <= 120 chars)
     //   - email: string (optional, empty or valid email <= 254 chars)
+    //   - phone: string (optional, <= 40 chars)
     //   - role: string (optional, <= 40 chars; cannot be set/changed by non-super-admin except Cong Admin delegating ['admin', 'publisher'] or atomic self-claim)
     //   - isCongAdmin: bool (optional; set only by super admin or atomic congregationKeys claim)
-    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups'], bool values; super admin, Cong Admin in same congId, or atomic claim)
+    //   - adminPerms: map (optional, max 10 keys, allowed keys ['congregation', 'territories', 'reports', 'users', 'allGroups', 'lifeMinistry', 'publicTalks', 'announcements', 'ownGroup'], bool values; super admin, Cong Admin in same congId, or atomic claim)
     //   - blocked: bool (optional; cannot be set to true or modified by non-admin)
     //   - approved: bool (optional; must be absent or false on create, immutable for non-admin)
     //   - congregation: string (optional, <= 120 chars; immutable for owner once set or approved; delegated admins cannot modify)
@@ -499,6 +501,7 @@ service cloud.firestore {
       return profile is map &&
         profile.size() <= 20 &&
         (!('name' in profile) || (profile.name is string && profile.name.size() <= 120)) &&
+        (!('phone' in profile) || (profile.phone is string && profile.phone.size() <= 40)) &&
         (!('role' in profile) || (profile.role is string && profile.role.size() <= 40 && profile.role != 'admin')) &&
         (!('elderName' in profile) || (profile.elderName is string && profile.elderName.size() <= 120)) &&
         (!('customGoal' in profile) || (profile.customGoal is number && profile.customGoal >= 0 && profile.customGoal <= 1000)) &&
@@ -509,12 +512,16 @@ service cloud.firestore {
     function isValidAdminPerms(perms) {
       return perms is map &&
         perms.size() <= 10 &&
-        perms.keys().hasOnly(['congregation', 'territories', 'reports', 'users', 'allGroups']) &&
+        perms.keys().hasOnly(['congregation', 'territories', 'reports', 'users', 'allGroups', 'lifeMinistry', 'publicTalks', 'announcements', 'ownGroup']) &&
         (!('congregation' in perms) || perms.congregation is bool) &&
         (!('territories' in perms) || perms.territories is bool) &&
         (!('reports' in perms) || perms.reports is bool) &&
         (!('users' in perms) || perms.users is bool) &&
-        (!('allGroups' in perms) || perms.allGroups is bool);
+        (!('allGroups' in perms) || perms.allGroups is bool) &&
+        (!('lifeMinistry' in perms) || perms.lifeMinistry is bool) &&
+        (!('publicTalks' in perms) || perms.publicTalks is bool) &&
+        (!('announcements' in perms) || perms.announcements is bool) &&
+        (!('ownGroup' in perms) || perms.ownGroup is bool);
     }
 
     function isValidUserDoc(data) {
@@ -606,7 +613,7 @@ service cloud.firestore {
         hasOnlyAllowedFields([
           'congId', 'number', 'title', 'frontImage', 'backImage', 'link', 'note',
           'assignedToUid', 'assignedToName', 'visibleToPublishers',
-          'status', 'houses', 'assignedAt', 'updatedAt'
+          'status', 'houses', 'history', 'assignedAt', 'updatedAt'
         ]) &&
         (!('congId' in data) || (data.congId is string && data.congId.size() <= 120)) &&
         (!('number' in data) || (data.number is string && data.number.size() <= 20)) &&
@@ -620,18 +627,20 @@ service cloud.firestore {
         (!('visibleToPublishers' in data) || data.visibleToPublishers is bool) &&
         data.status is string && data.status in ['available', 'assigned', 'completed'] &&
         (!('houses' in data) || (data.houses is list && data.houses.size() <= 500)) &&
+        (!('history' in data) || (data.history is list && data.history.size() <= 50)) &&
         (!('assignedAt' in data) || isValidTimestampOrTime(data.assignedAt)) &&
         (!('updatedAt' in data) || isValidTimestampOrTime(data.updatedAt));
     }
 
     function isValidDirectoryEntry(data) {
       return hasOnlyAllowedFields([
-          'uid', 'name', 'email', 'role', 'isCongAdmin', 'adminPerms', 'blocked',
+          'uid', 'name', 'email', 'phone', 'role', 'isCongAdmin', 'adminPerms', 'blocked',
           'approved', 'congregation', 'congId', 'updatedAt'
         ]) &&
         (!('uid' in data) || (data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128)) &&
         (!('name' in data) || (data.name is string && data.name.size() <= 120)) &&
         (!('email' in data) || (data.email == '' || isValidEmail(data.email))) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
         (!('role' in data) || (data.role is string && data.role.size() <= 40)) &&
         (!('isCongAdmin' in data) || data.isCongAdmin is bool) &&
         (!('adminPerms' in data) || isValidAdminPerms(data.adminPerms)) &&
@@ -867,7 +876,10 @@ service cloud.firestore {
       allow create, update: if isValidCongregationDoc(request.resource.data) && (
         isSuperAdmin() || (
           docId != 'shared' &&
-          isSameCongAdmin('congregation', docId) &&
+          (isSameCongAdmin('congregation', docId) ||
+           isSameCongAdmin('lifeMinistry', docId) ||
+           isSameCongAdmin('publicTalks', docId) ||
+           isSameCongAdmin('announcements', docId)) &&
           (!('congId' in request.resource.data) || request.resource.data.congId == myCongId())
         )
       );

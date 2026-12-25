@@ -22,20 +22,26 @@
   <div class="app-shell">
     <!-- Top Header -->
     <header class="app-header">
-      <div class="header-top">
+      <div class="header-top" style="flex-wrap: wrap; gap: 6px;">
         <div class="brand">
           <span class="brand-dot"></span>
           <h1 id="appHeaderTitle">ჩემი მსახურება</h1>
           <span id="headerCongBadge" class="cong-member-pill hidden" style="margin-left:0;"></span>
           <span id="userRoleBadge" class="role-badge">მაუწყებელი</span>
         </div>
-        <div class="header-actions">
+        <div class="header-actions" style="flex-wrap: wrap; gap: 6px;">
           <button id="adminOpenBtn" class="icon-pill hidden" type="button" title="ადმინის პანელი">
             <span>🛡️ ადმინი</span>
           </button>
           <button id="installBtn" class="icon-pill hidden" type="button" title="დაყენება ტელეფონში">
             <span>📲 დაყენება</span>
           </button>
+          <div style="display:inline-flex; align-items:center; gap:4px; flex-shrink:0;">
+            <span style="font-size:12px; font-weight:700; opacity:0.85; white-space:nowrap;">შრიფტის გადიდება:</span>
+            <button id="headerFontDecBtn" class="icon-btn" type="button" title="შრიფტის დაპატარავება" aria-label="შრიფტის დაპატარავება" style="width:32px; height:32px; font-weight:800; font-size:12px;">A-</button>
+            <span id="headerFontScaleLabel" style="font-size:12px; font-weight:800; min-width:38px; text-align:center; white-space:nowrap;">100%</span>
+            <button id="headerFontIncBtn" class="icon-btn" type="button" title="შრიფტის გადიდება" aria-label="შრიფტის გადიდება" style="width:32px; height:32px; font-weight:800; font-size:13px;">A+</button>
+          </div>
           <button id="shareAppTopBtn" class="icon-btn" type="button" title="აპლიკაციის გაზიარება" aria-label="აპლიკაციის გაზიარება">
             📤
           </button>
@@ -374,6 +380,25 @@
           ➕ უბნის დამატება (2 ფოტოთი)
         </button>
 
+        <!-- Inline Territory Overseer Panel (mirrors Admin -> Territories) -->
+        <div id="terrAdminQuickPanel" class="card hidden" style="margin-bottom: 12px; padding: 12px;">
+          <div class="card-header-row" style="margin-bottom: 8px;">
+            <h3 style="margin:0; font-size:0.95rem;">🛠️ უბნების მართვა (პასუხისმგებელი)</h3>
+            <button id="quickOpenTerrAdminBtn" class="btn btn-sm btn-primary" type="button">გახსნა</button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; text-align:center; font-size:0.8rem; margin-bottom:8px;">
+            <button type="button" data-qterr-filter="available" style="padding:6px 4px; border:none; border-radius:8px; background:rgba(16,185,129,0.12); color:inherit; cursor:pointer;"><div>🟢 ასაღები</div><strong id="qTerrAvailCnt">0</strong></button>
+            <button type="button" data-qterr-filter="assigned" style="padding:6px 4px; border:none; border-radius:8px; background:rgba(59,130,246,0.12); color:inherit; cursor:pointer;"><div>🔴 გაცემული</div><strong id="qTerrAssignCnt">0</strong></button>
+            <button type="button" data-qterr-filter="overdue" style="padding:6px 4px; border:none; border-radius:8px; background:rgba(239,68,68,0.12); color:inherit; cursor:pointer;"><div>⏰ ვადაგას.</div><strong id="qTerrOverdueCnt">0</strong></button>
+            <button type="button" data-qterr-filter="completed" style="padding:6px 4px; border:none; border-radius:8px; background:rgba(100,116,139,0.14); color:inherit; cursor:pointer;"><div>🔵 დასრულ.</div><strong id="qTerrDoneCnt">0</strong></button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button id="qTerrExcelBtn" class="btn btn-sm btn-secondary" style="flex:1;" type="button">📥 Excel</button>
+            <button id="qTerrPrintBtn" class="btn btn-sm btn-secondary" style="flex:1;" type="button">🖨️ ბეჭდვა</button>
+            <button id="qTerrRefreshBtn" class="btn btn-sm btn-secondary" type="button">🔄</button>
+          </div>
+        </div>
+
         <div class="territory-mode-bar">
           <button id="showAvailableTerrBtn" class="terr-mode-btn" type="button">
             📋 უბნები <span id="availCountBadge" class="count-pill">0</span>
@@ -402,7 +427,7 @@
 
           <div class="section-header" style="margin-bottom: 8px;">
             <h2>🗺️ პირადი რუკები</h2>
-            <button id="addMapBtn" class="btn btn-sm btn-primary" type="button">+ რუკის ჩასმა</button>
+            <button id="addMapBtn" class="btn btn-sm btn-primary hidden" type="button">+ რუკის ჩასმა</button>
           </div>
           <div id="mapsList" class="maps-list"></div>
 
@@ -418,6 +443,16 @@
 
       <!-- TAB 4: SETTINGS, REPORT & BACKUP -->
       <section id="tab-settings" class="tab-panel">
+        <div class="card" style="padding: 12px 14px; margin-bottom: 12px;">
+          <div class="card-header-row" style="margin-bottom: 0;">
+            <span style="font-weight: 700;">🔤 ტექსტის ზომა</span>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <button id="fontScaleDecBtn" class="btn btn-sm btn-secondary" type="button" style="min-width:40px; font-weight:800;">A-</button>
+              <span id="fontScaleLabel" style="min-width:44px; text-align:center; font-weight:700; font-size:0.9rem;">100%</span>
+              <button id="fontScaleIncBtn" class="btn btn-sm btn-secondary" type="button" style="min-width:40px; font-weight:800;">A+</button>
+            </div>
+          </div>
+        </div>
         <div class="card">
           <div class="card-header-row">
             <h2>📤 თვის ანგარიში</h2>
@@ -622,32 +657,24 @@
   <div id="welcomeModal" class="modal-backdrop hidden">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h3>👋 კეთილი იყოს მობრძანება</h3>
+        <h3>👋 კეთილი იყოს თქვენი მობრძანება</h3>
       </div>
-      <div id="welcomeCongBadge" class="cong-invite-badge hidden"></div>
-      <p class="muted-small" style="margin-bottom: 14px;">
-        შედით Google-ით (მონაცემების სინქრონიზაციისთვის) ან შეიყვანეთ თქვენი სახელი ლოკალურად დასაწყებად.
+      <div id="welcomeCongBadge" class="cong-invite-badge hidden" style="margin-bottom: 12px; text-align: center;"></div>
+      <p class="muted-small" style="margin-bottom: 12px;">
+        გასაგრძელებლად შედით თქვენი Gmail ანგარიშით.
       </p>
+      <div style="margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); font-size: 0.88rem; line-height: 1.45; text-align: left;">
+        🔒 <strong>უსაფრთხოება:</strong> რეგისტრაცია და თქვენი პირადი ინფორმაცია ამ პროგრამაში დაცული და უსაფრთხოა.
+      </div>
       <button id="welcomeGoogleSignInBtn" class="btn btn-primary btn-full" type="button">
         🔐 Google-ით შესვლა (Gmail)
       </button>
-      <div class="muted-small" style="text-align: center; margin: 12px 0;">— ან —</div>
-      <form id="welcomeForm">
-        <div class="form-group">
-          <label for="welcomeNameInput">თქვენი სახელი და გვარი</label>
-          <input id="welcomeNameInput" type="text" placeholder="მაგ: გიორგი ბერიძე" required>
-        </div>
-        <div class="form-group">
-          <label for="welcomeRoleSelect">მსახურების სტატუსი</label>
-          <select id="welcomeRoleSelect">
-            <option value="publisher">მაუწყებელი</option>
-            <option value="aux15">დამხმარე პიონერი (15 სთ)</option>
-            <option value="aux30">დამხმარე პიონერი (30 სთ)</option>
-            <option value="pioneer">სრული დროით პიონერი (50 სთ)</option>
-          </select>
-        </div>
-        <button class="btn btn-primary btn-full" type="submit">დაწყება</button>
-      </form>
+      <div id="welcomeBrowserHint" style="margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4); font-size: 0.92rem; line-height: 1.55; text-align: left;">
+        <div style="font-weight: 700; margin-bottom: 6px;">💡 თუ Google-ით არ შედის (WhatsApp / Viber):</div>
+        <div>1. ეკრანის ზედა მარჯვენა კუთხეში დააჭირეთ <span style="display:inline-block; padding:1px 7px; border-radius:6px; background:#fff; color:#111; border:1px solid #cbd5e1; font-weight:800;">⋮</span> (სამ წერტილს)</div>
+        <div>2. აირჩიეთ <strong>„ბრაუზერში გახსნა“</strong> (Android: Chrome • iPhone: Safari)</div>
+        <div>3. იქიდან დააჭირეთ <strong>„Google-ით შესვლა“</strong></div>
+      </div>
     </div>
   </div>
 
@@ -810,6 +837,29 @@
         </div>
 
         <button class="btn btn-primary btn-full" type="submit">პროგრამის შენახვა</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Post-Login Profile Setup (Full Name & Phone) -->
+  <div id="profileSetupModal" class="modal-backdrop hidden" style="z-index: 1260;">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3>👤 თქვენი მონაცემები</h3>
+      </div>
+      <p class="muted-small" style="margin-bottom: 14px; line-height: 1.5;">
+        გთხოვთ ჩაწეროთ თქვენი <strong>სახელი, გვარი</strong> და <strong>ტელეფონის ნომერი</strong>, რომ ადმინმა ადვილად გიცნოთ.
+      </p>
+      <form id="profileSetupForm">
+        <div class="form-group">
+          <label for="setupFullNameInput">👤 სახელი და გვარი</label>
+          <input id="setupFullNameInput" type="text" maxlength="120" placeholder="მაგ: ნინო ბერიძე" required>
+        </div>
+        <div class="form-group">
+          <label for="setupPhoneInput">📞 ტელეფონის ნომერი</label>
+          <input id="setupPhoneInput" type="tel" maxlength="40" placeholder="მაგ: 599 12 34 56" required>
+        </div>
+        <button class="btn btn-primary btn-full" type="submit">💾 შენახვა და გაგრძელება</button>
       </form>
     </div>
   </div>
@@ -1138,6 +1188,7 @@
           <input id="adminTopCongInput" list="adminCongDatalist" type="text" placeholder="კრების სახელი">
           <datalist id="adminCongDatalist"></datalist>
           <button id="adminTopCongSaveBtn" class="btn btn-sm btn-primary" type="button">💾 შენახვა</button>
+          <button id="adminFullBackupBtn" class="btn btn-sm btn-secondary hidden" type="button" title="კრების სრული სარეზერვო ასლი (JSON)">📦 Backup</button>
         </div>
         <div id="adminCongInviteWrap" class="admin-cong-invite hidden">
           <div id="adminCongInviteLabel" class="admin-cong-bar-label" style="margin:8px 0 4px;"></div>
@@ -1266,11 +1317,19 @@
               <input id="adminTerrHousesFrom" type="number" min="1" placeholder="საიდან">
               <input id="adminTerrHousesTo" type="number" min="1" placeholder="სადამდე">
               <select id="adminTerrHousesFilter">
-                <option value="all">მიყოლებით</option>
+                <option value="all">მთლიანად (მიყოლებით)</option>
                 <option value="odd">კენტები</option>
                 <option value="even">ლუწები</option>
               </select>
             </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:0.88rem; cursor:pointer;">
+              <input id="adminTerrHousesWholeChk" type="checkbox" checked>
+              <span>✅ <strong>მთლიანად</strong> (ყველა ნომერი მიყოლებით)</span>
+            </label>
+            <div id="adminTerrExtraRangesWrap" style="display:flex; flex-direction:column; gap:6px; margin-top:6px;"></div>
+            <button id="adminTerrAddRangeBtn" class="btn btn-sm btn-secondary" type="button" style="margin-top:8px;">
+              ➕ კიდევ გრაფის დამატება (მეორე მხარე / დიაპაზონი)
+            </button>
           </div>
           <div class="form-group">
             <label>🖼️ რუკის სურათები (შეგიძლია აირჩიო რამდენიმე)</label>
@@ -1310,11 +1369,19 @@
 
         <div class="admin-reports-bar">
           <span class="muted-label">უბნები სტატუსის მიხედვით</span>
-          <button id="adminRefreshTerrBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button id="adminTerrExportCsvBtn" class="btn btn-sm btn-secondary" type="button" title="Excel / CSV ჩამოტვირთვა">📥 Excel</button>
+            <button id="adminTerrPrintBtn" class="btn btn-sm btn-secondary" type="button" title="S-13 ცხრილის ბეჭდვა">🖨️ ბეჭდვა</button>
+            <button id="adminRefreshTerrBtn" class="btn btn-sm btn-secondary" type="button">🔄 განახლება</button>
+          </div>
         </div>
-        <div class="admin-tabs" style="margin-bottom: 10px;">
+        <div class="form-group" style="margin-bottom: 10px;">
+          <input id="adminTerrSearchInput" type="search" placeholder="🔍 ძებნა სახელით, გვარით ან უბნით..." autocomplete="off">
+        </div>
+        <div class="admin-tabs" style="margin-bottom: 10px; flex-wrap: wrap;">
           <button class="admin-subtab active" data-admin-terr-filter="available" type="button">🟢 ასაღები <span id="adminTerrAvailCnt" class="count-pill">0</span></button>
           <button class="admin-subtab" data-admin-terr-filter="assigned" type="button">🔴 გაცემული <span id="adminTerrAssignCnt" class="count-pill">0</span></button>
+          <button class="admin-subtab" data-admin-terr-filter="overdue" type="button">⏰ ვადაგასული <span id="adminTerrOverdueCnt" class="count-pill">0</span></button>
           <button class="admin-subtab" data-admin-terr-filter="completed" type="button">🔵 დასრულებული <span id="adminTerrDoneCnt" class="count-pill">0</span></button>
         </div>
         <div id="adminTerritoriesList" class="admin-list"></div>
@@ -1452,15 +1519,37 @@
           <input id="permIsCongAdminChk" type="checkbox">
           <span>🏛️ <strong>კრების მთავარი ადმინი</strong><br><small class="muted-small">ყველა უფლება თავის კრებაში + დამხმარე ადმინების დანიშვნა</small></span>
         </label>
+        <div id="adminPermsProfileWrap" class="hidden" style="margin-top:10px;">
+          <div class="form-group">
+            <label for="adminPermsNameInput">👤 სახელი და გვარი (მთავარი ადმინი)</label>
+            <input id="adminPermsNameInput" type="text" maxlength="120" placeholder="მაგ: ირაკლი პირტახია">
+          </div>
+          <div class="form-group">
+            <label for="adminPermsPhoneInput">📞 ტელეფონის ნომერი</label>
+            <input id="adminPermsPhoneInput" type="tel" maxlength="40" placeholder="მაგ: 599 12 34 56">
+          </div>
+        </div>
         <div class="form-group" style="margin-top:10px;">
           <label for="adminPermsCongInput">🏛️ რომელი კრების ადმინი იქნება</label>
-          <input id="adminPermsCongInput" list="adminCongDatalist" type="text" placeholder="კრების სახელი">
+          <input id="adminPermsCongInput" type="text" placeholder="კრების სახელი" readonly style="opacity:0.75; cursor:not-allowed;">
         </div>
         <div id="adminPermsCheckboxes" class="perm-check-group">
           <div class="admin-sub-heading" style="margin-bottom:6px;">რა უფლებები ექნება (მონიშნეთ მხოლოდ საჭირო):</div>
           <label class="perm-check-row">
-            <input id="permCongregationChk" type="checkbox">
-            <span>📢 <strong>კრების მონაცემები</strong><br><small class="muted-small">განცხადებები, პროგრამა, მსახურების შეხვედრები</small></span>
+            <input id="permLifeMinistryChk" type="checkbox">
+            <span>📖 <strong>ცხოვრება და მსახურება</strong><br><small class="muted-small">შუა კვირის პროგრამის და დავალებების მართვა</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permPublicTalksChk" type="checkbox">
+            <span>🎤 <strong>საჯარო-საგუშაგო</strong><br><small class="muted-small">შაბათ-კვირის საჯარო მოხსენების და საგუშაგოს მართვა</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permAnnouncementsChk" type="checkbox">
+            <span>📢 <strong>განცხადებები</strong><br><small class="muted-small">კრების განცხადებების, ფოტოების და მსახურების შეხვედრების მართვა</small></span>
+          </label>
+          <label class="perm-check-row">
+            <input id="permOwnGroupChk" type="checkbox">
+            <span>👥 <strong>მხოლოდ თავისი ჯგუფის ნახვა</strong><br><small class="muted-small">მთავარი ადმინის მიერ ჩართული საკუთარი ჯგუფის ნახვა და შევსება</small></span>
           </label>
           <label class="perm-check-row">
             <input id="permTerritoriesChk" type="checkbox">
@@ -1484,6 +1573,17 @@
         </p>
         <button class="btn btn-primary btn-full" type="submit">💾 უფლებების შენახვა</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Preview As User / Helper Admin (Super Admin Only) -->
+  <div id="adminPreviewModal" class="modal-backdrop hidden" style="z-index: 1270;">
+    <div class="modal-sheet modal-sheet-scroll">
+      <div class="modal-header">
+        <h3>👁️ რას დაინახავს ეს მომხმარებელი</h3>
+        <button id="closeAdminPreviewModalBtn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div id="adminPreviewBody" style="display:flex; flex-direction:column; gap:8px; font-size:0.9rem;"></div>
     </div>
   </div>
 
@@ -1682,9 +1782,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=201"></script>
+  <script src="./firebase-sync.js?v=210"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=201"></script>
+  <script src="./app.js?v=210"></script>
 </body>
 </html>

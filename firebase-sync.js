@@ -13,7 +13,7 @@
   let currentUserCongId = '';
   let onAuthChangeCb = null;
 
-  const ALL_ADMIN_PERMS = ['congregation', 'territories', 'reports', 'users', 'allGroups'];
+  const ALL_ADMIN_PERMS = ['congregation', 'lifeMinistry', 'publicTalks', 'announcements', 'ownGroup', 'territories', 'reports', 'users', 'allGroups'];
 
   function normalizeCongNumber(num) {
     return String(num || '').trim().toUpperCase().replace(/[^A-Z0-9\u10A0-\u10FF_-]/g, '').slice(0, 40);
@@ -103,10 +103,24 @@
 
   function getAdminPerms() {
     if (isSuperAdminUser() || (isRoleAdmin && isCongAdminFlag)) {
-      return { congregation: true, territories: true, reports: true, users: true, allGroups: true };
+      return {
+        congregation: true,
+        lifeMinistry: true,
+        publicTalks: true,
+        announcements: true,
+        ownGroup: true,
+        territories: true,
+        reports: true,
+        users: true,
+        allGroups: true
+      };
     }
     return {
       congregation: Boolean(currentAdminPerms.congregation),
+      lifeMinistry: Boolean(currentAdminPerms.lifeMinistry),
+      publicTalks: Boolean(currentAdminPerms.publicTalks),
+      announcements: Boolean(currentAdminPerms.announcements),
+      ownGroup: Boolean(currentAdminPerms.ownGroup),
       territories: Boolean(currentAdminPerms.territories),
       reports: Boolean(currentAdminPerms.reports),
       users: Boolean(currentAdminPerms.users),
@@ -147,9 +161,23 @@
         nextCongAdmin = Boolean(d.isCongAdmin);
         const rawPerms = (d.adminPerms && typeof d.adminPerms === 'object') ? d.adminPerms : {};
         nextPerms = nextCongAdmin
-          ? { congregation: true, territories: true, reports: true, users: true, allGroups: true }
+          ? {
+              congregation: true,
+              lifeMinistry: true,
+              publicTalks: true,
+              announcements: true,
+              ownGroup: true,
+              territories: true,
+              reports: true,
+              users: true,
+              allGroups: true
+            }
           : {
               congregation: Boolean(rawPerms.congregation),
+              lifeMinistry: Boolean(rawPerms.lifeMinistry),
+              publicTalks: Boolean(rawPerms.publicTalks),
+              announcements: Boolean(rawPerms.announcements),
+              ownGroup: Boolean(rawPerms.ownGroup),
               territories: Boolean(rawPerms.territories),
               reports: Boolean(rawPerms.reports),
               users: Boolean(rawPerms.users),
@@ -252,12 +280,14 @@
     await db.collection('users').doc(currentUser.uid).set(payload, { merge: true });
 
     const dirName = (state.profile && state.profile.name) || currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'მაუწყებელი');
+    const dirPhone = (state.profile && typeof state.profile.phone === 'string') ? state.profile.phone.trim().slice(0, 40) : '';
     const dirPayload = {
       uid: currentUser.uid,
       name: dirName,
       email: currentUser.email || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     };
+    if (dirPhone) dirPayload.phone = dirPhone;
     if (congStr) {
       dirPayload.congregation = congStr;
       dirPayload.congId = congId;
@@ -284,7 +314,8 @@
   }
 
   async function saveSharedCongregation(data, congOverride = null) {
-    if (!db || !hasAdminPerm('congregation')) throw new Error('არ გაქვთ კრების მართვის უფლება');
+    const canSaveShared = hasAdminPerm('congregation') || hasAdminPerm('lifeMinistry') || hasAdminPerm('publicTalks') || hasAdminPerm('announcements');
+    if (!db || !canSaveShared) throw new Error('არ გაქვთ კრების მართვის უფლება');
     const isSuper = isSuperAdminUser();
     const requestedName = congOverride !== null
       ? String(congOverride || '').trim()
@@ -502,8 +533,36 @@
     await db.collection('directory').doc(uid).set({ uid, ...payload }, { merge: true });
   }
 
+  async function setUserNameAndPhone(uid, name, phone) {
+    if (!db || !isSuperAdminUser()) throw new Error('მხოლოდ მთავარი ადმინისთვის');
+    const cleanName = String(name || '').trim().slice(0, 120);
+    const cleanPhone = String(phone || '').trim().slice(0, 40);
+    const userPatch = { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    const dirPatch = { uid, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+    if (cleanName) {
+      userPatch.profile = { name: cleanName, phone: cleanPhone };
+      dirPatch.name = cleanName;
+      dirPatch.phone = cleanPhone;
+    } else {
+      userPatch.profile = { phone: cleanPhone };
+      dirPatch.phone = cleanPhone;
+    }
+    await db.collection('users').doc(uid).set(userPatch, { merge: true });
+    await db.collection('directory').doc(uid).set(dirPatch, { merge: true });
+  }
+
   async function setUserAdminRole(uid, makeAdmin) {
-    return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? { congregation: true, territories: true, reports: true, users: true, allGroups: true } : {});
+    return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? {
+      congregation: true,
+      lifeMinistry: true,
+      publicTalks: true,
+      announcements: true,
+      ownGroup: true,
+      territories: true,
+      reports: true,
+      users: true,
+      allGroups: true
+    } : {});
   }
 
   // Congregation Registration Keys (3-tier hierarchy: Super Admin -> Cong Admin -> Helper Admin)
@@ -588,7 +647,17 @@
       throw new Error('ეს კოდი მიბმულია სხვა Gmail ანგარიშზე');
     }
 
-    const fullPerms = { congregation: true, territories: true, reports: true, users: true, allGroups: true };
+    const fullPerms = {
+      congregation: true,
+      lifeMinistry: true,
+      publicTalks: true,
+      announcements: true,
+      ownGroup: true,
+      territories: true,
+      reports: true,
+      users: true,
+      allGroups: true
+    };
     const dirName = String(profileName || currentUser.displayName || (myEmail ? myEmail.split('@')[0] : 'კრების ადმინი')).trim().slice(0, 120);
     const batch = db.batch();
     batch.update(keyRef, {
@@ -1216,6 +1285,7 @@
     setUserBlocked,
     setUserApproved,
     setUserCongregation,
+    setUserNameAndPhone,
     setUserAdminRole,
     setUserAdminRoleAndPerms,
     fetchDirectory,
