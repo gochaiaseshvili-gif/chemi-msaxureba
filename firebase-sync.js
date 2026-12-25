@@ -503,7 +503,7 @@
   }
 
   async function setUserAdminRole(uid, makeAdmin) {
-    return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? { congregation: true, territories: true, reports: true, users: true } : {});
+    return setUserAdminRoleAndPerms(uid, makeAdmin, makeAdmin ? { congregation: true, territories: true, reports: true, users: true, allGroups: true } : {});
   }
 
   // Congregation Registration Keys (3-tier hierarchy: Super Admin -> Cong Admin -> Helper Admin)
@@ -1038,13 +1038,21 @@
     }
     const email = String(currentUser.email || '').trim().toLowerCase();
     if (!email) return [];
-    const [overSnap, asstSnap] = await Promise.all([
+    const results = await Promise.allSettled([
       db.collection('fieldGroups').where('congId', '==', congId).where('overseerEmail', '==', email).get(),
       db.collection('fieldGroups').where('congId', '==', congId).where('assistantEmails', 'array-contains', email).get()
     ]);
     const map = new Map();
-    overSnap.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
-    asstSnap.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
+    if (results[0].status === 'fulfilled') {
+      results[0].value.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
+    } else {
+      console.warn('fieldGroups overseer query failed:', results[0].reason);
+    }
+    if (results[1].status === 'fulfilled') {
+      results[1].value.docs.forEach(d => map.set(d.id, { docId: d.id, ...d.data() }));
+    } else {
+      console.warn('fieldGroups assistant query failed:', results[1].reason);
+    }
     return sortFieldGroupList(Array.from(map.values()));
   }
 

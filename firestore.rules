@@ -1252,8 +1252,8 @@ service cloud.firestore {
           'email_verified' in request.auth.token &&
           request.auth.token.email_verified == true &&
           (
-            resource.data.overseerEmail == request.auth.token.email.lower() ||
-            request.auth.token.email.lower() in resource.data.assistantEmails
+            resource.data.get('overseerEmail', '') == request.auth.token.email.lower() ||
+            (resource.data.get('assistantEmails', []) is list && request.auth.token.email.lower() in resource.data.get('assistantEmails', []))
           )
         );
 

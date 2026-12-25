@@ -6602,6 +6602,7 @@
 
       await loadAssignedTerritories();
       await loadChatHub();
+      initFieldGroupsFromCloud();
       startRealtimeNotifications();
       render();
     } catch {
@@ -6712,7 +6713,11 @@
     document.querySelectorAll('.admin-tab').forEach(btn => {
       const tabId = btn.dataset.adminTab;
       const neededPerm = ADMIN_TAB_PERM_MAP[tabId];
-      const allowed = isSuper || (neededPerm && neededPerm !== '__super__' && Boolean(perms[neededPerm]));
+      const allowed = isSuper || (
+        tabId === 'admin-tab-reports'
+          ? Boolean(perms.reports || perms.allGroups)
+          : (neededPerm && neededPerm !== '__super__' && Boolean(perms[neededPerm]))
+      );
       btn.classList.toggle('hidden', !allowed);
       const panelEl = document.getElementById(tabId);
       if (!allowed && panelEl) {
