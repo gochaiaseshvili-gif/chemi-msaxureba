@@ -3597,7 +3597,7 @@
       saveState();
       els.welcomeModal.classList.add('hidden');
       render();
-      showToast('კეთილი იყოს მობრძანება!');
+      showToast('კეთილი იყოს თქვენი მობრძანება!');
     });
   }
 
@@ -6512,7 +6512,7 @@
         if (els.claimCongNumberInput) els.claimCongNumberInput.value = '';
         if (els.claimCongCodeInput) els.claimCongCodeInput.value = '';
         hideApprovalGate();
-        showToast(`კეთილი იყოს მობრძანება! 🏛️ ${res.congName} — კრების მთავარი ადმინი 🛡️✓`);
+        showToast(`კეთილი იყოს თქვენი მობრძანება! 🏛️ ${res.congName} — კრების მთავარი ადმინი 🛡️✓`);
       } catch (err) {
         showErr((err && err.message) || 'გააქტიურება ვერ მოხერხდა');
       } finally {
