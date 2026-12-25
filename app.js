@@ -6845,6 +6845,15 @@
       els.adminCongNameInput.style.opacity = isSuper ? '' : '0.75';
       els.adminCongNameInput.style.cursor = isSuper ? '' : 'not-allowed';
     }
+    const canSeeAnn = Boolean(isSuper || perms.congregation || perms.announcements);
+    const canSeeProg = Boolean(isSuper || perms.congregation || perms.lifeMinistry || perms.publicTalks);
+    const annWrap = document.getElementById('adminSharedAnnouncementsWrap');
+    const progWrap = document.getElementById('adminSharedProgramWrap');
+    const meetWrap = document.getElementById('adminSharedMeetingsWrap');
+    if (annWrap) annWrap.classList.toggle('hidden', !canSeeAnn);
+    if (meetWrap) meetWrap.classList.toggle('hidden', !canSeeAnn);
+    if (progWrap) progWrap.classList.toggle('hidden', !canSeeProg);
+    if (els.adminOpenProgramBtn) els.adminOpenProgramBtn.classList.toggle('hidden', !canSeeProg);
     let firstAllowedTabBtn = null;
     let activeStillAllowed = false;
     document.querySelectorAll('.admin-tab').forEach(btn => {

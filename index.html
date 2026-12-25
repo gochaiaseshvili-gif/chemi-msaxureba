@@ -1216,37 +1216,41 @@
             <label for="adminCongNameInput">🏛️ კრების დასახელება (აისახება მოწვევის ბმულში)</label>
             <input id="adminCongNameInput" type="text" placeholder="კრების სახელი">
           </div>
-          <div class="form-group">
-            <label for="adminAnnouncementInput">📢 კრების განცხადება (ყველასთვის)</label>
-            <textarea id="adminAnnouncementInput" rows="2" placeholder="მაგ: შაბათს 10:30-ზე სამქადაგებლო შეხვედრა..."></textarea>
-          </div>
-          <div class="form-group">
-            <label>🖼️ ფოტო / სქრინი განცხადებაზე (არასავალდებულო)</label>
-            <div style="display:flex; gap:8px; align-items:center;">
-              <label class="btn btn-sm btn-secondary file-btn" style="flex:1;">
-                📎 ფოტოს არჩევა
-                <input id="adminAnnouncementImgInput" type="file" accept="image/*" hidden>
-              </label>
-              <button id="adminAnnouncementImgClearBtn" class="btn btn-sm btn-danger hidden" type="button">✕ წაშლა</button>
-            </div>
-            <img id="adminAnnouncementImgPreview" class="announcement-img hidden" alt="პრევიუ">
-          </div>
-          <div class="form-group">
-            <label for="adminProgLinkInput">🔗 კვირის პროგრამის ბმული (JW.org)</label>
-            <input id="adminProgLinkInput" type="text" placeholder="https://www.jw.org/finder?srcid=jwlshare...">
-          </div>
-          <div class="form-group">
-            <label for="adminWeekTitleInput">კვირის სათაური</label>
-            <input id="adminWeekTitleInput" type="text" placeholder="მაგ: 14–20 დეკემბერი">
-          </div>
-          <div class="time-inputs-row">
+          <div id="adminSharedAnnouncementsWrap">
             <div class="form-group">
-              <label for="adminBibleReadingInput">📖 ბიბლიის კითხვა</label>
-              <input id="adminBibleReadingInput" type="text" placeholder="მაგ: ფსალმ. 119">
+              <label for="adminAnnouncementInput">📢 კრების განცხადება (ყველასთვის)</label>
+              <textarea id="adminAnnouncementInput" rows="2" placeholder="მაგ: შაბათს 10:30-ზე სამქადაგებლო შეხვედრა..."></textarea>
             </div>
             <div class="form-group">
-              <label for="adminBibleReaderInput">👤 ვინ წაიკითხავს</label>
-              <input id="adminBibleReaderInput" type="text" placeholder="სახელი და გვარი">
+              <label>🖼️ ფოტო / სქრინი განცხადებაზე (არასავალდებულო)</label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <label class="btn btn-sm btn-secondary file-btn" style="flex:1;">
+                  📎 ფოტოს არჩევა
+                  <input id="adminAnnouncementImgInput" type="file" accept="image/*" hidden>
+                </label>
+                <button id="adminAnnouncementImgClearBtn" class="btn btn-sm btn-danger hidden" type="button">✕ წაშლა</button>
+              </div>
+              <img id="adminAnnouncementImgPreview" class="announcement-img hidden" alt="პრევიუ">
+            </div>
+          </div>
+          <div id="adminSharedProgramWrap">
+            <div class="form-group">
+              <label for="adminProgLinkInput">🔗 კვირის პროგრამის ბმული (JW.org)</label>
+              <input id="adminProgLinkInput" type="text" placeholder="https://www.jw.org/finder?srcid=jwlshare...">
+            </div>
+            <div class="form-group">
+              <label for="adminWeekTitleInput">კვირის სათაური</label>
+              <input id="adminWeekTitleInput" type="text" placeholder="მაგ: 14–20 დეკემბერი">
+            </div>
+            <div class="time-inputs-row">
+              <div class="form-group">
+                <label for="adminBibleReadingInput">📖 ბიბლიის კითხვა</label>
+                <input id="adminBibleReadingInput" type="text" placeholder="მაგ: ფსალმ. 119">
+              </div>
+              <div class="form-group">
+                <label for="adminBibleReaderInput">👤 ვინ წაიკითხავს</label>
+                <input id="adminBibleReaderInput" type="text" placeholder="სახელი და გვარი">
+              </div>
             </div>
           </div>
           <button class="btn btn-primary btn-full" type="submit">📤 ყველასთან გამოქვეყნება</button>
@@ -1255,7 +1259,7 @@
           📋 შუა კვირის პროგრამის ცხრილის შევსება
         </button>
 
-        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <div id="adminSharedMeetingsWrap" style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
           <div class="admin-sub-heading">📍 მსახურების შეხვედრები (ყველასთვის)</div>
           <form id="adminMeetingForm" style="margin-bottom: 10px;">
             <div class="time-inputs-row">
@@ -1782,9 +1786,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=211"></script>
+  <script src="./firebase-sync.js?v=212"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=211"></script>
+  <script src="./app.js?v=212"></script>
 </body>
 </html>
