@@ -4646,8 +4646,18 @@
     });
   }
 
+  function canEditSharedCong() {
+    if (!window.CloudSync) return false;
+    return Boolean(
+      window.CloudSync.hasAdminPerm('congregation') ||
+      window.CloudSync.hasAdminPerm('lifeMinistry') ||
+      window.CloudSync.hasAdminPerm('publicTalks') ||
+      window.CloudSync.hasAdminPerm('announcements')
+    );
+  }
+
   function updateQuickEditButtonsVisibility() {
-    const canEdit = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('congregation'));
+    const canEdit = canEditSharedCong();
     document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
       btn.classList.toggle('hidden', !canEdit);
     });
@@ -4687,7 +4697,7 @@
   document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
+      if (!canEditSharedCong()) {
         showToast('ჩასწორების უფლება არ გაქვთ');
         return;
       }
@@ -5182,7 +5192,7 @@
   }
 
   function openAdminAnnouncementEditor(editId = '') {
-    if (!window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) {
+    if (!canEditSharedCong()) {
       showToast('განცხადების დაწერის უფლება არ გაქვთ');
       return;
     }
@@ -5206,7 +5216,7 @@
   }
 
   async function deleteSingleAnnouncement(id) {
-    if (!id || !window.CloudSync || !window.CloudSync.hasAdminPerm('congregation')) return;
+    if (!id || !canEditSharedCong()) return;
     if (!confirm('ნამდვილად გსურთ ამ განცხადების წაშლა?')) return;
     const nextList = currentAnnouncementsList.filter(a => a.id !== id);
     const payload = buildAnnouncementsCloudPayload(nextList);
@@ -6248,7 +6258,7 @@
       watchtowerLink: els.progWatchtowerLinkInput ? els.progWatchtowerLinkInput.value.trim() : ((state.program && state.program.watchtowerLink) || '')
     };
     saveState();
-    if (window.CloudSync && window.CloudSync.hasAdminPerm('congregation')) {
+    if (canEditSharedCong()) {
       lastLocalSharedSaveMs = Date.now();
       window.CloudSync.saveSharedCongregation({
         programData: state.program,
@@ -6868,8 +6878,14 @@
 
   document.querySelectorAll('.admin-tab').forEach(tabBtn => {
     tabBtn.addEventListener('click', () => {
-      const neededPerm = ADMIN_TAB_PERM_MAP[tabBtn.dataset.adminTab];
-      if (neededPerm && window.CloudSync && !window.CloudSync.hasAdminPerm(neededPerm)) {
+      const tabId = tabBtn.dataset.adminTab;
+      const neededPerm = ADMIN_TAB_PERM_MAP[tabId];
+      const allowed = tabId === 'admin-tab-shared'
+        ? canEditSharedCong()
+        : tabId === 'admin-tab-reports'
+          ? Boolean(window.CloudSync && (window.CloudSync.hasAdminPerm('reports') || window.CloudSync.hasAdminPerm('allGroups')))
+          : (!neededPerm || (window.CloudSync && window.CloudSync.hasAdminPerm(neededPerm)));
+      if (!allowed) {
         showToast('ამ განყოფილებაზე წვდომა არ გაქვთ');
         return;
       }
@@ -9219,7 +9235,7 @@
       state.territoryCoordinators = next;
       saveState();
       renderTerritoryCoordinators();
-      if (window.CloudSync && window.CloudSync.saveSharedCongregation && window.CloudSync.hasAdminPerm('congregation')) {
+      if (window.CloudSync && window.CloudSync.saveSharedCongregation && canEditSharedCong()) {
         try {
           await window.CloudSync.saveSharedCongregation({ territoryCoordinators: next });
           showToast('უბნებზე პასუხისმგებლები შენახულია ✓');
