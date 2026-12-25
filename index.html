@@ -660,23 +660,23 @@
       <button id="welcomeGoogleSignInBtn" class="btn btn-primary btn-full" type="button">
         🔐 Google-ით შესვლა (Gmail)
       </button>
-      <details style="margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;">
-        <summary style="cursor: pointer; font-weight: 700; font-size: 0.9rem;">🔽 თუ Google-ით ვერ შედიხართ (სარეზერვო შესვლა)</summary>
+      <form id="welcomePersonalCodeForm" style="margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px solid rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.08); display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:700; font-size:0.92rem;">🔑 ტელეფონით და კოდით შესვლა</div>
+        <input id="welcomePersonalCodePhoneInput" type="tel" placeholder="თქვენი ტელეფონი (მაგ: 599 12 34 56)" required>
+        <input id="welcomePersonalCodeInput" type="text" placeholder="ჩაწერეთ კოდი (მაგ: K7M9-P4X2)" required>
+        <button class="btn btn-primary btn-full" type="submit">🔑 შესვლა</button>
+      </form>
+      <details style="margin-top: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;">
+        <summary style="cursor: pointer; font-weight: 700; font-size: 0.86rem;">🔽 სხვა სარეზერვო შესვლა</summary>
         <div style="display:flex; flex-direction:column; gap:12px; margin-top:10px;">
           <form id="welcomePhonePinForm" style="display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
-            <div style="font-weight:700; font-size:0.86rem;">📱 1. ტელეფონის ნომრით + კოდით (SMS-ის გარეშე)</div>
+            <div style="font-weight:700; font-size:0.86rem;">📱 ტელეფონის ნომრით + საკუთარი პაროლით (SMS-ის გარეშე)</div>
             <input id="welcomePhoneInput" type="tel" placeholder="ტელეფონი (მაგ: 599 12 34 56)" required>
             <input id="welcomePinInput" type="password" minlength="6" placeholder="მოიფიქრეთ კოდი (მინ. 6 სიმბოლო)" required>
             <button class="btn btn-sm btn-secondary" type="submit">📱 შესვლა / რეგისტრაცია</button>
           </form>
-          <form id="welcomePersonalCodeForm" style="display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
-            <div style="font-weight:700; font-size:0.86rem;">🔑 2. ადმინის პირადი კოდით (ტელეფონზე მიბმული)</div>
-            <input id="welcomePersonalCodePhoneInput" type="tel" placeholder="თქვენი ტელეფონი (მაგ: 599 12 34 56)" required>
-            <input id="welcomePersonalCodeInput" type="text" placeholder="ჩაწერეთ კოდი (მაგ: K7M9-P4X2)" required>
-            <button class="btn btn-sm btn-secondary" type="submit">🔑 კოდით შესვლა</button>
-          </form>
           <form id="welcomeMagicLinkForm" style="display:flex; flex-direction:column; gap:6px;">
-            <div style="font-weight:700; font-size:0.86rem;">✉️ 3. Gmail ბმულით (პაროლის გარეშე)</div>
+            <div style="font-weight:700; font-size:0.86rem;">✉️ Gmail ბმულით (პაროლის გარეშე)</div>
             <input id="welcomeMagicEmailInput" type="email" placeholder="თქვენი Gmail (example@gmail.com)" required>
             <button class="btn btn-sm btn-secondary" type="submit">✉️ ბმულის გაგზავნა</button>
           </form>
@@ -1823,9 +1823,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=223"></script>
+  <script src="./firebase-sync.js?v=224"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=223"></script>
+  <script src="./app.js?v=224"></script>
 </body>
 </html>
