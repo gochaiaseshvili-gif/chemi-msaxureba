@@ -3412,8 +3412,11 @@
     const cong = (getActiveInviteCong() || state.userCongregation || state.congName || '').trim();
     if (els.welcomeCongBadge) {
       if (cong) {
-        const congLabel = /კრებ/i.test(cong) ? cong : `${cong} კრება`;
-        els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით: ${congLabel}`;
+        const hasKreb = /კრებ/i.test(cong);
+        const congLabel = hasKreb
+          ? (/ზე$/.test(cong) ? cong : `${cong}ზე`)
+          : `${cong.replace(/[ი]$/, 'ი')}ს კრებაზე`;
+        els.welcomeCongBadge.textContent = `🏛️ რეგისტრირდებით ${congLabel}`;
         els.welcomeCongBadge.classList.remove('hidden');
       } else {
         els.welcomeCongBadge.textContent = '🔐 შესვლა მხოლოდ Gmail-ით';
@@ -3445,8 +3448,8 @@
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong
-      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=218`
-      : `${baseUrl}?v=218`;
+      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=219`
+      : `${baseUrl}?v=219`;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
@@ -7134,7 +7137,7 @@
       return;
     }
     const baseUrl = 'https://chemi-msaxureba.web.app/';
-    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=218`;
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=219`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
       const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
@@ -7826,7 +7829,7 @@
         const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
         const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
         const appBase = `${window.location.origin}${window.location.pathname}`;
-        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=218\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=219\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
         return `
           <div class="admin-row">
             <div style="min-width:0; flex:1;">
