@@ -4656,10 +4656,18 @@
     );
   }
 
+  function canQuickEditTab(kind) {
+    if (!window.CloudSync) return false;
+    if (window.CloudSync.hasAdminPerm('congregation')) return true;
+    if (kind === 'announcements') return window.CloudSync.hasAdminPerm('announcements');
+    if (kind === 'midweek') return window.CloudSync.hasAdminPerm('lifeMinistry');
+    if (kind === 'weekend') return window.CloudSync.hasAdminPerm('publicTalks');
+    return false;
+  }
+
   function updateQuickEditButtonsVisibility() {
-    const canEdit = canEditSharedCong();
     document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
-      btn.classList.toggle('hidden', !canEdit);
+      btn.classList.toggle('hidden', !canQuickEditTab(btn.dataset.quickEdit));
     });
     const canManageTerr = Boolean(window.CloudSync && window.CloudSync.hasAdminPerm('territories'));
     if (els.quickAddTerritoryBtn) {
@@ -4697,11 +4705,11 @@
   document.querySelectorAll('.prog-tab-edit-btn').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (!canEditSharedCong()) {
+      const kind = btn.dataset.quickEdit;
+      if (!canQuickEditTab(kind)) {
         showToast('ჩასწორების უფლება არ გაქვთ');
         return;
       }
-      const kind = btn.dataset.quickEdit;
       if (kind === 'announcements') {
         activeProgTab = 'announcements';
         renderProgram();
