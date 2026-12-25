@@ -3445,8 +3445,8 @@
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong
-      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=217`
-      : `${baseUrl}?v=217`;
+      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=218`
+      : `${baseUrl}?v=218`;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
@@ -7134,7 +7134,7 @@
       return;
     }
     const baseUrl = 'https://chemi-msaxureba.web.app/';
-    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=217`;
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=218`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
       const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
@@ -7826,7 +7826,7 @@
         const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
         const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
         const appBase = `${window.location.origin}${window.location.pathname}`;
-        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=217\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=218\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
         return `
           <div class="admin-row">
             <div style="min-width:0; flex:1;">

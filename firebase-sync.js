@@ -140,6 +140,7 @@
     }
     auth = firebase.auth();
     db = firebase.firestore();
+    auth.getRedirectResult().catch(() => {});
 
     let userMetaUnsub = null;
     let lastMetaSig = '';
@@ -242,7 +243,15 @@
   async function signInWithGoogle() {
     if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
     const provider = new firebase.auth.GoogleAuthProvider();
-    return auth.signInWithPopup(provider);
+    try {
+      return await auth.signInWithPopup(provider);
+    } catch (err) {
+      const code = err && err.code ? err.code : '';
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        return auth.signInWithRedirect(provider);
+      }
+      throw err;
+    }
   }
 
   async function signOut() {
