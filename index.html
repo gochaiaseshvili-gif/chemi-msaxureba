@@ -1471,6 +1471,7 @@
             <div style="display:flex; gap:6px; margin-top:6px;">
               <button id="adminGenCodeCopyBtn" class="btn btn-sm btn-secondary" style="flex:1;" type="button">📋 კოპირება</button>
               <a id="adminGenCodeWaBtn" class="btn btn-sm btn-success" style="flex:1; text-decoration:none; text-align:center;" target="_blank" rel="noopener">💬 WhatsApp</a>
+              <a id="adminGenCodeViberBtn" class="btn btn-sm btn-secondary" style="flex:1; text-decoration:none; text-align:center;" target="_blank" rel="noopener">🟣 Viber</a>
             </div>
           </div>
         </div>
@@ -1489,6 +1490,9 @@
           <select id="adminUserCongFilter" class="bp-select" style="width:100%;" aria-label="კრებით ფილტრაცია">
             <option value="">🏛️ ყველა კრება</option>
           </select>
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <input id="adminUserSearchInput" type="search" placeholder="🔍 ძებნა სახელით, გვარით, ტელეფონით ან კოდით..." autocomplete="off">
         </div>
         <div id="adminUsersList" class="admin-list"></div>
 
@@ -1817,9 +1821,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=221"></script>
+  <script src="./firebase-sync.js?v=222"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=221"></script>
+  <script src="./app.js?v=222"></script>
 </body>
 </html>

@@ -3448,8 +3448,8 @@
     const customCong = (typeof overrideCong === 'string') ? overrideCong.trim() : '';
     const cong = (customCong || (state && state.congName) || getActiveInviteCong() || '').trim();
     const appUrl = cong
-      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=221`
-      : `${baseUrl}?v=221`;
+      ? `${baseUrl}?cong=${encodeURIComponent(cong)}&v=222`
+      : `${baseUrl}?v=222`;
     const shareText = cong
       ? `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${cong}):`
       : 'გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ ტელეფონში:';
@@ -7180,7 +7180,7 @@
       return;
     }
     const baseUrl = 'https://chemi-msaxureba.web.app/';
-    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=221`;
+    const url = `${baseUrl}?cong=${encodeURIComponent(typed)}&v=222`;
     els.adminCongInviteUrl.value = url;
     if (els.adminCongWaLinkBtn) {
       const shareText = `გახსენი და დააყენე აპლიკაცია „ჩემი მსახურება“ (${typed}):`;
@@ -7521,6 +7521,25 @@
     }
   }
 
+  const adminUserSearchInput = document.getElementById('adminUserSearchInput');
+  if (adminUserSearchInput) {
+    adminUserSearchInput.addEventListener('input', () => renderAdminUsersList());
+  }
+
+  function extractPersonalCodeFromEmail(email) {
+    const m = String(email || '').trim().match(/^c_([a-z0-9]+)@chemi-msaxureba\.app$/i);
+    if (!m) return '';
+    const raw = m[1].toUpperCase();
+    return raw.length === 8 ? `${raw.slice(0, 4)}-${raw.slice(4, 8)}` : raw;
+  }
+
+  function formatCodeShareMsg(labelName, code, congName) {
+    const cong = String(congName || state.congName || '').trim();
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const link = cong ? `${base}?cong=${encodeURIComponent(cong)}&v=222` : `${base}?v=222`;
+    return `${labelName ? labelName + ', ' : ''}აი თქვენი პირადი შესვლის კოდი („ჩემი მსახურება“${cong ? ' — ' + cong : ''}):\n\n🔑 კოდი: ${code}\n🔗 ბმული: ${link}\n\nშესვლა: გახსენით ბმული → დააჭირეთ „🔽 თუ Google-ით ვერ შედიხართ“ → „🔑 2. ადმინის პირადი კოდით“ → ჩაწერეთ კოდი.`;
+  }
+
   function renderAdminUsersList() {
     refreshAdminCongLists();
     const users = cachedAdminUsers || [];
@@ -7556,10 +7575,19 @@
       });
     }
 
+    const uq = adminUserSearchInput ? adminUserSearchInput.value.trim().toLowerCase() : '';
     const filtered = congFiltered.filter(u => {
-      if (adminUserFilter === 'pending') return !u.blocked && !isRowApproved(u);
-      if (adminUserFilter === 'approved') return !u.blocked && isRowApproved(u);
-      if (adminUserFilter === 'blocked') return Boolean(u.blocked);
+      if (adminUserFilter === 'pending' && (u.blocked || isRowApproved(u))) return false;
+      if (adminUserFilter === 'approved' && (u.blocked || !isRowApproved(u))) return false;
+      if (adminUserFilter === 'blocked' && !u.blocked) return false;
+      if (uq) {
+        const uName = ((u.profile && u.profile.name) || '').toLowerCase();
+        const uEmail = (u.email || '').toLowerCase();
+        const uPhone = ((u.profile && u.profile.phone) || '').toLowerCase();
+        const uCode = extractPersonalCodeFromEmail(u.email).toLowerCase();
+        const hay = `${uName} ${uEmail} ${uPhone} ${uCode} ${uCode.replace(/-/g, '')}`;
+        if (!hay.includes(uq)) return false;
+      }
       return true;
     });
 
@@ -7632,11 +7660,27 @@
       const previewBtn = amISuperAdmin
         ? `<button class="btn btn-sm btn-secondary" type="button" data-preview-uid="${u.uid}" title="ნახვა, რას დაინახავს ეს მომხმარებელი">👁️</button>`
         : '';
+      const pCode = extractPersonalCodeFromEmail(u.email);
+      const pCodeMsg = pCode ? formatCodeShareMsg(name, pCode, congName) : '';
+      const pCodeEnc = pCode ? encodeURIComponent(pCodeMsg) : '';
+      const pCodeRowHtml = pCode
+        ? `<div style="margin-top:4px; display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+             <span class="state-badge running">🔑 ${escapeHtml(pCode)}</span>
+             <button class="btn btn-sm btn-secondary" type="button" data-copy-pcode="${escapeHtml(pCodeMsg)}" style="padding:2px 7px; font-size:0.75rem;" title="კოდის კოპირება">📋 კოპირება</button>
+             <a class="btn btn-sm btn-success" href="https://wa.me/?text=${pCodeEnc}" target="_blank" rel="noopener" style="padding:2px 7px; font-size:0.75rem; text-decoration:none;">💬 WA</a>
+             <a class="btn btn-sm btn-secondary" href="viber://forward?text=${pCodeEnc}" style="padding:2px 7px; font-size:0.75rem; text-decoration:none;">🟣 Viber</a>
+           </div>`
+        : '';
+      const phoneLoginMatch = String(u.email || '').match(/^p(\d+)@chemi-msaxureba\.app$/i);
+      const loginSubText = pCode
+        ? 'კოდით შესული'
+        : (phoneLoginMatch ? `📱 ტელ. რეგისტრაცია (${phoneLoginMatch[1]})` : (u.email || ''));
       return `
         <div class="admin-row">
           <div>
             <div class="admin-row-title">${escapeHtml(name)}${roleBadge}${statusBadge}${congBadge}</div>
-            <div class="admin-row-sub">${escapeHtml(u.email || '')}${phoneHtml}</div>
+            <div class="admin-row-sub">${escapeHtml(loginSubText)}${phoneHtml}</div>
+            ${pCodeRowHtml}
             ${permsRow}
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
@@ -7648,6 +7692,19 @@
           </div>
         </div>`;
     }).join('');
+
+    els.adminUsersList.querySelectorAll('[data-copy-pcode]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const msg = btn.dataset.copyPcode || '';
+        if (!msg) return;
+        try {
+          await navigator.clipboard.writeText(msg);
+          showToast('კოდი დაკოპირდა 📋✓');
+        } catch {
+          prompt('დააკოპირეთ კოდი:', msg);
+        }
+      });
+    });
 
     els.adminUsersList.querySelectorAll('[data-cong-uid]').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -7860,6 +7917,7 @@
   const genCodeText = document.getElementById('adminGenCodeText');
   const genCodeCopyBtn = document.getElementById('adminGenCodeCopyBtn');
   const genCodeWaBtn = document.getElementById('adminGenCodeWaBtn');
+  const genCodeViberBtn = document.getElementById('adminGenCodeViberBtn');
   let latestPersonalCodeMsg = '';
 
   if (genCodeBtn && genCodeResult && genCodeText) {
@@ -7869,11 +7927,11 @@
         : `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       const labelName = genCodeNameInput ? genCodeNameInput.value.trim() : '';
       const cong = (state.congName || (window.CloudSync && window.CloudSync.getActiveCongregation && window.CloudSync.getActiveCongregation()) || '').trim();
-      const base = `${window.location.origin}${window.location.pathname}`;
-      const link = cong ? `${base}?cong=${encodeURIComponent(cong)}&v=221` : `${base}?v=221`;
-      latestPersonalCodeMsg = `${labelName ? labelName + ', ' : ''}აი თქვენი პირადი შესვლის კოდი („ჩემი მსახურება“${cong ? ' — ' + cong : ''}):\n\n🔑 კოდი: ${code}\n🔗 ბმული: ${link}\n\nშესვლა: გახსენით ბმული → დააჭირეთ „🔽 თუ Google-ით ვერ შედიხართ“ → „🔑 2. ადმინის პირადი კოდით“ → ჩაწერეთ კოდი.`;
+      latestPersonalCodeMsg = formatCodeShareMsg(labelName, code, cong);
       genCodeText.textContent = code;
-      if (genCodeWaBtn) genCodeWaBtn.href = `https://wa.me/?text=${encodeURIComponent(latestPersonalCodeMsg)}`;
+      const enc = encodeURIComponent(latestPersonalCodeMsg);
+      if (genCodeWaBtn) genCodeWaBtn.href = `https://wa.me/?text=${enc}`;
+      if (genCodeViberBtn) genCodeViberBtn.href = `viber://forward?text=${enc}`;
       genCodeResult.classList.remove('hidden');
       showToast(`კოდი შეიქმნა: ${code} ✓`);
     });
@@ -7909,7 +7967,7 @@
         const emailLine = k.allowedEmail ? ` • 📧 ${escapeHtml(k.allowedEmail)}` : '';
         const claimedBy = k.claimed && k.claimedByEmail ? `<div class="admin-row-sub">👤 გაააქტიურა: ${escapeHtml(k.claimedByEmail)}</div>` : '';
         const appBase = `${window.location.origin}${window.location.pathname}`;
-        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=221\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
+        const inviteMsg = `🏛️ კრება: ${k.congName}\n🔢 კრების ნომერი: ${k.congNumber}\n🔑 1-ჯერადი კოდი: ${displayCode}\n🔗 აპი: ${appBase}?cong=${encodeURIComponent(k.congName)}&v=222\n\nშედით Google-ით და დააჭირეთ „🛡️ კრების ადმინი ვარ — კოდის შეყვანა“.`;
         return `
           <div class="admin-row">
             <div style="min-width:0; flex:1;">
