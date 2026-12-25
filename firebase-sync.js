@@ -295,12 +295,19 @@
     }
   }
 
-  async function signInWithPersonalCode(personalCode) {
+  function normalizeLoginPhoneDigits(phone) {
+    const d = String(phone || '').replace(/\D+/g, '');
+    return d.length > 9 ? d.slice(-9) : d;
+  }
+
+  async function signInWithPersonalCode(personalCode, phone = '') {
     if (!auth) throw new Error('Firebase არ არის კონფიგურირებული');
     const clean = String(personalCode || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const digits = normalizeLoginPhoneDigits(phone);
+    if (digits.length < 6) throw new Error('ჩაწერეთ თქვენი ტელეფონის ნომერი');
     if (clean.length < 4) throw new Error('კოდი მინიმუმ 4 ლათინური სიმბოლო/ციფრი უნდა იყოს');
-    const synthEmail = `c_${clean.toLowerCase()}@chemi-msaxureba.app`;
-    const synthPass = `msx_${clean}_2026`;
+    const synthEmail = `pc_${digits}_${clean.toLowerCase()}@chemi-msaxureba.app`;
+    const synthPass = `msx_${digits}_${clean}_2026`;
     try {
       return await auth.signInWithEmailAndPassword(synthEmail, synthPass);
     } catch (err) {

@@ -670,8 +670,9 @@
             <button class="btn btn-sm btn-secondary" type="submit">📱 შესვლა / რეგისტრაცია</button>
           </form>
           <form id="welcomePersonalCodeForm" style="display:flex; flex-direction:column; gap:6px; padding-bottom:10px; border-bottom:1px dashed var(--border);">
-            <div style="font-weight:700; font-size:0.86rem;">🔑 2. ადმინის პირადი კოდით</div>
-            <input id="welcomePersonalCodeInput" type="text" placeholder="ჩაწერეთ კოდი (მინ. 4 სიმბოლო)" required>
+            <div style="font-weight:700; font-size:0.86rem;">🔑 2. ადმინის პირადი კოდით (ტელეფონზე მიბმული)</div>
+            <input id="welcomePersonalCodePhoneInput" type="tel" placeholder="თქვენი ტელეფონი (მაგ: 599 12 34 56)" required>
+            <input id="welcomePersonalCodeInput" type="text" placeholder="ჩაწერეთ კოდი (მაგ: K7M9-P4X2)" required>
             <button class="btn btn-sm btn-secondary" type="submit">🔑 კოდით შესვლა</button>
           </form>
           <form id="welcomeMagicLinkForm" style="display:flex; flex-direction:column; gap:6px;">
@@ -1461,9 +1462,10 @@
 
         <!-- 1-Click Free Personal Login Code Generator -->
         <div class="admin-create-card" style="margin-bottom: 12px; padding: 10px 12px;">
-          <div class="admin-sub-heading" style="margin-bottom: 6px;">🔑 პირადი შესვლის კოდის შექმნა (ვისაც Google არ აქვს)</div>
+          <div class="admin-sub-heading" style="margin-bottom: 6px;">🔑 პირადი შესვლის კოდის შექმნა (ტელეფონზე მიბმული)</div>
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-            <input id="adminGenCodeNameInput" type="text" placeholder="სახელი (მაგ: ნინო) — არასავალდ." style="flex:1; min-width:140px;">
+            <input id="adminGenCodeNameInput" type="text" placeholder="სახელი (მაგ: ნინო)" style="flex:1; min-width:120px;">
+            <input id="adminGenCodePhoneInput" type="tel" placeholder="ტელეფონი (მაგ: 599 12 34 56)" style="flex:1; min-width:140px;">
             <button id="adminGenPersonalCodeBtn" class="btn btn-sm btn-primary" type="button">🎲 კოდის შექმნა</button>
           </div>
           <div id="adminGenCodeResult" class="hidden" style="margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35);">
@@ -1821,9 +1823,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=222"></script>
+  <script src="./firebase-sync.js?v=223"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=222"></script>
+  <script src="./app.js?v=223"></script>
 </body>
 </html>
