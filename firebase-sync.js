@@ -140,6 +140,11 @@
     }
     auth = firebase.auth();
     db = firebase.firestore();
+    try {
+      if (firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence) {
+        auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+      }
+    } catch {}
     auth.getRedirectResult().catch(() => {});
     // Finish Magic Link (passwordless email link) sign-in if present
     try {

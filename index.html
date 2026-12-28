@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./styles.css?v=199">
+  <link rel="stylesheet" href="./styles.css?v=225">
 </head>
 <body>
   <div id="publisherPreviewBanner" class="pub-preview-banner hidden">
@@ -792,12 +792,16 @@
         <input id="progWeekTitle" type="text" placeholder="თვე და რიცხვი" style="flex:1; min-width:90px; padding:6px 8px; border-radius:8px; border:1.5px solid var(--primary); background:var(--surface-alt); color:var(--text); font-size:0.84rem; font-weight:700;">
         <div style="position:relative; display:inline-flex;">
           <button id="progCalendarBtn" class="icon-btn" type="button" title="კალენდრიდან არჩევა">📅</button>
-          <input id="progWeekDatePicker" type="date" aria-label="კალენდრიდან არჩევა" style="position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; z-index:2;">
+          <input id="progWeekDatePicker" type="date" aria-label="კალენდრიდან არჩევა" style="position:absolute; right:0; top:0; width:1px; height:1px; opacity:0; pointer-events:none;">
         </div>
         <button id="closeProgramModalBtn" class="icon-btn" type="button">✕</button>
       </div>
       <form id="programForm">
         <div id="progMidweekEditWrap">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:10px; padding:8px 10px; border-radius:10px; background:rgba(59,130,246,0.08); border:1.5px solid rgba(59,130,246,0.35);">
+            <label for="progOpeningSongInput" style="font-size:0.84rem; font-weight:700; white-space:nowrap;">🎵 დასაწყისის სიმღერა:</label>
+            <input id="progOpeningSongInput" type="text" inputmode="numeric" maxlength="40" placeholder="მაგ: 119" style="flex:1; min-width:70px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.86rem; font-weight:700;">
+          </div>
           <div class="prog-sec-head">
             <span class="prog-section-label" style="margin:0;">📋 დასაწყისი (თავმჯდომარე / ლოცვა)</span>
             <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="top">+ დამატება</button>
@@ -820,7 +824,15 @@
             <span class="prog-section-label" style="margin:0; color:#b91c1c;">❤️ ქრისტიანული ცხოვრება</span>
             <button class="btn btn-sm btn-secondary" type="button" data-add-prog-sec="living">+ დამატება</button>
           </div>
+          <div style="display:flex; align-items:center; gap:8px; margin:8px 0 6px; padding:7px 10px; border-radius:10px; background:rgba(220,38,38,0.07); border:1.5px solid rgba(220,38,38,0.3);">
+            <label for="progMiddleSongInput" style="font-size:0.84rem; font-weight:700; white-space:nowrap;">🎵 შუა სიმღერა:</label>
+            <input id="progMiddleSongInput" type="text" inputmode="numeric" maxlength="40" placeholder="მაგ: 120" style="flex:1; min-width:70px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.86rem; font-weight:700;">
+          </div>
           <div id="progLivingList" class="prog-dyn-list"></div>
+          <div style="display:flex; align-items:center; gap:8px; margin:6px 0 8px; padding:7px 10px; border-radius:10px; background:rgba(59,130,246,0.08); border:1.5px solid rgba(59,130,246,0.35);">
+            <label for="progClosingSongInput" style="font-size:0.84rem; font-weight:700; white-space:nowrap;">🎵 დაბოლოების სიმღერა:</label>
+            <input id="progClosingSongInput" type="text" inputmode="numeric" maxlength="40" placeholder="მაგ: 135" style="flex:1; min-width:70px; padding:6px 8px; border-radius:8px; border:1px solid var(--border); background:var(--surface); color:var(--text); font-size:0.86rem; font-weight:700;">
+          </div>
         </div>
 
         <div id="progWeekendEditWrap">
@@ -1823,9 +1835,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="./firebase-config.js"></script>
-  <script src="./firebase-sync.js?v=224"></script>
+  <script src="./firebase-sync.js?v=225"></script>
   <script src="./songs-ka.js?v=196"></script>
   <script src="./field-groups-seed.js?v=196"></script>
-  <script src="./app.js?v=224"></script>
+  <script src="./app.js?v=225"></script>
 </body>
 </html>

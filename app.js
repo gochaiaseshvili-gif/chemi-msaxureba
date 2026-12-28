@@ -3589,7 +3589,38 @@
     e.target.value = '';
   });
 
+  const SAVED_PHONE_KEY = 'chemi_msaxureba_saved_phone';
+  function getSavedPhone() {
+    try {
+      return String(localStorage.getItem(SAVED_PHONE_KEY) || '').trim();
+    } catch {
+      return '';
+    }
+  }
+  function setSavedPhone(phone) {
+    const clean = String(phone || '').trim().slice(0, 40);
+    if (!clean) return;
+    try { localStorage.setItem(SAVED_PHONE_KEY, clean); } catch {}
+  }
+  function extractPhoneFromEmail(email) {
+    const em = String(email || '').trim().toLowerCase();
+    const mPc = em.match(/^pc_(\d{6,})_[a-z0-9]+@chemi-msaxureba\.app$/);
+    if (mPc) return mPc[1];
+    const mPin = em.match(/^p(\d{6,})@chemi-msaxureba\.app$/);
+    if (mPin) return mPin[1];
+    return '';
+  }
+  function prefillWelcomePhoneInputs() {
+    const ph = String((state.profile && state.profile.phone) || getSavedPhone() || '').trim();
+    if (!ph) return;
+    const codePhEl = document.getElementById('welcomePersonalCodePhoneInput');
+    const pinPhEl = document.getElementById('welcomePhoneInput');
+    if (codePhEl && !codePhEl.value.trim()) codePhEl.value = ph;
+    if (pinPhEl && !pinPhEl.value.trim()) pinPhEl.value = ph;
+  }
+
   // Welcome Modal for First-Time Users
+  prefillWelcomePhoneInputs();
   if (!state.profile.name) {
     els.welcomeModal.classList.remove('hidden');
   }
@@ -4509,69 +4540,359 @@
           if (t.includes('მრწამს')) return 'mw-grp-green';
           return '';
         };
-        const renderMwSection = (rows) => {
+        const isChairOrPrayerLabel = (s) => /თავმჯდომარე|ლოცვა|სიღრმეები|მოხსენება/i.test(normMwLbl(s));
+        const renderMwSection = (rows, isMinistry = false) => {
           const list = Array.isArray(rows) ? rows : [];
           const html = [];
           for (let i = 0; i < list.length; i++) {
             const r = list[i];
-            const effRoom = r.room || (r.purple ? 'class2' : '');
+            const isChairPrayer = isChairOrPrayerLabel(r.label);
+            const effRoom = isChairPrayer ? '' : (r.room || (r.purple ? 'class2' : ''));
             const effColor = r.color || (r.purple ? 'purple' : '');
             const colorCls = ROW_COLOR_CLASS[effColor] || '';
             const nxt = list[i + 1];
-            const nxtRoom = nxt ? (nxt.room || (nxt.purple ? 'class2' : '')) : '';
-            const sameLbl = nxt && normMwLbl(r.label) && normMwLbl(r.label) === normMwLbl(nxt.label);
+            const nxtIsChairPrayer = nxt ? isChairOrPrayerLabel(nxt.label) : false;
+            const nxtRoom = (nxt && !nxtIsChairPrayer) ? (nxt.room || (nxt.purple ? 'class2' : '')) : '';
+            const sameLbl = nxt && !isChairPrayer && normMwLbl(r.label) && normMwLbl(r.label) === normMwLbl(nxt.label);
 
             // Merge consecutive Class 1 + Class 2 rows with the same assignment label into one unified cell
             if (sameLbl && ((effRoom === 'class1' && nxtRoom === 'class2') || (effRoom === 'class2' && nxtRoom === 'class1'))) {
               const c1 = effRoom === 'class1' ? r : nxt;
               const c2 = effRoom === 'class2' ? r : nxt;
+              const isHiddenPair = isMinistry && c1.hidden && c2.hidden;
+              if (isHiddenPair && !canQuickEditProg) {
+                i++;
+                continue;
+              }
               const c1Color = ROW_COLOR_CLASS[c1.color || (c1.purple ? 'purple' : '')] || '';
               const c2Color = ROW_COLOR_CLASS[c2.color || (c2.purple ? 'purple' : '')] || 'mw-purple';
               const heading = stripTrailColon(c1.label || c2.label);
-              const grpCls = getAssignGroupCls(heading);
-              html.push(`
-                <div class="mw-row mw-grouped-row ${grpCls}">
-                  <div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>
-                  <div class="mw-class-line ${c1Color}"><span class="mw-class-lbl">პირველი კლასი:</span> ${escapeHtml((c1.value || '').trim())}</div>
-                  <div class="mw-class-line ${c2Color}"><span class="mw-class-lbl">მეორე კლასი:</span> ${escapeHtml((c2.value || '').trim())}</div>
-                </div>`);
+              const isBibleRead = /ბიბლიის კითხვა/i.test(heading);
+              const grpCls = c1.cardColor ? `mw-grp-${c1.cardColor}` : (isBibleRead ? 'mw-grp-blue' : getAssignGroupCls(heading));
+              if (isMinistry || isBibleRead) {
+                const c1v1 = (c1.value || '').trim();
+                const c1v2 = (c1.partner || '').trim();
+                const c2v1 = (c2.value || '').trim();
+                const c2v2 = (c2.partner || '').trim();
+                const pairCls = isBibleRead ? 'mw-ministry-pair mw-ministry-single' : 'mw-ministry-pair';
+                const cellHtml = (v1, v2) => isBibleRead
+                  ? `<div class="mw-ministry-cell">${v1 ? escapeHtml(v1) : '<span class="mw-cell-empty">—</span>'}</div>`
+                  : `<div class="mw-ministry-cell">${v1 ? escapeHtml(v1) : '<span class="mw-cell-empty">—</span>'}</div>
+                     <div class="mw-ministry-cell">${v2 ? escapeHtml(v2) : '<span class="mw-cell-empty">—</span>'}</div>`;
+                html.push(`
+                  <div class="mw-row mw-grouped-row mw-ministry-card ${grpCls} ${isHiddenPair ? 'prog-pair-hidden' : ''}">
+                    <div class="mw-assign-heading"><strong>${escapeHtml(heading)}</strong>${isHiddenPair ? ' <span style="font-size:0.7rem;opacity:0.8;">(დამალულია)</span>' : ''}${quickEditBtn(isMinistry ? 'ministry' : 'treasures', heading, 'dual')}</div>
+                    <div class="mw-ministry-grid">
+                      <div class="mw-ministry-class-block ${c1Color}">
+                        <div class="mw-ministry-class-lbl">პირველი კლასი</div>
+                        <div class="${pairCls}">
+                          ${cellHtml(c1v1, c1v2)}
+                        </div>
+                      </div>
+                      <div class="mw-ministry-class-block mw-ministry-class-2 ${c2Color}">
+                        <div class="mw-ministry-class-lbl">მეორე კლასი</div>
+                        <div class="${pairCls}">
+                          ${cellHtml(c2v1, c2v2)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>`);
+              } else {
+                html.push(`
+                  <div class="mw-row mw-grouped-row ${grpCls}">
+                    <div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>
+                    <div class="mw-class-line ${c1Color}"><span class="mw-class-lbl">პირველი კლასი:</span> ${escapeHtml((c1.value || '').trim())}</div>
+                    <div class="mw-class-line ${c2Color}"><span class="mw-class-lbl">მეორე კლასი:</span> ${escapeHtml((c2.value || '').trim())}</div>
+                  </div>`);
+              }
               i++;
               continue;
             }
 
             if (effRoom === 'class1' || effRoom === 'class2') {
+              const isHiddenSingle = isMinistry && Boolean(r.hidden);
+              if (isHiddenSingle && !canQuickEditProg) continue;
               const heading = stripTrailColon(r.label);
-              const classLbl = effRoom === 'class1' ? 'პირველი კლასი:' : 'მეორე კლასი:';
+              const classLbl = effRoom === 'class1' ? 'პირველი კლასი' : 'მეორე კლასი';
               const lineColor = colorCls || (effRoom === 'class2' ? 'mw-purple' : '');
-              const grpCls = getAssignGroupCls(heading);
-              html.push(`
-                <div class="mw-row mw-grouped-row ${grpCls}">
-                  ${heading ? `<div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>` : ''}
-                  <div class="mw-class-line ${lineColor}"><span class="mw-class-lbl">${classLbl}</span> ${escapeHtml((r.value || '').trim())}</div>
-                </div>`);
+              const grpCls = r.cardColor ? `mw-grp-${r.cardColor}` : getAssignGroupCls(heading);
+              if (isMinistry) {
+                const v1 = (r.value || '').trim();
+                const v2 = (r.partner || '').trim();
+                const hiddenBadge = isHiddenSingle ? ' <span style="font-size:0.7rem;opacity:0.8;">(დამალულია)</span>' : '';
+                html.push(`
+                  <div class="mw-row mw-grouped-row mw-ministry-card ${grpCls} ${isHiddenSingle ? 'prog-pair-hidden' : ''}">
+                    ${heading ? `<div class="mw-assign-heading"><strong>${escapeHtml(heading)}</strong>${hiddenBadge}${quickEditBtn(isMinistry ? 'ministry' : 'treasures', heading, 'dual')}</div>` : ''}
+                    <div class="mw-ministry-grid">
+                      <div class="mw-ministry-class-block ${effRoom === 'class2' ? 'mw-ministry-class-2' : ''} ${lineColor}">
+                        <div class="mw-ministry-class-lbl">${classLbl}</div>
+                        <div class="mw-ministry-pair">
+                          <div class="mw-ministry-cell">${v1 ? escapeHtml(v1) : '<span class="mw-cell-empty">—</span>'}</div>
+                          <div class="mw-ministry-cell">${v2 ? escapeHtml(v2) : '<span class="mw-cell-empty">—</span>'}</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>`);
+              } else {
+                html.push(`
+                  <div class="mw-row mw-grouped-row ${grpCls}">
+                    ${heading ? `<div class="mw-assign-heading"><strong>• ${escapeHtml(heading)}</strong></div>` : ''}
+                    <div class="mw-class-line ${lineColor}"><span class="mw-class-lbl">${classLbl}:</span> ${escapeHtml((r.value || '').trim())}</div>
+                  </div>`);
+              }
               continue;
             }
 
+            if (isMinistry && r.hidden) continue;
             const lbl = r.label ? `<strong>• ${escapeHtml(r.label)}</strong> ` : '• ';
-            html.push(`<div class="mw-row ${colorCls}">${lbl}${escapeHtml(r.value || '')}</div>`);
+            let valHtml = escapeHtml(r.value || '');
+            if (String(r.label || '').includes('სიმღერა')) {
+              const m = String(r.value || '').match(/\d+/);
+              const track = m ? parseInt(m[0], 10) : 0;
+              const songUrl = getSongVideoUrl(r.value);
+              if (songUrl) {
+                const raw = String(r.value || '').trim();
+                const title = (window.SONG_TITLES_KA && window.SONG_TITLES_KA[track]) || '';
+                const isJustNumber = /^(?:სიმღერა\s*)?\d+\.?$/i.test(raw);
+                const labelText = (title && isJustNumber) ? `${raw} — ${title}` : raw;
+                valHtml = `<a class="wt-song-link" href="${escapeHtml(songUrl)}" target="_blank" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">🎵 ${escapeHtml(labelText)}</a>`;
+              }
+            }
+            html.push(`<div class="mw-row ${colorCls}">${lbl}${valHtml}</div>`);
           }
           return html.join('');
         };
+        const canQuickEditProg = Boolean(window.CloudSync && (
+          window.CloudSync.isSuperAdmin() ||
+          (window.CloudSync.isAdmin() && window.CloudSync.hasPerm && (window.CloudSync.hasPerm('lifeMinistry') || window.CloudSync.hasPerm('congregation')))
+        ));
+        const quickEditBtn = (secKey, lblText, mode = 'single') => canQuickEditProg
+          ? `<button type="button" class="mw-quick-edit-btn" data-qe-sec="${secKey}" data-qe-lbl="${escapeHtml(lblText)}" data-qe-mode="${mode}" title="სწრაფი ჩასწორება">✏️</button>`
+          : '';
+        const formatMidweekSongVal = (lbl, val) => {
+          if (String(lbl || '').includes('სიმღერა')) {
+            const m = String(val || '').match(/\d+/);
+            const track = m ? parseInt(m[0], 10) : 0;
+            const songUrl = getSongVideoUrl(val);
+            if (songUrl) {
+              const raw = String(val || '').trim();
+              const title = (window.SONG_TITLES_KA && window.SONG_TITLES_KA[track]) || '';
+              const isJustNumber = /^(?:სიმღერა\s*)?\d+\.?$/i.test(raw);
+              const labelText = (title && isJustNumber) ? `${raw} — ${title}` : raw;
+              return `<a class="wt-song-link" href="${escapeHtml(songUrl)}" target="_blank" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">🎵 ${escapeHtml(labelText)}</a>`;
+            }
+          }
+          return escapeHtml(val || '');
+        };
+        const treasuresList = Array.isArray(sec.treasures) ? sec.treasures : [];
+        const isTopSummaryRow = (r) => /მოხსენება|სიღრმეები/i.test(normMwLbl(r && r.label));
+        const topTalks = treasuresList.filter(isTopSummaryRow);
+        const treasuresRest = treasuresList.filter(r => !isTopSummaryRow(r));
+        const topCombined = [...(Array.isArray(sec.top) ? sec.top : []), ...topTalks];
+        const renderTop2x2 = (rows) => rows.map(r => {
+          const effColor = r.color || (r.purple ? 'purple' : '');
+          const colorCls = ROW_COLOR_CLASS[effColor] || '';
+          let rawLbl = String(r.label || '').trim();
+          if (/მოხსენება/i.test(rawLbl) && !/საუნჯე/i.test(rawLbl)) {
+            rawLbl = `ღვთის სიტყვის საუნჯე — ${rawLbl}`;
+          }
+          const lbl = rawLbl ? `<strong>• ${escapeHtml(rawLbl)}</strong> ` : '• ';
+          return `<div class="mw-row mw-top-cell ${colorCls}">${lbl}${formatMidweekSongVal(r.label, r.value)}${quickEditBtn('top_or_tr', r.label || '', 'single')}</div>`;
+        }).join('');
+        const openingSongRaw = String(p.openingSong || '').trim();
+        let headerSongHtml = '';
+        const openingSongEditBtn = canQuickEditProg
+          ? `<button type="button" class="mw-quick-edit-btn mw-song-edit-btn" data-qe-song="openingSong" data-qe-song-title="დასაწყისის სიმღერა" title="სიმღერის ნომრის შეცვლა">✏️</button>`
+          : '';
+        if (openingSongRaw) {
+          const sm = openingSongRaw.match(/\d+/);
+          const sTrack = sm ? parseInt(sm[0], 10) : 0;
+          const sUrl = getSongVideoUrl(openingSongRaw);
+          const sTitle = (window.SONG_TITLES_KA && window.SONG_TITLES_KA[sTrack]) || '';
+          const sLabel = sTitle ? `სიმღერა 🎵 ${sTrack} — ${sTitle}` : `სიმღერა 🎵 ${openingSongRaw}`;
+          const pillHtml = sUrl
+            ? `<a class="mw-header-song-link" href="${escapeHtml(sUrl)}" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">${escapeHtml(sLabel)}</a>`
+            : `<span class="mw-header-song-link">${escapeHtml(sLabel)}</span>`;
+          headerSongHtml = `<span style="display:inline-flex;align-items:center;gap:4px;">${pillHtml}${openingSongEditBtn}</span>`;
+        } else if (canQuickEditProg) {
+          headerSongHtml = `<span style="display:inline-flex;align-items:center;gap:4px;"><span class="mw-header-song-link">🎵 სიმღერა</span>${openingSongEditBtn}</span>`;
+        }
+        const minList = Array.isArray(sec.ministry) ? sec.ministry : [];
+        const leftMinistry = [];
+        const rightMinistry = [];
+        for (let i = 0; i < minList.length; i++) {
+          const cur = minList[i];
+          const nxt = minList[i + 1];
+          const curLbl = normMwLbl(cur && cur.label);
+          const samePair = nxt && curLbl && curLbl === normMwLbl(nxt.label);
+          const goLeft = /საუბრის წამოწყება|ინტერესის გაღვივება|ინტერესის გამოვლენა/i.test(curLbl);
+          const target = goLeft ? leftMinistry : rightMinistry;
+          target.push(cur);
+          if (samePair) {
+            target.push(nxt);
+            i++;
+          }
+        }
+        const leftMinHtml = renderMwSection(leftMinistry, true);
+        const rightMinHtml = renderMwSection(rightMinistry, true);
+        const isBibleReadRow = (r) => /ბიბლიის კითხვა/i.test(normMwLbl(r && r.label));
+        const bibleReadRows = treasuresRest.filter(isBibleReadRow);
+        const treasuresOther = treasuresRest.filter(r => !isBibleReadRow(r));
+        let bibleReadFullHtml = '';
+        const wkLink = (p.link && /^https?:\/\//i.test(p.link.trim())) ? p.link.trim() : '';
+        const wrapWkLink = (textHtml, specificUrl = '') => {
+          const u = (specificUrl && /^https?:\/\//i.test(specificUrl.trim())) ? specificUrl.trim() : wkLink;
+          return u ? `<a class="mw-wk-link" href="${escapeHtml(u)}" rel="noopener" title="გახსნა JW Library-ში">${textHtml}</a>` : textHtml;
+        };
+        if (bibleReadRows.length > 0) {
+          const brC1 = bibleReadRows.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class1') || bibleReadRows[0];
+          const brC2 = bibleReadRows.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class2') || bibleReadRows[1] || null;
+          const v1 = brC1 ? (brC1.value || '').trim() : '';
+          const v2 = brC2 ? (brC2.value || '').trim() : '';
+          bibleReadFullHtml = `
+            <div class="mw-row mw-grouped-row mw-ministry-card mw-grp-blue mw-bible-full">
+              <div class="mw-assign-heading"><strong>${wrapWkLink('ბიბლიის კითხვა')}</strong>${quickEditBtn('treasures', 'ბიბლიის კითხვა', 'bible')}</div>
+              <div class="mw-bible-cols">
+                <div class="mw-ministry-class-block">
+                  <div class="mw-ministry-class-lbl">პირველი კლასი</div>
+                  <div class="mw-ministry-pair mw-ministry-single">
+                    <div class="mw-ministry-cell">${v1 ? escapeHtml(v1) : '<span class="mw-cell-empty">—</span>'}</div>
+                  </div>
+                </div>
+                <div class="mw-ministry-class-block mw-ministry-class-2 mw-purple">
+                  <div class="mw-ministry-class-lbl">მეორე კლასი</div>
+                  <div class="mw-ministry-pair mw-ministry-single">
+                    <div class="mw-ministry-cell">${v2 ? escapeHtml(v2) : '<span class="mw-cell-empty">—</span>'}</div>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        }
+        const buildSongSplitRow = (rawVal, fieldKey, titleLabel) => {
+          const raw = String(rawVal || '').trim();
+          const editBtn = canQuickEditProg
+            ? `<button type="button" class="mw-quick-edit-btn mw-song-edit-btn" data-qe-song="${fieldKey}" data-qe-song-title="${titleLabel}" title="სიმღერის ნომრის შეცვლა">✏️</button>`
+            : '';
+          if (!raw) {
+            if (!canQuickEditProg) return '';
+            return `<div class="mw-row mw-living-row"><div class="mw-living-lbl"><strong>• სიმღერა:</strong></div><div class="mw-living-val"><span class="muted-small">—</span>${editBtn}</div></div>`;
+          }
+          const m = raw.match(/\d+/);
+          const trk = m ? parseInt(m[0], 10) : 0;
+          const url = getSongVideoUrl(raw);
+          const t = (window.SONG_TITLES_KA && window.SONG_TITLES_KA[trk]) || '';
+          const num = trk || raw;
+          const leftLbl = `• სიმღერა ${num}:`;
+          const rightLbl = t ? `🎵 ${t}` : `🎵 სიმღერა ${num}`;
+          const leftHtml = url
+            ? `<a class="wt-song-link" href="${escapeHtml(url)}" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში"><strong>${escapeHtml(leftLbl)}</strong></a>`
+            : `<strong>${escapeHtml(leftLbl)}</strong>`;
+          const rightHtml = url
+            ? `<a class="wt-song-link" href="${escapeHtml(url)}" rel="noopener" title="სიმღერის ვიდეოს გახსნა JW Library-ში">${escapeHtml(rightLbl)}</a>`
+            : escapeHtml(rightLbl);
+          return `<div class="mw-row mw-living-row"><div class="mw-living-lbl">${leftHtml}</div><div class="mw-living-val">${rightHtml}${editBtn}</div></div>`;
+        };
+        const middleSongRowHtml = buildSongSplitRow(p.middleSong, 'middleSong', 'შუა სიმღერა');
+        const closingSongRowHtml = buildSongSplitRow(p.closingSong, 'closingSong', 'დაბოლოების სიმღერა');
+        const renderLivingFull = (rows) => {
+          const list = Array.isArray(rows) ? rows : [];
+          let insertedClosing = false;
+          const out = list.map(r => {
+            const effColor = r.color || (r.purple ? 'purple' : '');
+            const colorCls = ROW_COLOR_CLASS[effColor] || '';
+            const rawLbl = String(r.label || '').trim();
+            const partner = String(r.partner || '').trim();
+            const isStudyRow = /ბიბლიის შესწავლა/i.test(rawLbl);
+            const isTopicRow = /თემა|შესწავლა/i.test(rawLbl);
+            const isPrayerRow = /ლოცვა/i.test(rawLbl);
+            const prefix = (isPrayerRow && !insertedClosing && closingSongRowHtml) ? (insertedClosing = true, closingSongRowHtml) : '';
+            const formatLivingTopicVal = (rObj) => {
+              const txt = formatMidweekSongVal(rawLbl, rObj.value);
+              const u = String(rObj.link || '').trim();
+              if (u && /^https?:\/\//i.test(u) && (rObj.value || '').trim()) {
+                return `<a class="wt-song-link" href="${escapeHtml(u)}" target="_blank" rel="noopener" title="გახსნა JW Library-ში">${txt}</a>`;
+              }
+              return txt;
+            };
+            if (isStudyRow) {
+              return `${prefix}
+                <div class="mw-sec-blue-bar">${wrapWkLink('კრების ბიბლიის შესწავლა', r.link)}${quickEditBtn('living', rawLbl, 'livingTopic')}</div>
+                ${(r.value || '').trim() ? `<div class="mw-row mw-living-row ${colorCls}"><div class="mw-living-lbl"><strong>• თემა:</strong></div><div class="mw-living-val">${formatLivingTopicVal(r)}</div></div>` : ''}
+                <div class="mw-row mw-living-row ${colorCls}"><div class="mw-living-lbl"><strong>• ჩამტარებელი:</strong></div><div class="mw-living-val">${escapeHtml(partner || '')}</div></div>`;
+            }
+            if (isTopicRow && partner) {
+              return `${prefix}<div class="mw-row mw-living-row ${colorCls}"><div class="mw-living-lbl"><strong>• ${escapeHtml(rawLbl)}</strong> ${formatLivingTopicVal(r)}</div><div class="mw-living-val"><strong>ჩამტარებელი:</strong> ${escapeHtml(partner)}${quickEditBtn('living', rawLbl, 'livingTopic')}</div></div>`;
+            }
+            const lbl = rawLbl ? `<strong>• ${escapeHtml(rawLbl)}</strong>` : '•';
+            return `${prefix}<div class="mw-row mw-living-row ${colorCls}"><div class="mw-living-lbl">${lbl}</div><div class="mw-living-val">${formatLivingTopicVal(r)}${quickEditBtn('living', rawLbl, isTopicRow ? 'livingTopic' : 'single')}</div></div>`;
+          }).join('');
+          return (!insertedClosing && closingSongRowHtml) ? (out + closingSongRowHtml) : out;
+        };
+        const wkHeaderLink = (p.link && /^https?:\/\//i.test(p.link.trim())) ? p.link.trim() : '';
+        const headerTreasuresEditBtn = canQuickEditProg
+          ? `<button type="button" class="mw-quick-edit-btn mw-wk-link-edit-btn" data-qe-wklink="1" title="კვირის JW ბმულის შეცვლა">✏️</button>`
+          : '';
+        const headerTreasuresHtml = wkHeaderLink
+          ? `<span style="display:inline-flex;align-items:center;gap:4px;"><a class="mw-header-song-link" href="${escapeHtml(wkHeaderLink)}" rel="noopener" title="ღვთის სიტყვის საუნჯე — JW Library">💎 ღვთის სიტყვის საუნჯე</a>${headerTreasuresEditBtn}</span>`
+          : (canQuickEditProg ? `<span style="display:inline-flex;align-items:center;gap:4px;"><span class="mw-header-song-link">💎 ღვთის სიტყვის საუნჯე</span>${headerTreasuresEditBtn}</span>` : '');
+        const weekDateText = (p.weekTitle || 'ცხოვრება და მსახურება').trim();
+        const weekDateEditBtn = canQuickEditProg
+          ? `<button type="button" class="mw-quick-edit-btn mw-date-edit-btn" data-qe-date="1" title="თარიღის შეცვლა">✏️</button>`
+          : '';
+        const centerDateHtml = `<span class="mw-header-date-pill" style="display:inline-flex;align-items:center;gap:4px;"><span>${escapeHtml(weekDateText)}</span>${weekDateEditBtn}</span>`;
+        const minDisplayBlocks = [];
+        for (let i = 0; i < minList.length; i++) {
+          const cur = minList[i];
+          const nxt = minList[i + 1];
+          const curLbl = normMwLbl(cur && cur.label);
+          const samePair = nxt && curLbl && curLbl === normMwLbl(nxt.label);
+          const pairRows = samePair ? [cur, nxt] : [cur];
+          if (samePair) i++;
+          const isHiddenBlk = pairRows.every(x => x && x.hidden);
+          if (isHiddenBlk && !canQuickEditProg) continue;
+          minDisplayBlocks.push(pairRows);
+        }
+        const numberedMinHtml = minDisplayBlocks
+          .map((pairRows, idx) => ({
+            pairRows,
+            ord: (pairRows[0] && Number(pairRows[0].order) > 0) ? Number(pairRows[0].order) : (100 + idx)
+          }))
+          .sort((a, b) => a.ord - b.ord)
+          .map((item, bNum) => {
+            const blockHtml = renderMwSection(item.pairRows, true);
+            const curOrd = (item.pairRows[0] && Number(item.pairRows[0].order) > 0) ? Number(item.pairRows[0].order) : 0;
+            const displayNum = curOrd || (bNum + 1);
+            const rawLblForOrd = stripTrailColon((item.pairRows[0] && item.pairRows[0].label) || '');
+            const ordSelectHtml = canQuickEditProg
+              ? ` <select class="mw-inline-ord-sel" data-ord-lbl="${escapeHtml(rawLblForOrd)}" title="რიგითობა" style="font-size:0.72rem;font-weight:700;padding:1px 4px;border-radius:6px;border:1px solid rgba(15,23,42,0.25);background:#fff;color:#0f172a;vertical-align:middle;">
+                  <option value="0" ${curOrd === 0 ? 'selected' : ''}>ავტო</option>
+                  <option value="1" ${curOrd === 1 ? 'selected' : ''}>1</option>
+                  <option value="2" ${curOrd === 2 ? 'selected' : ''}>2</option>
+                  <option value="3" ${curOrd === 3 ? 'selected' : ''}>3</option>
+                  <option value="4" ${curOrd === 4 ? 'selected' : ''}>4</option>
+                  <option value="5" ${curOrd === 5 ? 'selected' : ''}>5</option>
+                  <option value="6" ${curOrd === 6 ? 'selected' : ''}>6</option>
+                </select>`
+              : '';
+            return blockHtml
+              .replace('<div class="mw-assign-heading"><strong>', `<div class="mw-assign-heading"><strong>${displayNum}. `)
+              .replace('</strong>', `</strong>${ordSelectHtml}`);
+          }).join('');
         blocks.push(`
           <div class="mw-table">
-            <div class="mw-header-blue">${escapeHtml(p.weekTitle || 'ცხოვრება და მსახურება')}</div>
-            <div class="mw-grid">
-              <div class="mw-col-left">
-                ${renderMwSection(sec.top)}
-                <div class="mw-sec-gray">ღვთის სიტყვის საუნჯე</div>
-                ${renderMwSection(sec.treasures)}
-              </div>
-              <div class="mw-col-right">
-                <div class="mw-sec-orange">ქრისტიანული მსახურება</div>
-                ${renderMwSection(sec.ministry) || '<div class="mw-row muted-small">—</div>'}
-                <div class="mw-sec-red">ქრისტიანული ცხოვრება</div>
-                ${renderMwSection(sec.living)}
-              </div>
+            <div class="mw-header-blue mw-header-with-song">
+              ${headerSongHtml || '<span></span>'}
+              ${centerDateHtml}
+              ${headerTreasuresHtml || '<span></span>'}
+            </div>
+            <div class="mw-top-2x2">${renderTop2x2(topCombined)}</div>
+            ${bibleReadFullHtml}
+            ${numberedMinHtml ? `<div class="mw-sec-orange">ქრისტიანული მსახურება</div><div class="mw-grid mw-grid-equal mw-ministry-2col">${numberedMinHtml}</div>` : ''}
+            ${treasuresOther.length ? `<div class="mw-row">${renderMwSection(treasuresOther)}</div>` : ''}
+            <div class="mw-living-full">
+              <div class="mw-sec-red">ქრისტიანული ცხოვრება</div>
+              ${middleSongRowHtml}
+              ${renderLivingFull(sec.living)}
             </div>
           </div>`);
       }
@@ -5790,6 +6111,7 @@
           }
         });
       }
+      const isChairOrPrayerLbl = (s) => /თავმჯდომარე|ლოცვა|სიღრმეები|მოხსენება/i.test(String(s || ''));
       const normalizeMidweekRows = (arr) => {
         if (!Array.isArray(arr)) return [];
         const out = [];
@@ -5797,18 +6119,25 @@
           if (!r) return;
           const v2 = typeof r.value2 === 'string' ? r.value2.trim() : '';
           const effColor = r.color || (r.purple ? 'purple' : '');
-          const effRoom = r.room || (r.purple ? 'class2' : (v2 ? 'class1' : ''));
+          const rawRoom = r.room || (r.purple ? 'class2' : (v2 ? 'class1' : ''));
+          const effRoom = isChairOrPrayerLbl(r.label) ? '' : rawRoom;
           out.push({
             label: r.label || '',
             value: r.value || '',
+            partner: typeof r.partner === 'string' ? r.partner : '',
+            link: typeof r.link === 'string' ? r.link : '',
+            cardColor: typeof r.cardColor === 'string' ? r.cardColor : '',
+            order: Number(r.order) > 0 ? Number(r.order) : 0,
             room: effRoom,
             color: effColor,
-            purple: effColor === 'purple'
+            purple: effColor === 'purple',
+            hidden: Boolean(r.hidden)
           });
-          if (v2) {
+          if (v2 && !isChairOrPrayerLbl(r.label)) {
             out.push({
               label: r.label || '',
               value: v2,
+              partner: '',
               room: 'class2',
               color: 'purple',
               purple: true
@@ -5819,7 +6148,7 @@
           const cur = out[i];
           const nxt = out[i + 1];
           const normLbl = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
-          if (!cur.room && nxt.room === 'class2' && normLbl(cur.label) && normLbl(cur.label) === normLbl(nxt.label)) {
+          if (!cur.room && !isChairOrPrayerLbl(cur.label) && nxt.room === 'class2' && normLbl(cur.label) && normLbl(cur.label) === normLbl(nxt.label)) {
             cur.room = 'class1';
           }
         }
@@ -5928,6 +6257,7 @@
     ).join('');
 
     const htmlParts = [];
+    const blocks = [];
     for (let idx = 0; idx < rows.length; idx++) {
       const r = rows[idx];
       const effRoom = r.room || (r.purple ? 'class2' : '');
@@ -5936,8 +6266,34 @@
       const nxtRoom = nxt ? (nxt.room || (nxt.purple ? 'class2' : '')) : '';
       const sameLbl = nxt && normProgLbl(r.label) && normProgLbl(r.label) === normProgLbl(nxt.label);
 
-      // Grouped dual-class framed box for easy editing (Class 1 + Class 2 under one heading)
       if (secKey !== 'weekend' && sameLbl && ((effRoom === 'class1' && nxtRoom === 'class2') || (effRoom === 'class2' && nxtRoom === 'class1'))) {
+        blocks.push({ start: idx, end: idx + 1, isPair: true });
+        idx++;
+      } else {
+        blocks.push({ start: idx, end: idx, isPair: false });
+      }
+    }
+
+    for (let bIdx = 0; bIdx < blocks.length; bIdx++) {
+      const blk = blocks[bIdx];
+      const idx = blk.start;
+      const r = rows[idx];
+      const effRoom = r.room || (r.purple ? 'class2' : '');
+      const effColor = r.color || (r.purple ? 'purple' : '');
+      const isFirstBlk = bIdx === 0;
+      const isLastBlk = bIdx === blocks.length - 1;
+      const moveBtnsHtml = secKey === 'ministry'
+        ? `<span class="prog-drag-handle" data-drag-blk="${bIdx}" title="ჩაავლე და გადაიტანე">⋮⋮</span>
+          <div class="prog-move-btns">
+            <button type="button" class="prog-move-btn" data-move-blk="${bIdx}" data-move-dir="-1" title="ზემოთ აწევა" ${isFirstBlk ? 'disabled' : ''}>▲</button>
+            <button type="button" class="prog-move-btn" data-move-blk="${bIdx}" data-move-dir="1" title="ქვემოთ ჩამოწევა" ${isLastBlk ? 'disabled' : ''}>▼</button>
+          </div>`
+        : '';
+
+      // Grouped dual-class framed box for easy editing (Class 1 + Class 2 under one heading)
+      const isMinistrySec = secKey === 'ministry';
+      if (blk.isPair) {
+        const nxtRoom = rows[idx + 1] ? (rows[idx + 1].room || (rows[idx + 1].purple ? 'class2' : '')) : '';
         const i1 = effRoom === 'class1' ? idx : idx + 1;
         const i2 = effRoom === 'class2' ? idx : idx + 1;
         const r1 = rows[i1];
@@ -5947,39 +6303,58 @@
         const p1Cls = c1 ? `mw-row-preview-${c1}` : '';
         const p2Cls = c2 ? `mw-row-preview-${c2}` : 'mw-row-preview-purple';
         const pairHeading = r1.label || r2.label || '';
-        const pairGrpCls = pairHeading.includes('ინტერესის გაღვივება')
+        const isBibleReadPair = /ბიბლიის კითხვა/i.test(pairHeading);
+        const useFramedCards = isMinistrySec || isBibleReadPair;
+        const pairGrpCls = (pairHeading.includes('ინტერესის გაღვივება') || isBibleReadPair)
           ? 'prog-pair-grp-blue'
           : (pairHeading.includes('მრწამს')
             ? 'prog-pair-grp-green'
             : (pairHeading.includes('საუბრის წამოწყება') ? 'prog-pair-grp-amber' : ''));
+        const buildPairInputs = (rowObj) => isMinistrySec
+          ? `<div class="prog-pair-grid">
+              <div class="prog-pair-grid-cell"><input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(rowObj.value || '')}"></div>
+              <div class="prog-pair-grid-cell"><input class="prog-dyn-partner" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(rowObj.partner || '')}"></div>
+            </div>`
+          : `<input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(rowObj.value || '')}">`;
+        const pairHidden = isMinistrySec && Boolean(r1.hidden && r2.hidden);
+        const visToggleHtml = isMinistrySec
+          ? `<label class="prog-pair-vis-toggle" title="გამოჩნდეს პროგრამაში">
+              <input type="checkbox" class="prog-pair-vis-cb" data-vis-idx1="${i1}" data-vis-idx2="${i2}" ${pairHidden ? '' : 'checked'}>
+              <span>${pairHidden ? 'დამალულია' : 'ჩანს'}</span>
+            </label>`
+          : '';
         htmlParts.push(`
-        <div class="prog-pair-box prog-pair-${secKey} ${pairGrpCls}">
+        <div class="prog-pair-box prog-pair-${secKey} ${pairGrpCls} ${pairHidden ? 'prog-pair-hidden' : ''}" data-blk-idx="${bIdx}">
           <div class="prog-pair-head">
+            ${moveBtnsHtml}
+            ${visToggleHtml}
             <input class="prog-pair-label" data-pair-idx1="${i1}" data-pair-idx2="${i2}" type="text" placeholder="დავალების დასახელება" value="${escapeHtml(pairHeading)}">
+            ${(isMinistrySec || isBibleReadPair) ? '<button class="prog-inline-save-icon" type="button" data-inline-save="1" title="შენახვა (დახურვის გარეშე)">💾</button>' : ''}
             <button class="icon-btn" type="button" data-del-prog-pair="${i1},${i2}" style="color:var(--danger);" title="მთლიანი დავალების წაშლა">✕</button>
           </div>
-          <div class="prog-pair-row ${p1Cls}" data-sec="${secKey}" data-idx="${i1}">
-            <div class="prog-pair-main">
-              <span class="prog-pair-badge prog-pair-badge-1">პირველი კლასი</span>
-              <input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r1.value || '')}">
+          <div class="prog-pair-body">
+            <div class="prog-pair-row ${useFramedCards ? 'prog-pair-row-grid prog-pair-class-card prog-pair-class-card-1' : ''} ${p1Cls}" data-sec="${secKey}" data-idx="${i1}">
+              <div class="prog-pair-main">
+                <span class="prog-pair-badge prog-pair-badge-1">პირველი კლასი</span>
+                ${buildPairInputs(r1)}
+              </div>
+              <div class="prog-pair-foot">
+                <div class="prog-color-group">${buildDots(c1)}</div>
+                <button class="prog-mini-del" type="button" data-del-prog-row="${i1}" title="მხოლოდ 1-ლი კლასის წაშლა">✕</button>
+              </div>
             </div>
-            <div class="prog-pair-foot">
-              <div class="prog-color-group">${buildDots(c1)}</div>
-              <button class="prog-mini-del" type="button" data-del-prog-row="${i1}" title="მხოლოდ 1-ლი კლასის წაშლა">✕</button>
-            </div>
-          </div>
-          <div class="prog-pair-row prog-pair-row-2 ${p2Cls}" data-sec="${secKey}" data-idx="${i2}">
-            <div class="prog-pair-main">
-              <span class="prog-pair-badge prog-pair-badge-2">მეორე კლასი</span>
-              <input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r2.value || '')}">
-            </div>
-            <div class="prog-pair-foot">
-              <div class="prog-color-group">${buildDots(c2)}</div>
-              <button class="prog-mini-del" type="button" data-del-prog-row="${i2}" title="მხოლოდ მე-2 კლასის წაშლა">✕</button>
+            <div class="prog-pair-row prog-pair-row-2 ${useFramedCards ? 'prog-pair-row-grid prog-pair-class-card prog-pair-class-card-2' : ''} ${p2Cls}" data-sec="${secKey}" data-idx="${i2}">
+              <div class="prog-pair-main">
+                <span class="prog-pair-badge prog-pair-badge-2">მეორე კლასი</span>
+                ${buildPairInputs(r2)}
+              </div>
+              <div class="prog-pair-foot">
+                <div class="prog-color-group">${buildDots(c2)}</div>
+                <button class="prog-mini-del" type="button" data-del-prog-row="${i2}" title="მხოლოდ მე-2 კლასის წაშლა">✕</button>
+              </div>
             </div>
           </div>
         </div>`);
-        idx++;
         continue;
       }
 
@@ -6005,18 +6380,40 @@
       const valPlaceholder = effRoom === 'class1'
         ? '1-ლი კლასი: სახელი და გვარი'
         : (effRoom === 'class2' ? 'მე-2 კლასი: სახელი და გვარი' : 'სახელი / თემა');
-      const roomBtnsHtml = secKey !== 'weekend'
+      const isRowChairPrayer = /თავმჯდომარე|ლოცვა|სიღრმეები|მოხსენება/i.test(String(r.label || ''));
+      const roomBtnsHtml = (secKey !== 'weekend' && secKey !== 'living' && !isRowChairPrayer)
         ? `<div class="prog-room-group">
             <button type="button" class="prog-room-btn ${effRoom === '' ? 'active' : ''}" data-row-room="" title="კლასის გარეშე">—</button>
             <button type="button" class="prog-room-btn ${effRoom === 'class1' ? 'active' : ''}" data-row-room="class1">პირველი კლასი</button>
             <button type="button" class="prog-room-btn prog-room-btn-2 ${effRoom === 'class2' ? 'active' : ''}" data-row-room="class2">მეორე კლასი</button>
           </div>`
         : '';
+      const isLivingTopic = secKey === 'living' && /თემა|შესწავლა/i.test(String(r.label || ''));
+      const singleValHtml = isMinistrySec
+        ? `<div class="prog-pair-grid prog-pair-grid-single">
+            <div class="prog-pair-grid-cell"><input class="prog-dyn-val" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r.value || '')}"></div>
+            <div class="prog-pair-grid-cell"><input class="prog-dyn-partner" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r.partner || '')}"></div>
+          </div>`
+        : (isLivingTopic
+          ? `<div class="prog-pair-grid prog-pair-grid-single">
+              <div class="prog-pair-grid-cell"><input class="prog-dyn-val" type="text" placeholder="თემა / სათაური" value="${escapeHtml(r.value || '')}"></div>
+              <div class="prog-pair-grid-cell"><input class="prog-dyn-partner" type="text" placeholder="ჩამტარებელი" value="${escapeHtml(r.partner || '')}"></div>
+            </div>`
+          : `<input class="prog-dyn-val" type="text" placeholder="${valPlaceholder}" value="${escapeHtml(r.value || '')}">`);
+      const singleHidden = isMinistrySec && Boolean(r.hidden);
+      const singleVisHtml = isMinistrySec
+        ? `<label class="prog-pair-vis-toggle" title="გამოჩნდეს პროგრამაში">
+            <input type="checkbox" class="prog-row-vis-cb" data-vis-idx="${idx}" ${singleHidden ? '' : 'checked'}>
+            <span>${singleHidden ? 'დამალულია' : 'ჩანს'}</span>
+          </label>`
+        : '';
       htmlParts.push(`${extraBefore}
-      <div class="prog-dyn-row prog-dyn-card ${previewCls} ${roomCardCls}" data-sec="${secKey}" data-idx="${idx}">
+      <div class="prog-dyn-row prog-dyn-card ${previewCls} ${roomCardCls} ${singleHidden ? 'prog-pair-hidden' : ''}" data-sec="${secKey}" data-idx="${idx}" data-blk-idx="${bIdx}">
         <div class="prog-dyn-top">
+          ${moveBtnsHtml}
+          ${singleVisHtml}
           <input class="prog-dyn-label" type="text" placeholder="დასახელება" value="${escapeHtml(r.label || '')}">
-          <input class="prog-dyn-val" type="text" placeholder="${valPlaceholder}" value="${escapeHtml(r.value || '')}">
+          ${singleValHtml}
           <button class="icon-btn" type="button" data-del-prog-row="${idx}" style="color:var(--danger);" title="წაშლა">✕</button>
         </div>
         <div class="prog-dyn-controls">
@@ -6025,7 +6422,23 @@
         </div>
       </div>${extraAfter}`);
     }
+    if (secKey === 'top' || secKey === 'treasures' || secKey === 'living' || secKey === 'weekend') {
+      htmlParts.push(`<div class="prog-sec-inline-save-wrap"><button type="button" class="prog-inline-save-btn" data-inline-save="1">💾 შენახვა (დახურვის გარეშე)</button></div>`);
+    }
     container.innerHTML = htmlParts.join('');
+
+    container.querySelectorAll('[data-inline-save]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        saveProgramDraft(false);
+        const orig = btn.textContent;
+        btn.textContent = orig.includes('შენახვა') ? '✓ შენახულია' : '✓';
+        btn.classList.add('saved');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('saved');
+        }, 1200);
+      });
+    });
 
     const focusProgRowVal = (targetIdx) => {
       const targetEl = container.querySelector(`[data-idx="${targetIdx}"] .prog-dyn-val`);
@@ -6035,7 +6448,123 @@
       }
     };
 
+    // Bind reorder up/down buttons for assignment blocks
+    container.querySelectorAll('[data-move-blk]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const bIdx = parseInt(btn.dataset.moveBlk, 10);
+        const dir = parseInt(btn.dataset.moveDir, 10);
+        const targetIdx = bIdx + dir;
+        if (targetIdx < 0 || targetIdx >= blocks.length) return;
+        const list = draftProgSections[secKey];
+        const blockSlices = blocks.map(b => list.slice(b.start, b.end + 1));
+        const moved = blockSlices[bIdx];
+        blockSlices[bIdx] = blockSlices[targetIdx];
+        blockSlices[targetIdx] = moved;
+        draftProgSections[secKey] = blockSlices.flat();
+        renderProgDynSection(secKey);
+      });
+    });
+
+    // Bind drag-and-drop reorder handle (works on both desktop mouse and mobile touch)
+    if (secKey === 'ministry') {
+      const clearDropHints = () => {
+        container.querySelectorAll('.prog-blk-drop-before, .prog-blk-drop-after, .prog-blk-dragging')
+          .forEach(el => el.classList.remove('prog-blk-drop-before', 'prog-blk-drop-after', 'prog-blk-dragging'));
+      };
+      container.querySelectorAll('[data-drag-blk]').forEach(handle => {
+        handle.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          const fromIdx = parseInt(handle.dataset.dragBlk, 10);
+          const dragEl = handle.closest('[data-blk-idx]');
+          if (!dragEl) return;
+          e.preventDefault();
+          try { handle.setPointerCapture(e.pointerId); } catch {}
+          clearDropHints();
+          dragEl.classList.add('prog-blk-dragging');
+          const startY = e.clientY;
+          let targetIdx = fromIdx;
+          let dropAfter = false;
+
+          const onMove = (ev) => {
+            const dy = ev.clientY - startY;
+            dragEl.style.transform = `translateY(${dy}px) scale(1.02)`;
+            const items = Array.from(container.querySelectorAll(':scope > [data-blk-idx]'));
+            let found = null;
+            for (const item of items) {
+              if (item === dragEl) continue;
+              const rect = item.getBoundingClientRect();
+              if (ev.clientY <= rect.bottom) {
+                found = { item, rect };
+                break;
+              }
+            }
+            items.forEach(el => el.classList.remove('prog-blk-drop-before', 'prog-blk-drop-after'));
+            if (!found) {
+              const others = items.filter(el => el !== dragEl);
+              if (others.length > 0) {
+                const last = others[others.length - 1];
+                targetIdx = parseInt(last.dataset.blkIdx, 10);
+                dropAfter = true;
+                last.classList.add('prog-blk-drop-after');
+              }
+            } else {
+              targetIdx = parseInt(found.item.dataset.blkIdx, 10);
+              const mid = found.rect.top + found.rect.height / 2;
+              dropAfter = ev.clientY > mid;
+              found.item.classList.add(dropAfter ? 'prog-blk-drop-after' : 'prog-blk-drop-before');
+            }
+          };
+
+          const onUp = () => {
+            handle.removeEventListener('pointermove', onMove);
+            handle.removeEventListener('pointerup', onUp);
+            handle.removeEventListener('pointercancel', onUp);
+            dragEl.style.transform = '';
+            clearDropHints();
+            if (targetIdx === fromIdx) return;
+            const list = draftProgSections[secKey];
+            const blockSlices = blocks.map(b => list.slice(b.start, b.end + 1));
+            const [moved] = blockSlices.splice(fromIdx, 1);
+            let insertAt = targetIdx + (dropAfter ? 1 : 0);
+            if (fromIdx < insertAt) insertAt--;
+            insertAt = Math.max(0, Math.min(blockSlices.length, insertAt));
+            if (insertAt === fromIdx) return;
+            blockSlices.splice(insertAt, 0, moved);
+            draftProgSections[secKey] = blockSlices.flat();
+            renderProgDynSection(secKey);
+            const landed = container.querySelector(`:scope > [data-blk-idx="${insertAt}"]`);
+            if (landed) {
+              landed.classList.add('prog-blk-dropped');
+              landed.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              setTimeout(() => landed.classList.remove('prog-blk-dropped'), 900);
+            }
+          };
+
+          handle.addEventListener('pointermove', onMove);
+          handle.addEventListener('pointerup', onUp);
+          handle.addEventListener('pointercancel', onUp);
+        });
+      });
+    }
+
     // Bind grouped dual-class boxes
+    container.querySelectorAll('.prog-pair-vis-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const i1 = parseInt(cb.dataset.visIdx1, 10);
+        const i2 = parseInt(cb.dataset.visIdx2, 10);
+        const hidden = !cb.checked;
+        if (draftProgSections[secKey][i1]) draftProgSections[secKey][i1].hidden = hidden;
+        if (draftProgSections[secKey][i2]) draftProgSections[secKey][i2].hidden = hidden;
+        renderProgDynSection(secKey);
+      });
+    });
+    container.querySelectorAll('.prog-row-vis-cb').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const idx = parseInt(cb.dataset.visIdx, 10);
+        if (draftProgSections[secKey][idx]) draftProgSections[secKey][idx].hidden = !cb.checked;
+        renderProgDynSection(secKey);
+      });
+    });
     container.querySelectorAll('.prog-pair-label').forEach(inp => {
       inp.addEventListener('input', (e) => {
         const i1 = parseInt(inp.dataset.pairIdx1, 10);
@@ -6056,6 +6585,12 @@
       rowEl.querySelector('.prog-dyn-val').addEventListener('input', (e) => {
         draftProgSections[secKey][idx].value = e.target.value;
       });
+      const partnerEl = rowEl.querySelector('.prog-dyn-partner');
+      if (partnerEl) {
+        partnerEl.addEventListener('input', (e) => {
+          draftProgSections[secKey][idx].partner = e.target.value;
+        });
+      }
       rowEl.querySelectorAll('[data-row-color]').forEach(btn => {
         btn.addEventListener('click', () => {
           const color = btn.dataset.rowColor;
@@ -6080,6 +6615,12 @@
       rowEl.querySelector('.prog-dyn-val').addEventListener('input', (e) => {
         draftProgSections[secKey][idx].value = e.target.value;
       });
+      const partnerEl = rowEl.querySelector('.prog-dyn-partner');
+      if (partnerEl) {
+        partnerEl.addEventListener('input', (e) => {
+          draftProgSections[secKey][idx].partner = e.target.value;
+        });
+      }
       rowEl.querySelectorAll('[data-row-room]').forEach(btn => {
         btn.addEventListener('click', () => {
           const room = btn.dataset.rowRoom;
@@ -6149,21 +6690,23 @@
       if (!Array.isArray(draftProgSections[secKey])) draftProgSections[secKey] = [];
       if (secKey === 'ministry') {
         draftProgSections[secKey].push(
-          { label: 'ახალი დავალება:', value: '', room: 'class1', color: '', purple: false },
-          { label: 'ახალი დავალება:', value: '', room: 'class2', color: 'purple', purple: true }
+          { label: 'ახალი დავალება:', value: '', partner: '', room: 'class1', color: '', purple: false },
+          { label: 'ახალი დავალება:', value: '', partner: '', room: 'class2', color: 'purple', purple: true }
         );
       } else {
-        draftProgSections[secKey].push({ label: '', value: '', room: '', color: '', purple: false });
+        draftProgSections[secKey].push({ label: '', value: '', partner: '', room: '', color: '', purple: false });
       }
       renderProgDynSection(secKey);
     });
   });
 
   if (els.progCalendarBtn && els.progWeekDatePicker) {
-    els.progCalendarBtn.addEventListener('click', () => {
+    els.progCalendarBtn.addEventListener('click', (e) => {
+      e.preventDefault();
       if (typeof els.progWeekDatePicker.showPicker === 'function') {
         try { els.progWeekDatePicker.showPicker(); return; } catch {}
       }
+      els.progWeekDatePicker.focus();
       els.progWeekDatePicker.click();
     });
     els.progWeekDatePicker.addEventListener('change', () => {
@@ -6215,6 +6758,12 @@
     }
 
     els.progWeekTitle.value = p.weekTitle || '';
+    const openingSongEl = document.getElementById('progOpeningSongInput');
+    if (openingSongEl) openingSongEl.value = p.openingSong || '';
+    const middleSongEl = document.getElementById('progMiddleSongInput');
+    if (middleSongEl) middleSongEl.value = p.middleSong || '';
+    const closingSongEl = document.getElementById('progClosingSongInput');
+    if (closingSongEl) closingSongEl.value = p.closingSong || '';
     if (els.progWeekendDate) els.progWeekendDate.value = p.weekendDate || '';
     draftProgSections = JSON.parse(JSON.stringify(getProgramSections(p)));
     ['top', 'treasures', 'ministry', 'living', 'weekend'].forEach(renderProgDynSection);
@@ -6236,27 +6785,35 @@
     if (e.target === els.programModal) els.programModal.classList.add('hidden');
   });
 
-  els.programForm.addEventListener('submit', async (e) => {
-    e.preventDefault();
+  function saveProgramDraft(closeModal = true) {
     const cleanSec = {};
     for (const k of ['top', 'treasures', 'ministry', 'living', 'weekend']) {
       cleanSec[k] = (draftProgSections && draftProgSections[k] ? draftProgSections[k] : [])
         .map(r => {
           const color = (r.color || (r.purple ? 'purple' : '')).trim();
-          const room = (r.room || '').trim();
+          const label = (r.label || '').trim();
+          const room = /თავმჯდომარე|ლოცვა|სიღრმეები|მოხსენება/i.test(label) ? '' : (r.room || '').trim();
           return {
-            label: (r.label || '').trim(),
+            label,
             value: (r.value || '').trim(),
+            partner: (r.partner || '').trim(),
+            link: (r.link || '').trim(),
+            cardColor: (r.cardColor || '').trim(),
+            order: Number(r.order) > 0 ? Number(r.order) : 0,
             room,
             color,
-            purple: color === 'purple'
+            purple: color === 'purple',
+            hidden: Boolean(r.hidden)
           };
         })
-        .filter(r => r.label || r.value);
+        .filter(r => r.label || r.value || r.partner);
     }
     state.program = {
       ...state.program,
       weekTitle: els.progWeekTitle.value.trim(),
+      openingSong: (document.getElementById('progOpeningSongInput') ? document.getElementById('progOpeningSongInput').value.trim() : ((state.program && state.program.openingSong) || '')),
+      middleSong: (document.getElementById('progMiddleSongInput') ? document.getElementById('progMiddleSongInput').value.trim() : ((state.program && state.program.middleSong) || '')),
+      closingSong: (document.getElementById('progClosingSongInput') ? document.getElementById('progClosingSongInput').value.trim() : ((state.program && state.program.closingSong) || '')),
       weekendDate: els.progWeekendDate ? els.progWeekendDate.value.trim() : '',
       weekendChairMigrated: true,
       weekendSpeakerMigrated: true,
@@ -6280,9 +6837,413 @@
         progLink: state.program.link
       }).catch(() => {});
     }
-    els.programModal.classList.add('hidden');
+    if (closeModal) els.programModal.classList.add('hidden');
     renderProgram();
-    showToast('პროგრამა შენახულია 📖');
+    showToast(closeModal ? 'პროგრამა შენახულია 📖' : 'შენახულია ✓');
+  }
+
+  els.programForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveProgramDraft(true);
+  });
+
+  // Quick inline edit for opening / middle / closing song numbers (admins only)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mw-song-edit-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const field = btn.dataset.qeSong || 'openingSong';
+    const title = btn.dataset.qeSongTitle || 'სიმღერა';
+    const p = state.program || {};
+    const existingOverlay = document.getElementById('mwQuickEditOverlay');
+    if (existingOverlay) existingOverlay.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'mwQuickEditOverlay';
+    overlay.className = 'mw-quick-edit-backdrop';
+    overlay.innerHTML = `
+      <div class="mw-quick-edit-box">
+        <h4>✏️ 🎵 ${escapeHtml(title)}</h4>
+        <input id="qeSongNum" type="text" inputmode="numeric" placeholder="ჩაწერეთ სიმღერის № (მაგ: 119)" value="${escapeHtml(p[field] || '')}">
+        <div class="mw-quick-edit-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="qeCancelBtn">გაუქმება</button>
+          <button type="button" class="btn btn-sm btn-primary" id="qeSaveBtn">💾 შენახვა</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#qeCancelBtn').addEventListener('click', close);
+    overlay.querySelector('#qeSaveBtn').addEventListener('click', () => {
+      state.program = { ...state.program, [field]: (overlay.querySelector('#qeSongNum').value || '').trim() };
+      saveState();
+      if (canEditSharedCong()) {
+        lastLocalSharedSaveMs = Date.now();
+        window.CloudSync.saveSharedCongregation({
+          programData: state.program,
+          weekTitle: state.program.weekTitle,
+          progLink: state.program.link
+        }).catch(() => {});
+      }
+      close();
+      renderProgram();
+      showToast('სიმღერა შენახულია ✓');
+    });
+    const inp = overlay.querySelector('#qeSongNum');
+    if (inp) inp.focus();
+  });
+
+  // Open JW Library links directly on mobile (Universal/App Links) and in a new tab on desktop
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a.mw-header-song-link, a.mw-wk-link, a.wt-song-link');
+    if (!a || !a.href) return;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    if (!isMobile) {
+      e.preventDefault();
+      window.open(a.href, '_blank', 'noopener');
+    }
+  });
+
+  // Inline order dropdown change directly on ministry card headings (admins only)
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest('.mw-inline-ord-sel');
+    if (!sel) return;
+    const lbl = (sel.dataset.ordLbl || '').trim().replace(/:+$/, '').toLowerCase();
+    const newOrd = parseInt(sel.value, 10) || 0;
+    const list = (state.program && state.program.sections && Array.isArray(state.program.sections.ministry))
+      ? state.program.sections.ministry : [];
+    list.forEach(r => {
+      if (r && String(r.label || '').trim().replace(/:+$/, '').toLowerCase() === lbl) {
+        r.order = newOrd;
+      }
+    });
+    saveState();
+    if (canEditSharedCong()) {
+      lastLocalSharedSaveMs = Date.now();
+      window.CloudSync.saveSharedCongregation({
+        programData: state.program,
+        weekTitle: state.program.weekTitle,
+        progLink: state.program.link
+      }).catch(() => {});
+    }
+    renderProgram();
+    showToast('რიგითობა შენახულია ✓');
+  });
+
+  // Quick inline edit for the week date in the blue header bar (admins only)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mw-date-edit-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const p = state.program || {};
+    const existingOverlay = document.getElementById('mwQuickEditOverlay');
+    if (existingOverlay) existingOverlay.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'mwQuickEditOverlay';
+    overlay.className = 'mw-quick-edit-backdrop';
+    overlay.innerHTML = `
+      <div class="mw-quick-edit-box">
+        <h4>✏️ 📅 შეხვედრის თარიღი</h4>
+        <input id="qeWeekDatePick" type="date" style="width:100%;">
+        <input id="qeWeekDateText" type="text" placeholder="მაგ: 29 დეკემბერი" value="${escapeHtml(p.weekTitle || '')}">
+        <div class="mw-quick-edit-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="qeCancelBtn">გაუქმება</button>
+          <button type="button" class="btn btn-sm btn-primary" id="qeSaveBtn">💾 შენახვა</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#qeCancelBtn').addEventListener('click', close);
+    const datePick = overlay.querySelector('#qeWeekDatePick');
+    const dateTxt = overlay.querySelector('#qeWeekDateText');
+    datePick.addEventListener('change', () => {
+      const val = datePick.value;
+      if (!val) return;
+      const parts = val.split('-');
+      if (parts.length === 3 && MONTHS_KA[parseInt(parts[1], 10) - 1]) {
+        dateTxt.value = `${parseInt(parts[2], 10)} ${MONTHS_KA[parseInt(parts[1], 10) - 1]}`;
+      }
+    });
+    overlay.querySelector('#qeSaveBtn').addEventListener('click', () => {
+      const nextTitle = (dateTxt.value || '').trim();
+      state.program = { ...state.program, weekTitle: nextTitle };
+      if (els.progWeekTitle) els.progWeekTitle.value = nextTitle;
+      saveState();
+      if (canEditSharedCong()) {
+        lastLocalSharedSaveMs = Date.now();
+        window.CloudSync.saveSharedCongregation({
+          programData: state.program,
+          weekTitle: state.program.weekTitle,
+          progLink: state.program.link
+        }).catch(() => {});
+      }
+      close();
+      renderProgram();
+      showToast('თარიღი შენახულია ✓');
+    });
+    dateTxt.focus();
+  });
+
+  // Quick inline edit for the week's main JW Library link (admins only)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mw-wk-link-edit-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const p = state.program || {};
+    const existingOverlay = document.getElementById('mwQuickEditOverlay');
+    if (existingOverlay) existingOverlay.remove();
+    const overlay = document.createElement('div');
+    overlay.id = 'mwQuickEditOverlay';
+    overlay.className = 'mw-quick-edit-backdrop';
+    overlay.innerHTML = `
+      <div class="mw-quick-edit-box">
+        <h4>✏️ 💎 ღვთის სიტყვის საუნჯე — ბმული</h4>
+        <input id="qeWkLink" type="url" placeholder="https://www.jw.org/finder?..." value="${escapeHtml(p.link || '')}">
+        <div class="mw-quick-edit-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="qeCancelBtn">გაუქმება</button>
+          <button type="button" class="btn btn-sm btn-primary" id="qeSaveBtn">💾 შენახვა</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#qeCancelBtn').addEventListener('click', close);
+    overlay.querySelector('#qeSaveBtn').addEventListener('click', () => {
+      state.program = { ...state.program, link: (overlay.querySelector('#qeWkLink').value || '').trim() };
+      saveState();
+      if (canEditSharedCong()) {
+        lastLocalSharedSaveMs = Date.now();
+        window.CloudSync.saveSharedCongregation({
+          programData: state.program,
+          weekTitle: state.program.weekTitle,
+          progLink: state.program.link
+        }).catch(() => {});
+      }
+      close();
+      renderProgram();
+      showToast('ბმული შენახულია ✓');
+    });
+    const inp = overlay.querySelector('#qeWkLink');
+    if (inp) inp.focus();
+  });
+
+  // Quick inline pencil edit on main Life & Ministry view (admins only)
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.mw-quick-edit-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const secHint = btn.dataset.qeSec || '';
+    const lblText = (btn.dataset.qeLbl || '').trim();
+    const mode = btn.dataset.qeMode || 'single';
+    const normL = (s) => String(s || '').trim().replace(/:+$/, '').toLowerCase();
+    const targetNorm = normL(lblText);
+
+    const p = state.program || {};
+    if (!p.sections) p.sections = {};
+    let resolvedSec = secHint;
+    if (secHint === 'top_or_tr') {
+      const inTop = (p.sections.top || []).some(r => normL(r.label) === targetNorm);
+      resolvedSec = inTop ? 'top' : 'treasures';
+    }
+    const list = Array.isArray(p.sections[resolvedSec]) ? p.sections[resolvedSec] : [];
+    const matching = list.filter(r => normL(r.label) === targetNorm);
+    if (matching.length === 0) return;
+
+    const existingOverlay = document.getElementById('mwQuickEditOverlay');
+    if (existingOverlay) existingOverlay.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'mwQuickEditOverlay';
+    overlay.className = 'mw-quick-edit-backdrop';
+
+    let fieldsHtml = '';
+    if (mode === 'dual') {
+      const c1 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class1') || matching[0];
+      const c2 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class2') || matching[1] || null;
+      const isHidden = Boolean(c1 && c1.hidden && (!c2 || c2.hidden));
+      const curOrder = Number(c1 && c1.order) || 0;
+      fieldsHtml = `
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input id="qeTitle" type="text" placeholder="დავალების სათაური" value="${escapeHtml(lblText.replace(/:+$/, ''))}" style="flex:1;font-weight:700;">
+          <select id="qeOrder" title="პოზიცია (1-მარცხ., 2-მარჯ., 3-ქვ.მარცხ., 4-ქვ.მარჯ.)" style="padding:6px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface-alt);color:var(--text);font-weight:700;">
+            <option value="0" ${curOrder === 0 ? 'selected' : ''}>ავტო</option>
+            <option value="1" ${curOrder === 1 ? 'selected' : ''}>1</option>
+            <option value="2" ${curOrder === 2 ? 'selected' : ''}>2</option>
+            <option value="3" ${curOrder === 3 ? 'selected' : ''}>3</option>
+            <option value="4" ${curOrder === 4 ? 'selected' : ''}>4</option>
+            <option value="5" ${curOrder === 5 ? 'selected' : ''}>5</option>
+            <option value="6" ${curOrder === 6 ? 'selected' : ''}>6</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-secondary" id="qeMoveUp" title="ზემოთ აწევა" style="padding:6px 9px;">▲</button>
+          <button type="button" class="btn btn-sm btn-secondary" id="qeMoveDown" title="ქვემოთ ჩამოწევა" style="padding:6px 9px;">▼</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.82rem;font-weight:700;cursor:pointer;">
+          <input id="qeVisible" type="checkbox" ${isHidden ? '' : 'checked'} style="width:16px;height:16px;accent-color:#16a34a;">
+          <span>ჩანს პროგრამაში (მხოლოდ ადმინისთვის)</span>
+        </label>
+        <div style="display:flex;align-items:center;gap:6px;font-size:0.78rem;font-weight:700;">
+          <span>ბარათის ფერი:</span>
+          <select id="qeCardColor" style="padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:var(--surface-alt);color:var(--text);font-weight:700;">
+            <option value="" ${!(c1 && c1.cardColor) ? 'selected' : ''}>ავტო</option>
+            <option value="amber" ${c1 && c1.cardColor === 'amber' ? 'selected' : ''}>🟡 ქარვისფერი</option>
+            <option value="blue" ${c1 && c1.cardColor === 'blue' ? 'selected' : ''}>🔵 ცისფერი</option>
+            <option value="green" ${c1 && c1.cardColor === 'green' ? 'selected' : ''}>🟢 მწვანე</option>
+            <option value="purple" ${c1 && c1.cardColor === 'purple' ? 'selected' : ''}>🟣 იასამნისფერი</option>
+            <option value="rose" ${c1 && c1.cardColor === 'rose' ? 'selected' : ''}>🔴 ვარდისფერი</option>
+            <option value="teal" ${c1 && c1.cardColor === 'teal' ? 'selected' : ''}>🩵 ფირუზისფერი</option>
+          </select>
+        </div>
+        <div style="font-size:0.78rem;font-weight:700;">პირველი კლასი</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+          <input id="qeC1V" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c1 && c1.value) || '')}">
+          <input id="qeC1P" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c1 && c1.partner) || '')}">
+        </div>
+        ${c2 ? `
+          <div style="font-size:0.78rem;font-weight:700;color:#7030a0;margin-top:4px;">მეორე კლასი</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+            <input id="qeC2V" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c2 && c2.value) || '')}">
+            <input id="qeC2P" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c2 && c2.partner) || '')}">
+          </div>` : ''}`;
+    } else if (mode === 'bible') {
+      const c1 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class1') || matching[0];
+      const c2 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class2') || matching[1] || null;
+      fieldsHtml = `
+        <div style="font-size:0.78rem;font-weight:700;">პირველი კლასი</div>
+        <input id="qeC1V" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c1 && c1.value) || '')}">
+        ${c2 ? `<div style="font-size:0.78rem;font-weight:700;color:#7030a0;margin-top:4px;">მეორე კლასი</div>
+        <input id="qeC2V" type="text" placeholder="სახელი და გვარი" value="${escapeHtml((c2 && c2.value) || '')}">` : ''}`;
+    } else if (mode === 'livingTopic') {
+      const r0 = matching[0];
+      fieldsHtml = `
+        <div style="font-size:0.78rem;font-weight:700;">თემა / სათაური</div>
+        <input id="qeV" type="text" placeholder="თემა / სათაური" value="${escapeHtml(r0.value || '')}">
+        <div style="font-size:0.78rem;font-weight:700;margin-top:4px;">ჩამტარებელი</div>
+        <input id="qeP" type="text" placeholder="ჩამტარებელი" value="${escapeHtml(r0.partner || '')}">
+        <div style="font-size:0.78rem;font-weight:700;margin-top:4px;">🔗 JW ლინკი (სურვილისამებრ)</div>
+        <input id="qeL" type="url" placeholder="https://www.jw.org/..." value="${escapeHtml(r0.link || '')}">`;
+    } else {
+      const r0 = matching[0];
+      fieldsHtml = `<input id="qeV" type="text" placeholder="სახელი და გვარი" value="${escapeHtml(r0.value || '')}">`;
+    }
+
+    overlay.innerHTML = `
+      <div class="mw-quick-edit-box">
+        <h4>✏️ ${escapeHtml(lblText.replace(/:+$/, ''))}</h4>
+        ${fieldsHtml}
+        <div class="mw-quick-edit-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="qeCancelBtn">გაუქმება</button>
+          <button type="button" class="btn btn-sm btn-primary" id="qeSaveBtn">💾 შენახვა</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+
+    const close = () => overlay.remove();
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) close(); });
+    overlay.querySelector('#qeCancelBtn').addEventListener('click', close);
+    const moveDualBlock = (dir) => {
+      const firstIdx = list.indexOf(matching[0]);
+      if (firstIdx < 0) return;
+      const lastIdx = list.indexOf(matching[matching.length - 1]);
+      const block = list.slice(firstIdx, lastIdx + 1);
+      const before = list.slice(0, firstIdx);
+      const after = list.slice(lastIdx + 1);
+      if (dir < 0 && before.length > 0) {
+        const prevLbl = normL(before[before.length - 1].label);
+        let prevStart = before.length - 1;
+        while (prevStart > 0 && normL(before[prevStart - 1].label) === prevLbl) prevStart--;
+        const moved = before.splice(prevStart);
+        p.sections[resolvedSec] = [...before, ...block, ...moved, ...after];
+      } else if (dir > 0 && after.length > 0) {
+        const nextLbl = normL(after[0].label);
+        let nextEnd = 0;
+        while (nextEnd + 1 < after.length && normL(after[nextEnd + 1].label) === nextLbl) nextEnd++;
+        const moved = after.splice(0, nextEnd + 1);
+        p.sections[resolvedSec] = [...before, ...moved, ...block, ...after];
+      } else {
+        return;
+      }
+      saveState();
+      if (canEditSharedCong()) {
+        lastLocalSharedSaveMs = Date.now();
+        window.CloudSync.saveSharedCongregation({
+          programData: state.program,
+          weekTitle: state.program.weekTitle,
+          progLink: state.program.link
+        }).catch(() => {});
+      }
+      renderProgram();
+      showToast('გადაადგილდა ✓');
+    };
+    const upBtn = overlay.querySelector('#qeMoveUp');
+    const downBtn = overlay.querySelector('#qeMoveDown');
+    if (upBtn) upBtn.addEventListener('click', () => moveDualBlock(-1));
+    if (downBtn) downBtn.addEventListener('click', () => moveDualBlock(1));
+    overlay.querySelector('#qeSaveBtn').addEventListener('click', () => {
+      if (mode === 'dual') {
+        const c1 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class1') || matching[0];
+        const c2 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class2') || matching[1] || null;
+        const newTitleEl = overlay.querySelector('#qeTitle');
+        const visEl = overlay.querySelector('#qeVisible');
+        const ordEl = overlay.querySelector('#qeOrder');
+        const newTitle = newTitleEl ? newTitleEl.value.trim() : '';
+        const newHidden = visEl ? !visEl.checked : false;
+        const newOrder = ordEl ? (parseInt(ordEl.value, 10) || 0) : 0;
+        const ccEl = overlay.querySelector('#qeCardColor');
+        const newCardColor = ccEl ? ccEl.value : '';
+        if (c1) {
+          if (newTitle) c1.label = newTitle.endsWith(':') ? newTitle : `${newTitle}:`;
+          c1.hidden = newHidden;
+          c1.order = newOrder;
+          c1.cardColor = newCardColor;
+          c1.value = (overlay.querySelector('#qeC1V').value || '').trim();
+          c1.partner = (overlay.querySelector('#qeC1P').value || '').trim();
+        }
+        if (c2 && overlay.querySelector('#qeC2V')) {
+          if (newTitle) c2.label = newTitle.endsWith(':') ? newTitle : `${newTitle}:`;
+          c2.hidden = newHidden;
+          c2.order = newOrder;
+          c2.cardColor = newCardColor;
+          c2.value = (overlay.querySelector('#qeC2V').value || '').trim();
+          c2.partner = (overlay.querySelector('#qeC2P').value || '').trim();
+        }
+      } else if (mode === 'bible') {
+        const c1 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class1') || matching[0];
+        const c2 = matching.find(r => (r.room || (r.purple ? 'class2' : '')) === 'class2') || matching[1] || null;
+        if (c1) c1.value = (overlay.querySelector('#qeC1V').value || '').trim();
+        if (c2 && overlay.querySelector('#qeC2V')) c2.value = (overlay.querySelector('#qeC2V').value || '').trim();
+      } else if (mode === 'livingTopic') {
+        const rawV = (overlay.querySelector('#qeV').value || '').trim();
+        const rawL = overlay.querySelector('#qeL') ? (overlay.querySelector('#qeL').value || '').trim() : '';
+        if (/^https?:\/\//i.test(rawV) && !rawL) {
+          matching[0].link = rawV;
+          matching[0].value = 'გახსენი JW Library-ში';
+        } else {
+          matching[0].value = rawV;
+          if (overlay.querySelector('#qeL')) matching[0].link = rawL;
+        }
+        matching[0].partner = (overlay.querySelector('#qeP').value || '').trim();
+      } else {
+        matching[0].value = (overlay.querySelector('#qeV').value || '').trim();
+      }
+      saveState();
+      if (canEditSharedCong()) {
+        lastLocalSharedSaveMs = Date.now();
+        window.CloudSync.saveSharedCongregation({
+          programData: state.program,
+          weekTitle: state.program.weekTitle,
+          progLink: state.program.link
+        }).catch(() => {});
+      }
+      close();
+      renderProgram();
+      showToast('შენახულია ✓');
+    });
+    const firstInput = overlay.querySelector('input');
+    if (firstInput) firstInput.focus();
   });
 
   els.shareProgramBtn.addEventListener('click', async () => {
@@ -6581,11 +7542,26 @@
       }
 
       const savedProfileName = String((userData && userData.profile && userData.profile.name) || state.profile.name || user.displayName || '').trim();
-      const savedProfilePhone = String((userData && userData.profile && userData.profile.phone) || state.profile.phone || '').trim();
+      const cloudProfilePhone = String((userData && userData.profile && userData.profile.phone) || '').trim();
+      const localProfilePhone = String((state.profile && state.profile.phone) || getSavedPhone() || '').trim();
+      const emailProfilePhone = extractPhoneFromEmail(user.email);
+      const savedProfilePhone = cloudProfilePhone || localProfilePhone || emailProfilePhone;
+      if (savedProfilePhone) {
+        setSavedPhone(savedProfilePhone);
+        if (!state.profile.phone) {
+          state.profile.phone = savedProfilePhone;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        if (userData && !cloudProfilePhone) {
+          window.CloudSync.syncUserToCloud(state).catch(() => {});
+        }
+      }
       if (!isSuper && els.profileSetupModal && (!savedProfileName || !savedProfilePhone)) {
         if (els.setupFullNameInput) els.setupFullNameInput.value = savedProfileName;
         if (els.setupPhoneInput) els.setupPhoneInput.value = savedProfilePhone;
         els.profileSetupModal.classList.remove('hidden');
+      } else if (els.profileSetupModal && savedProfileName && savedProfilePhone) {
+        els.profileSetupModal.classList.add('hidden');
       }
 
       const inviteCong = getActiveInviteCong();
@@ -6659,7 +7635,19 @@
           state.userCongregation = userData.congregation.trim();
           updateWelcomeCongBadge();
         }
-        if (userData.profile) state.profile = { ...state.profile, ...userData.profile };
+        if (userData.profile) {
+          const keepPhone = String((state.profile && state.profile.phone) || getSavedPhone() || emailProfilePhone || '').trim();
+          const keepName = String((state.profile && state.profile.name) || '').trim();
+          state.profile = { ...state.profile, ...userData.profile };
+          const mergedPhone = String((userData.profile.phone || '').trim() || keepPhone).trim();
+          if (mergedPhone) {
+            state.profile.phone = mergedPhone;
+            setSavedPhone(mergedPhone);
+          }
+          if (!String(state.profile.name || '').trim() && keepName) {
+            state.profile.name = keepName;
+          }
+        }
         if (userData.months) state.months = { ...userData.months, ...state.months };
         if (Array.isArray(userData.maps) && userData.maps.length > 0 && state.maps.length === 0) {
           state.maps = userData.maps.filter(m => !m.linkedTerrId);
@@ -6753,6 +7741,7 @@
       }
       state.profile.name = fullName;
       state.profile.phone = phone;
+      setSavedPhone(phone);
       saveState();
       if (els.profileSetupModal) els.profileSetupModal.classList.add('hidden');
       render();
@@ -6775,7 +7764,9 @@
       const ph = (document.getElementById('welcomePhoneInput') || {}).value || '';
       const pin = (document.getElementById('welcomePinInput') || {}).value || '';
       try {
-        state.profile.phone = ph.trim().slice(0, 40);
+        const cleanPh = ph.trim().slice(0, 40);
+        state.profile.phone = cleanPh;
+        setSavedPhone(cleanPh);
         saveState();
         await window.CloudSync.signInWithPhoneAndPin(ph, pin);
         showToast('შესვლა წარმატებულია ✓');
@@ -6791,7 +7782,9 @@
       const ph = (document.getElementById('welcomePersonalCodePhoneInput') || {}).value || '';
       const code = (document.getElementById('welcomePersonalCodeInput') || {}).value || '';
       try {
-        state.profile.phone = ph.trim().slice(0, 40);
+        const cleanPh = ph.trim().slice(0, 40);
+        state.profile.phone = cleanPh;
+        setSavedPhone(cleanPh);
         saveState();
         await window.CloudSync.signInWithPersonalCode(code, ph);
         showToast('კოდით შესვლა წარმატებულია ✓');
