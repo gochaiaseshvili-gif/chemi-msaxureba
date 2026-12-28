@@ -4560,7 +4560,7 @@
               const c1 = effRoom === 'class1' ? r : nxt;
               const c2 = effRoom === 'class2' ? r : nxt;
               const isHiddenPair = isMinistry && c1.hidden && c2.hidden;
-              if (isHiddenPair && !canQuickEditProg) {
+              if (isHiddenPair) {
                 i++;
                 continue;
               }
@@ -4611,7 +4611,7 @@
 
             if (effRoom === 'class1' || effRoom === 'class2') {
               const isHiddenSingle = isMinistry && Boolean(r.hidden);
-              if (isHiddenSingle && !canQuickEditProg) continue;
+              if (isHiddenSingle) continue;
               const heading = stripTrailColon(r.label);
               const classLbl = effRoom === 'class1' ? 'პირველი კლასი' : 'მეორე კლასი';
               const lineColor = colorCls || (effRoom === 'class2' ? 'mw-purple' : '');
@@ -4849,7 +4849,7 @@
           const pairRows = samePair ? [cur, nxt] : [cur];
           if (samePair) i++;
           const isHiddenBlk = pairRows.every(x => x && x.hidden);
-          if (isHiddenBlk && !canQuickEditProg) continue;
+          if (isHiddenBlk) continue;
           minDisplayBlocks.push(pairRows);
         }
         const numberedMinHtml = minDisplayBlocks
