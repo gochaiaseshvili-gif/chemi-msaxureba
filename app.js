@@ -11124,6 +11124,7 @@
 
     if (window.CloudSync.subscribePendingUsers && (window.CloudSync.isSuperAdmin() || (window.CloudSync.hasPerm && window.CloudSync.hasPerm('users')))) {
       unsubPendingNotif = window.CloudSync.subscribePendingUsers((newUser, pendingCount) => {
+        try { if (pendingCount > 0 && navigator.setAppBadge) navigator.setAppBadge(pendingCount).catch(() => {}); else if (pendingCount === 0 && navigator.clearAppBadge) navigator.clearAppBadge().catch(() => {}); } catch {}
         if (els.adminOpenBtn) {
           let b = els.adminOpenBtn.querySelector('.admin-pending-badge');
           if (pendingCount > 0) {
