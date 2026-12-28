@@ -4406,7 +4406,8 @@
       const d = now.getDate();
       const todayIso = getTodayIsoLocal();
       const mName = MONTHS_KA[now.getMonth()] || '';
-      const wolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${y}/${m}/${d}`;
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const wolUrl = `https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&alias=daily-text&date=${y}${pad2(m)}${pad2(d)}`;
 
       const WEEKDAYS_FULL_KA = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
       const dow = now.getDay();
@@ -4436,10 +4437,10 @@
           : (isToday
             ? '<span class="dt-tag today">დღეს</span>'
             : (isMissed ? '<span class="dt-tag missed">გამოგრჩათ</span>' : ''));
-        const dayWolUrl = `https://wol.jw.org/ka/wol/dt/r20/lp-ge/${dy}/${dm}/${dd}`;
+        const dayWolUrl = `https://www.jw.org/finder?srcid=jwlshare&wtlocale=GE&prefer=lang&alias=daily-text&date=${dy}${pad2(dm)}${pad2(dd)}`;
         dayRows.push(`
           <div class="dt-week-row ${rowCls}">
-            <a class="dt-week-link" href="${dayWolUrl}" target="_blank" rel="noopener" title="გახსნა JW.org-ზე">
+            <a class="dt-week-link" href="${dayWolUrl}" rel="noopener" title="გახსნა JW Library-ში">
               <span class="dt-week-day">${WEEKDAYS_FULL_KA[dt.getDay()]}</span>
               <span class="dt-week-date">${dd} ${escapeHtml(dmName)}</span>
               ${statusTag}
@@ -4468,7 +4469,7 @@
           </div>
           ${dailyNoteHtml}
           <div style="display:flex;">
-            <a class="btn btn-primary btn-full" href="${wolUrl}" target="_blank" rel="noopener" style="text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
+            <a class="btn btn-primary btn-full dt-today-btn" href="${wolUrl}" rel="noopener" style="text-align:center; text-decoration:none;">☀️ დღევანდელი მუხლი</a>
           </div>
           <div class="dt-week-box">
             <div class="dt-week-head">
@@ -6895,7 +6896,7 @@
 
   // Open JW Library links directly on mobile (Universal/App Links) and in a new tab on desktop
   document.addEventListener('click', (e) => {
-    const a = e.target.closest('a.mw-header-song-link, a.mw-wk-link, a.wt-song-link');
+    const a = e.target.closest('a.mw-header-song-link, a.mw-wk-link, a.wt-song-link, a.dt-week-link, a.dt-today-btn');
     if (!a || !a.href) return;
     const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     if (!isMobile) {
@@ -7981,7 +7982,8 @@
   let fontScalePct = parseInt(localStorage.getItem(FONT_SCALE_KEY) || '100', 10);
   if (!Number.isFinite(fontScalePct) || fontScalePct < 85 || fontScalePct > 140) fontScalePct = 100;
   function applyFontScale() {
-    document.documentElement.style.fontSize = `${fontScalePct}%`;
+    document.documentElement.style.fontSize = '16px';
+    document.documentElement.style.setProperty('--font-scale', (fontScalePct / 100).toFixed(2));
     if (els.fontScaleLabel) els.fontScaleLabel.textContent = `${fontScalePct}%`;
     if (els.headerFontScaleLabel) els.headerFontScaleLabel.textContent = `${fontScalePct}%`;
     try { localStorage.setItem(FONT_SCALE_KEY, String(fontScalePct)); } catch {}

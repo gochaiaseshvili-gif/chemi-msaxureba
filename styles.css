@@ -41,6 +41,8 @@ body {
   color: var(--text);
   line-height: 1.45;
   min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
   transition: background 0.2s ease, color 0.2s ease;
 }
 
@@ -72,12 +74,14 @@ body.fg-wide-mode .fg-table-wrap {
 }
 
 .app-shell {
-  max-width: 720px;
+  max-width: 960px;
+  width: 100%;
   margin: 0 auto;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
   background: var(--bg);
+  overflow-x: hidden;
 }
 
 /* Header */
@@ -203,7 +207,46 @@ body.dark .app-header {
 /* Main */
 .app-main {
   flex: 1;
-  padding: 12px 14px calc(82px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px 10px calc(82px + env(safe-area-inset-bottom));
+  overflow-x: hidden;
+}
+
+@media (max-width: 480px) {
+  .app-main {
+    padding: 8px 6px calc(82px + env(safe-area-inset-bottom));
+  }
+  .mw-ministry-2col {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Text-only font scaling: keeps layout, buttons, headers & widths rock-solid */
+.mw-table {
+  width: 100%;
+  max-width: 100%;
+  font-size: calc(0.86rem * var(--font-scale, 1));
+}
+.mw-table .mw-ministry-cell,
+.mw-table .mw-living-lbl,
+.mw-table .mw-living-val,
+.mw-table .mw-top-cell,
+.mw-table .mw-assign-heading {
+  font-size: calc(0.86rem * var(--font-scale, 1));
+}
+.mw-table .mw-ministry-class-lbl {
+  font-size: calc(0.76rem * var(--font-scale, 1));
+}
+.dt-week-row .dt-week-day,
+.dt-week-row .dt-week-date {
+  font-size: calc(0.9rem * var(--font-scale, 1));
+}
+.bp-card,
+.ann-card,
+.note-card {
+  font-size: calc(0.92rem * var(--font-scale, 1));
 }
 
 .tab-panel {
