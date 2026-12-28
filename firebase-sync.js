@@ -103,7 +103,7 @@
 
   function getAdminPerms() {
     if (isSuperAdminUser() || (isRoleAdmin && isCongAdminFlag)) {
-      return {
+  return {
         congregation: true,
         lifeMinistry: true,
         publicTalks: true,
@@ -115,7 +115,7 @@
         allGroups: true
       };
     }
-    return {
+  return {
       congregation: Boolean(currentAdminPerms.congregation),
       lifeMinistry: Boolean(currentAdminPerms.lifeMinistry),
       publicTalks: Boolean(currentAdminPerms.publicTalks),
@@ -533,7 +533,7 @@
     }, { merge: true });
 
     setActiveCongregation(congName);
-    return { migrated: true, congId: defaultCongId, congName, updatedDocs: ops.length };
+  return { migrated: true, congId: defaultCongId, congName, updatedDocs: ops.length };
   }
 
   async function submitReportToCloud(reportData) {
@@ -698,7 +698,7 @@
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
     await ref.set(payload);
-    return { id: docId, ...payload };
+  return { id: docId, ...payload };
   }
 
   async function setCongregationKeyRevoked(docId, revoked) {
@@ -786,7 +786,7 @@
     currentAdminPerms = { ...fullPerms };
     setActiveCongregation(d.congName);
     if (onAuthChangeCb) onAuthChangeCb(currentUser, true);
-    return { congName: d.congName, congId: d.congId, congNumber: d.congNumber };
+  return { congName: d.congName, congId: d.congId, congNumber: d.congNumber };
   }
 
   // Messaging Directory, Groups & Real-Time Chat ("მისწერე")
@@ -1283,7 +1283,35 @@
       updatedBy: String(currentUser.email || currentUser.uid || '').slice(0, 254)
     };
     await db.collection('fieldGroups').doc(docId).set(payload, { merge: true });
-    return { docId, ...payload };
+    function subscribePendingUsers(onPendingChange) {
+    if (!db || !currentUser || (!isSuperAdminUser() && !hasAdminPerm('users'))) return () => {};
+    let isFirst = true;
+    const seen = new Set();
+    let q = db.collection('users').where('approved', '==', false);
+    if (!isSuperAdminUser() && currentUserCongId) {
+      q = q.where('congId', '==', currentUserCongId);
+    }
+    return q.onSnapshot((snap) => {
+      const pendingCount = snap.size;
+      if (isFirst) {
+        snap.docs.forEach(d => seen.add(d.id));
+        isFirst = false;
+        if (onPendingChange) onPendingChange(null, pendingCount);
+        return;
+      }
+      snap.docChanges().forEach((change) => {
+        if (change.type === 'added' && !seen.has(change.doc.id)) {
+          seen.add(change.doc.id);
+          if (onPendingChange) onPendingChange({ uid: change.doc.id, ...change.doc.data() }, pendingCount);
+        } else if (change.type === 'removed') {
+          seen.delete(change.doc.id);
+        }
+      });
+      if (onPendingChange) onPendingChange(null, pendingCount);
+    }, () => {});
+  }
+
+  return { docId, ...payload };
   }
 
   async function deleteFieldGroup(groupId, congId = getFieldGroupsCongId()) {
@@ -1410,6 +1438,7 @@
     saveFieldGroup,
     deleteFieldGroup,
     sendPresenceHeartbeat,
-    subscribeOnlinePresence
+    subscribeOnlinePresence,
+    subscribePendingUsers
   };
 })();

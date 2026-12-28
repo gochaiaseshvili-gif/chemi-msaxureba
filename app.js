@@ -11095,9 +11095,11 @@
     } catch {}
   }
 
+  let unsubPendingNotif = null;
   function stopRealtimeNotifications() {
     if (unsubMyChatsNotif) { unsubMyChatsNotif(); unsubMyChatsNotif = null; }
     if (unsubSharedNotif) { unsubSharedNotif(); unsubSharedNotif = null; }
+    if (unsubPendingNotif) { unsubPendingNotif(); unsubPendingNotif = null; }
   }
 
   function startRealtimeNotifications() {
@@ -11119,6 +11121,32 @@
       showToast(`${title}: ${chat.lastText.slice(0, 45)}`);
       showSystemNotification(title, chat.lastText, `chat_${chat.id}`);
     });
+
+    if (window.CloudSync.subscribePendingUsers && (window.CloudSync.isSuperAdmin() || (window.CloudSync.hasPerm && window.CloudSync.hasPerm('users')))) {
+      unsubPendingNotif = window.CloudSync.subscribePendingUsers((newUser, pendingCount) => {
+        if (els.adminOpenBtn) {
+          let b = els.adminOpenBtn.querySelector('.admin-pending-badge');
+          if (pendingCount > 0) {
+            if (!b) {
+              b = document.createElement('span');
+              b.className = 'admin-pending-badge';
+              b.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-left:4px;border-radius:99px;background:#dc2626;color:#fff;font-size:0.7rem;font-weight:800;';
+              els.adminOpenBtn.appendChild(b);
+            }
+            b.textContent = String(pendingCount);
+          } else if (b) {
+            b.remove();
+          }
+        }
+        if (newUser) {
+          const uName = (newUser.profile && newUser.profile.name) || newUser.email || 'ახალი მომხმარებელი';
+          const uPhone = (newUser.profile && newUser.profile.phone) ? ' • ' + newUser.profile.phone : '';
+          playMessageNotificationSound();
+          showToast('🔔 მოლოდინშია: ' + uName + uPhone);
+          showSystemNotification('👤 დადასტურების მოლოდინში', uName + uPhone, 'pending_' + (newUser.uid || Date.now()));
+        }
+      });
+    }
 
     unsubSharedNotif = window.CloudSync.subscribeSharedCongregation((shared) => {
       if (Date.now() - lastLocalSharedSaveMs < 4000) return;
